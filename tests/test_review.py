@@ -122,3 +122,23 @@ def test_a_loop_he_made_from_our_cue_is_his(env, info):
     t = rekordbox.RBTrack(grid=None, ledger=[(3, 91.429, "Drop 1")])
     m = dict(Name="Drop 1", Num="3", Start="91.429", Type="0")
     assert t.is_ours(m) and not t.is_ours(dict(m, Type="4", End="95.0"))
+
+
+def test_the_main_screen_shows_the_pads_the_editor_shows(env, info, monkeypatch):
+    """Heard while all eight pads were his, cleared in rekordbox since: the pads are there, not "Empty"."""
+    import time
+    p = info[TWO[0]]["path"]
+    env.run(env.xml(info, include=TWO[:1], user_marks={TWO[0]: [mark(i, 5.0 + i, "HIS") for i in range(8)]}))
+    monkeypatch.setattr(workflow, "OUT", env.out)
+    xml = env.xml(info, include=TWO[:1])
+    tracks = read_tracks(xml)
+    rb = next(iter(tracks.values()))
+    monkeypatch.setattr(server, "_rb_track", lambda _: rb)
+    monkeypatch.setattr(server, "_allowed_audio", lambda _: True)
+    shown = server.player(p)["cues"]
+    assert any(c["label"] == "Drop" for c in shown)
+    js = workflow._load(os.path.join(env.out, workflow.open_history(env.out).page(workflow.norm_path(p)) + ".json"), None)
+    t = time.time()
+    now = server.pads_now(js, rb, None)["pads"]
+    print("pads_now %.4f" % (time.time() - t))
+    assert [(c["pad"], c["t"], c["name"]) for c in shown] == [(c["pad"], c["t"], c["name"]) for c in now]

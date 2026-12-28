@@ -213,6 +213,8 @@ def track_rows(cfg, xml, rb_tracks):
         secs = [{"l": s["label"], "b": s["end_bar"] - s["start_bar"]} for s in (js or {}).get("sections", [])]
         pads = [{"p": "ABCDEFGH"[c["hot"]], "n": c["name"], "l": c["label"]}
                 for c in (js or {}).get("cues", []) if c.get("hot") is not None]
+        if status == "changed" and js and (now := live_pads(js, rb, mine.get("cues"))) is not None:
+            pads = [{"p": "ABCDEFGH"[c["pad"]], "n": c["name"], "l": c["label"]} for c in now]
         tag = (rb.attrs.get("Genre", "") if rb else "").strip()
         k = hist.ids.get(p, {}).get("id")
         g = G.judge(known[k]) if k in known else None
@@ -260,6 +262,14 @@ def track_detail(path: str) -> dict:
             presets.vocal_style([analysis.Section(**x) for x in js.get("sections", [])], js.get("vocals", [])) if js else "",
             "keep_free": analysis.PADS_FREE, "hot_max": analysis.HOT_MAX,
             **pads_now(js, rb, (h.settings.get(p) or {}).get("cues"))}
+
+
+def live_pads(js: dict, rb, mine) -> list | None:
+    """The pads this track gets as things are now (his cues, his layout). None: it was not heard yet."""
+    if not js.get("sections") or not js.get("memory_all") or js.get("refused") or rb is None:
+        return None
+    a = again(workflow._from_json(json.loads(json.dumps(js))), rb, presets.resolve(None, mine))
+    return [{"pad": c.hot, "t": c.time, "name": c.name, "label": c.label} for c in a.cues if c.hot is not None]
 
 
 def pads_now(js: dict, rb, mine) -> dict:
@@ -422,8 +432,35 @@ def player(path: str) -> dict:
     d = workflow._load(os.path.join(workflow.OUT, h.page(p) + ".wave"), None)
     if not d:
         raise FileNotFoundError("not analysed yet")
-    d["audio"], d["user"] = "/audio/" + _token(p), viewer.user_cues(_rb_track(p))
+    rb = _rb_track(p)
+    d["audio"], d["user"] = "/audio/" + _token(p), viewer.user_cues(rb)
+    js = workflow._load(os.path.join(workflow.OUT, h.page(p) + ".json"), None) or {}
+    if norm_path(js.get("path") or "/") == p and (now := live_pads(js, rb, (h.settings.get(p) or {}).get("cues"))) is not None:
+        d["cues"] = now                 # what the editor shows, not what an older run wrote down
     return d
+
+
+def pcm(path: str, longest: float = 15 * 60) -> bytes | None:
+    """The whole song decoded (a WAV), so a pad plays the moment it is hit: no seeking in a file. By the same
+    decoder the cues were found with, so they land where they were put. None: too long to keep in memory."""
+    import io
+
+    import soundfile as sf
+    out = io.BytesIO()
+    try:
+        if sf.info(path).duration > longest:
+            return None
+        y, sr = sf.read(path, dtype="int16", always_2d=True)
+        sf.write(out, y[:, :2], sr, format="WAV", subtype="PCM_16")
+        return out.getvalue()
+    except sf.LibsndfileError:
+        r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", path, "-vn", "-t", str(int(longest) + 1),
+                            "-ac", "2", "-ar", "44100", "-f", "s16le", "-"], capture_output=True, check=True).stdout
+        if not r or len(r) > longest * 44100 * 4:
+            return None
+        import numpy as np
+        sf.write(out, np.frombuffer(r, dtype="<i2").reshape(-1, 2), 44100, format="WAV", subtype="PCM_16")
+        return out.getvalue()
 
 
 def choose_folder():
@@ -588,6 +625,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, f.read(), kind)
             if u.path.startswith("/audio/"):
                 return self._audio(_untoken(u.path[7:]))
+            if u.path.startswith("/pcm/"):
+                p = _untoken(u.path[5:])
+                if not _allowed_audio(p):
+                    return self._send(403, "not a track in your DJ folders", "text/plain")
+                w = pcm(p)
+                return self._send(200, w, "audio/wav") if w else self._send(404, "too long", "text/plain")
             return self._send(404, "not found", "text/plain")
         except Exception as e:
             log().exception("GET %s", self.path)

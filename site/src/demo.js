@@ -5,6 +5,8 @@ let ctx=null,buf=null,src=null,t0=0,pos=0,on=false,turn=0,rpm=0,lvl=.55,goal=.55
 const at=t=>D.sections.find(s=>t<s.end)||D.sections.at(-1),now=()=>on?Math.min(D.duration,ctx.currentTime-t0):pos;
 /* sound: decoded once, so a pad answers at once */
 async function ready(){if(buf)return;loading??=(async()=>{ctx??=new(window.AudioContext||webkitAudioContext)();const r=await fetch('__AUDIO__'),x=await ctx.decodeAudioData(await r.arrayBuffer());buf??=x})();return loading}
+/* fetched at the first sign of a visitor, so the first pad plays at once too */
+for(const k of['pointermove','pointerdown','touchstart','keydown','scroll'])addEventListener(k,()=>ready().catch(()=>loading=null),{once:true,passive:true});
 async function start(t){const was=D;pos=t;try{hint('Loading the song');await ready();await ctx.resume();if(D!==was)return}catch(e){loading=null;return hint('The song couldn’t load. Reload the page to try again.')}stopSrc();src=ctx.createBufferSource();src.buffer=buf;const g=ctx.createGain();g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(.9,ctx.currentTime+.006);src.connect(g).connect(ctx.destination);src.start(0,t);t0=ctx.currentTime-t;on=true;src.onended=()=>{if(on&&now()>=D.duration-.2){on=false;pos=0;icon()}};icon();hint()}
 function stopSrc(){if(src){src.onended=null;try{src.stop()}catch{}src=null}}
 function pause(){pos=now();stopSrc();on=false;icon()}

@@ -111,14 +111,29 @@ const dye=c=>{const[r,g,b]=c.split(',').map(Number);return`--c:${c};--t:${r*.3+g
 const R={Intro:['Intro','Intro'],'Drop 1':['Drop 1','Drop'],'Drop 2':['Drop 2','Drop'],'Drop 3':['Drop 3','Drop'],'Build 1':['Build into drop 1','Build'],'Build 2':['Build into drop 2','Build'],'Break 1':['Break 1','Break'],'Break 2':['Break 2','Break'],'Mix out':['Mix out','Outro'],Outro:['Outro','Outro'],Best:['Best moment','Build'],Free:['Free','']};
 const pads=()=>S.settings.pads,bests=()=>pads().flatMap((r,i)=>r==='Best'?[i]:[]);
 const headline=()=>'Same hot cues on every track',words=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
-const au=$('au'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* the player: starts from the file, and once the whole song is in memory every pad plays at once */
+const au=(()=>{const el=$('au');let ctx,buf=null,src=null,vol=null,t0=0,at=0,on=false,mine=false,n=0,rest=0;
+ const o={onplay(){},onpause(){},onseeked(){}},now=()=>on?Math.min(buf.duration,Math.max(at,at+ctx.currentTime-t0)):at;
+ const cut=()=>{if(!src)return;src.onended=null;const t=ctx.currentTime;vol.gain.setTargetAtTime(0,t,.002);src.stop(t+.015);src=null};
+ const go=()=>{cut();clearTimeout(rest);if(ctx.state!=='running')ctx.resume();src=ctx.createBufferSource();src.buffer=buf;vol=ctx.createGain();src.connect(vol).connect(ctx.destination);t0=ctx.currentTime;src.start(0,at);on=true;src.onended=()=>{src=null;on=false;at=buf.duration;o.onpause()}};
+ const take=()=>{if(mine||!buf)return;const was=!el.paused;at=el.currentTime;mine=true;el.pause();return was};
+ el.onplay=()=>mine||o.onplay();el.onpause=()=>mine||o.onpause();el.onseeked=()=>o.onseeked();
+ Object.defineProperties(o,{ready:{get:()=>!!buf},paused:{get:()=>mine?!on:el.paused},
+  currentTime:{get:()=>mine?now():el.currentTime,set(t){const was=take()||on;if(!mine)return el.currentTime=t;at=t;if(was)go();o.onseeked()}}});
+ o.play=async()=>{const was=take();if(!mine)return el.play();if(on)return;if(at>=buf.duration-.05)at=0;go();if(!was)o.onplay()};
+ o.pause=()=>{if(!mine)return el.pause();if(!on)return;at=now();on=false;cut();o.onpause();rest=setTimeout(()=>ctx.suspend(),3e5)};
+ o.load=async u=>{const me=++n;o.pause();buf=null;mine=false;at=0;el.src=u;
+  try{ctx??=new(window.AudioContext||webkitAudioContext)({latencyHint:'interactive'});if(ctx.state!=='running')ctx.resume();clearTimeout(rest);const r=await fetch(u.replace('/audio/','/pcm/'));if(!r.ok||me!==n)return;const b=await ctx.decodeAudioData(await r.arrayBuffer());if(me===n)buf=b}catch(e){}};
+ return o})(),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let S=null,cur=null,P=null,W=null,since=0,poll=0,job=null,first=true;
 const api=async(u,b)=>{const r=await fetch(u,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json();if(j.error)throw Error(j.error);return j};
 let tt;const toast=t=>{const e=$('toast');e.textContent=t;try{if(e.matches(':popover-open'))e.hidePopover();e.showPopover()}catch{}e.offsetWidth;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),3600)};
 const safe=f=>async(...a)=>{try{return await f(...a)}catch(e){toast(e.message)}};
 const mm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const todo=r=>['new','changed','failed'].includes(r.status);
-const STAT={done:r=>r.imported?['In rekordbox','good']:['Ready to import','good'],flagged:()=>['Worth a listen','warn'],refused:()=>['No pads set','bad'],failed:()=>['Couldn’t read it','bad'],new:()=>['New',''],changed:()=>['Changed since last time',''],absent:()=>['Not in rekordbox yet','quiet'],inbox:()=>['Not in rekordbox yet','quiet'],moved:()=>['File was moved','warn'],hand:()=>['Edited by you','quiet']};
+/* warnings in words a DJ uses */
+const plainly=w=>String(w||'').replace(/rekordbox grid sits ([+-])(\d+) ms off the kicks/,(_,s,n)=>`The beat grid in rekordbox looks ${n} ms ${s==='+'?'early':'late'}, so cues can land just ${s==='+'?'before':'after'} the kick. Check the grid in rekordbox, then export again.`).replace(/weak beat \(clarity [\d.]+\)/,'The beat is weak here, so check the pads by ear.').replace(/weak boundary under ([^;]+)/,'Not sure about $1. Have a listen.');
+const STAT={done:r=>r.imported?['In rekordbox','good']:['Ready to import','good'],flagged:()=>['Worth a listen','warn'],refused:()=>['No pads set','bad'],failed:()=>['Couldn’t read it','bad'],new:()=>['No pads yet',''],changed:()=>['Update needed',''],absent:()=>['Not in rekordbox yet','quiet'],inbox:()=>['Not in rekordbox yet','quiet'],moved:()=>['File was moved','warn'],hand:()=>['Edited by you','quiet']};
 
 const load=safe(async()=>{S=await api('/api/state');draw();if(S.running&&!$('run').classList.contains('open'))watch();
  if(first){first=false;const t=S.tracks.find(r=>r.playable&&r.pads.length);if(t)pick(t.path);else hero()}});
@@ -135,7 +150,7 @@ function list(){const R=scoped(),n=R.filter(todo).length;
  $('warn').textContent=S.xml&&S.warnings.length?'Export again from rekordbox before you start':'';
  $('list').innerHTML=R.length?R.map(r=>{const[s,k]=(STAT[r.status]||(()=>[r.status,'']))(r),pm={};r.pads.forEach(x=>pm[x.p]=x.l);r.user_pads.forEach(x=>pm[x.p]??='you');
   return `<div class="row can ${cur&&cur.path===r.path?'on':''}" tabindex="0" data-p="${esc(r.path)}"><div class="t"><b>${esc(r.title)}</b><small>${esc(/[\p{L}\p{N}]/u.test(r.artist)?r.artist:r.folder||'')}</small></div><span class="num">${r.bpm?Math.round(r.bpm*10)/10:''}</span><span class="num">${esc(r.key)}</span>
-  <div class="strip" aria-hidden="true">${r.sections.map(x=>`<i style="flex:${x.b};--c:${C[x.l]||C.Break}"></i>`).join('')}</div><div class="mini" aria-hidden="true">${r.pads.length?[...'ABCDEFGH'].map(k=>pm[k]?`<i class="x" style="--c:${C[pm[k]]||'255,246,238'}"></i>`:'<i></i>').join(''):''}</div><span class="st ${k}" title="${esc(r.why)}">${s}</span>${r.playable?'<button class="btn sm" data-o>Edit pads</button>':todo(r)?'<button class="btn sm" data-o>Find pads</button>':'<span></span>'}</div>`}).join('')
+  <div class="strip" aria-hidden="true">${r.sections.map(x=>`<i style="flex:${x.b};--c:${C[x.l]||C.Break}"></i>`).join('')}</div><div class="mini" aria-hidden="true">${r.pads.length?[...'ABCDEFGH'].map(k=>pm[k]?`<i class="x" style="--c:${C[pm[k]]||'255,246,238'}"></i>`:'<i></i>').join(''):''}</div><span class="st ${k}" title="${esc(plainly(r.why))}">${s}</span>${r.playable?'<button class="btn sm" data-o>Edit pads</button>':todo(r)?'<button class="btn sm" data-o>Find pads</button>':'<span></span>'}</div>`}).join('')
   :`<div class="empty">${!S.xml?'Your tracks show up here once you choose your rekordbox export.':S.tracks.length?'Nothing matches. Clear the search or show all tracks.':`No music in ${esc(S.roots[0].replace(/^\/Users\/[^/]+/,'~'))}. <button class="link" onclick="folder()">Choose another folder</button>`}</div>`}
 /* click plays, double click opens, dragging onto the pads opens */
 let dragged=false;const row=p=>S.tracks.find(t=>t.path===p),tap=(p,play)=>row(p).playable?pick(p,play):song(p);
@@ -157,11 +172,11 @@ $('scope').onchange=$('show').onchange=$('find').oninput=list;
 function speed(b){if(!b)return .5;const A=S.tracks.map(t=>t.bpm).filter(Boolean),lo=A.filter(x=>x<b-.05).length,eq=A.filter(x=>Math.abs(x-b)<=.05).length,abs=(b-85)/90;return A.length<5||eq===A.length?Math.max(0,Math.min(1,abs)):.75*(lo+(eq-1)/2)/(A.length-1)+.25*Math.max(0,Math.min(1,abs))}
 const LEVEL={Intro:.4,Groove:.6,Verse:.55,Vocal:.55,Break:.28,Build:.75,Drop:1,Outro:.35};let lvl=.6,goal=.6;
 let tint=[1,.17,.07];function lamp(l){const x=cur&&P?Math.max(0,Math.min(1,speed(cur.bpm)))*2:2,H=[[150,190,255],[255,150,66],[255,43,18]],k=Math.min(1,Math.floor(x)),a=H[k].map((v,j)=>v+(H[k+1][j]-v)*(x-k));tint=a.map(v=>Math.pow(v/255,2.2));goal=P?(LEVEL[l]??.42):.42}
-const cap=()=>$('padcap').textContent=P?'Click to play. Double-click to change.':'Click a pad to change what goes on it.';
+const cap=()=>$('padcap').innerHTML=P?'Click a pad to hear it. <button class="link" onclick="song(cur.path)">Change these pads</button>':'Click a pad to change what goes on it.';
 function hero(){const dem=!P;cap();document.body.classList.toggle('new',!S.xml);
  if(dem){lamp();$('now').innerHTML=`<h1>${headline()}</h1><p class="by">${S.xml?'Pick a track below, or press Set my pads to do all of them.':'Connect rekordbox to start. It finds your export on this Mac.'}</p><div class="ctl">${S.xml?'':'<button class="btn main" onclick="setup()">Connect rekordbox</button>'}</div>`}
  else{const t=cur.title,f=[P.bpm?Math.round(P.bpm*10)/10+' BPM':'',cur.key,mm(P.duration)].filter(Boolean).join(' · ');
-  $('now').innerHTML=`<h1 class="${t.length>26?'long':''}">${esc(t)}</h1><div class="by">${esc(cur.artist||'')}</div><div class="ctl"><button class="btn main play" id="play" aria-label="Play"></button><button class="btn" onclick="song(cur.path)">Edit pads</button><span class="facts" id="facts">${esc(f)}</span></div>${cur.status==='flagged'?`<p style="color:var(--warn);margin-top:16px">${esc(cur.why.split('; ')[0])}</p>`:''}`;$('play').onclick=toggle;icon()}
+  $('now').innerHTML=`<h1 class="${t.length>26?'long':''}">${esc(t)}</h1><div class="by">${esc(cur.artist||'')}</div><div class="ctl"><button class="btn main play" id="play" aria-label="Play"></button><button class="btn" onclick="song(cur.path)">Edit pads</button><span class="facts" id="facts">${esc(f)}</span></div>${cur.status==='flagged'?`<p style="color:var(--warn);margin-top:16px;max-width:34ch;line-height:20px">${esc(plainly(cur.why.split('; ')[0]))}</p>`:''}`;$('play').onclick=toggle;icon()}
  const by={};if(P){onPads().reverse().forEach(c=>by[c.pad]=c)}
  $('pads').innerHTML=pads().map((k,i)=>{const[n,l]=R[k];const c=by[i];if(dem&&l||c){const own=c&&c.mine&&(c.color||'').match(/\d+/g),col=c?(c.mine?(own&&own.length===3?own.join():'90,94,102'):C[c.label]):C[l];return `<button class="pad" data-i="${i}" style="${dye(col)}"><b>${i+1}</b><span>${esc(c?c.name||'Your cue':n)}</span>${c?`<small>${mm(c.t)}${c.mine?'<span class="yr" style="display:inline;font-weight:500"> · yours</span>':''}</small>`:''}</button>`}
   return `<button class="pad off" data-i="${i}"><b>${i+1}</b><span>${l?'Empty':'Free'}</span><small>${l?'Not in this track':''}</small></button>`}).join('');wave()}
@@ -169,7 +184,7 @@ function hero(){const dem=!P;cap();document.body.classList.toggle('new',!S.xml);
 const saved={},onPads=()=>P.shown||[...P.user.map(c=>({...c,mine:1})),...P.cues];
 const pick=safe(async(path,play)=>{const kf=keys&&document.activeElement?.closest?.('.row');const r=S.tracks.find(t=>t.path===path);if(!r||!r.playable)return;if(cur&&cur.path===path&&P&&play)return toggle();
  const d=await api('/api/player?path='+encodeURIComponent(path));cur=r;P=d;if(saved[path])P.shown=saved[path];const raw=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));W={amp:raw(d.wave.amp),low:raw(d.wave.low),pps:d.wave.pps};
- au.pause();au.src=d.audio;lit='';hero();list();if(kf)[...document.querySelectorAll('.row')].find(x=>x.dataset.p===path)?.focus();light(0);if(play)au.play().catch(()=>{})});
+ au.load(d.audio);lit='';hero();list();if(kf)[...document.querySelectorAll('.row')].find(x=>x.dataset.p===path)?.focus();light(0);if(play)au.play().catch(()=>{})});
 const ICON={play:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 1.5v13l11-6.5z" fill="currentColor"/></svg>',pause:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 1.5h3.5v13H3zM9.5 1.5H13v13H9.5z" fill="currentColor"/></svg>'};
 function icon(){const b=$('play');if(b){b.innerHTML=au.paused?ICON.play:ICON.pause;b.setAttribute('aria-label',au.paused?'Play':'Pause')}}
 function toggle(){if(P)au.paused?au.play().catch(()=>toast('This file won’t play here')):au.pause()}
@@ -253,12 +268,11 @@ function start(only,then,some){const T=some?S.tracks.filter(t=>some.includes(t.p
  if(!only&&!some&&!S.shop.licensed){const L=T.filter(t=>t.status==='new'),left=S.shop.free-S.shop.used;if(!left&&n&&L.length===n)return unlock();if(L.length>left&&left>0)return picks(L,left)}
  const held=only?0:T.filter(t=>todo(t)&&t.user_pads.length>2).length,old=S.warnings.length,slow=only?+!only.quick:T.filter(t=>todo(t)&&!t.quick).length;
  sheet(`<h2>${only?then==='open'?'Find the pads':'Update this song':n?`Set pads on ${n} track${n>1?'s':''}`:'Nothing new'}</h2><p>${only?esc(only.title):n?slow?`This takes ${eta(slow*4)}. You can stop any time and carry on later.`:'These were heard before, so this takes seconds.':'Every track here is done. You can still redo them all.'}${held?` ${held} already ${held===1?'has':'have'} your own cues in rekordbox. Those pads stay as they are; open a song to change them.`:''}</p>
- <ol class="steps"><li><input type="checkbox" id="ok" aria-label="Backed up"><label for="ok"><strong>I’ve backed up my rekordbox library</strong><small>In rekordbox: File, Library, Backup Library.</small></label><span></span></li>
- <li><b style="color:var(--${old?'warn':'good'})">${old?'!':'✓'}</b><div><strong>${old?'Your export is out of date':'Your export is fresh'}</strong><small>${old?'Cues you set after it would be lost. Export again in rekordbox: File, Export Collection in xml format. This updates by itself.':'From '+esc(S.xml.date)}</small></div>${old?`<button class="btn sm" onclick="api('/api/open-rekordbox',{})">Open rekordbox</button>`:'<span></span>'}</li>
- ${only?'':`<li><b>4</b><div><strong>Your pads</strong><small>${pads().map((k,i)=>`${i+1} ${R[k][0]}`).join(', ')}</small></div><button class="btn sm" onclick="layout(1)">Change</button></li>`}</ol>
+ <ol class="steps"> <li><b style="color:var(--${old?'warn':'good'})">${old?'!':'✓'}</b><div><strong>${old?'Your rekordbox export is older':'Your rekordbox export is fresh'}</strong><small>${old?'Fine for finding pads. Before you import, the app asks you for a new one.':'From '+esc(S.xml.date)}</small></div>${old?`<button class="btn sm" onclick="api('/api/open-rekordbox',{})">Open rekordbox</button>`:'<span></span>'}</li>
+ ${only?'':`<li><b>✓</b><div><strong>Your pads</strong><small>${pads().map((k,i)=>`${i+1} ${R[k][0]}`).join(', ')}</small></div><button class="btn sm" onclick="layout(1)">Change</button></li>`}</ol>
  <div class="foot">${only||some||!T.length?'':`<label class="l" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="all" style="width:20px;height:20px"> Redo finished tracks too</label>`}<button class="btn" onclick="shut()">Cancel</button><button class="btn main" id="begin" disabled>Start</button></div>`);
- const gate=()=>$('begin').disabled=!$('ok').checked||!(only||n||$('all')?.checked);
- if(old)seek(async f=>{const x=f.exports[0];if(x&&x.mtime*1000>Date.now()-864e5&&(!x.now||x.mtime>S.xml.t+1)){await api('/api/connect',{xml:x.path});await load();if(S.warnings.length<old){toast('Found your new export');start(only&&row(only.path),then,some)}}});$('ok').onchange=gate;if($('all'))$('all').onchange=gate;
+ const gate=()=>$('begin').disabled=!(only||n||$('all')?.checked);
+ if(old)seek(async f=>{const x=f.exports[0];if(x&&x.mtime*1000>Date.now()-864e5&&(!x.now||x.mtime>S.xml.t+1)){await api('/api/connect',{xml:x.path});await load();if(S.warnings.length<old){toast('Found your new export');start(only&&row(only.path),then,some)}}});gate();if($('all'))$('all').onchange=gate;
  $('begin').onclick=safe(async()=>{const r=await api('/api/run',only?{only:only.path,preset:'Same pads'}:some?{only:some,preset:'Same pads'}:{playlist:$('scope').value,all:$('all')?.checked,preset:'Same pads'});if(!r.started)return toast('Already working');stale=old>0;after=only?{path:only.path,then}:null;shut();S.running=true;list();watch()})}
 $('go').onclick=()=>start();$('export').onclick=()=>setup();$('layout').onclick=()=>layout();
 const eta=s=>s<20?'a few seconds':s<90?'about a minute':s<5400?'about '+Math.round(s/60)+' minutes':'about '+(Math.round(s/1800)/2)+' hours';
@@ -322,9 +336,9 @@ const song=safe(async(path,at)=>{const r=row(path);if(!r)return;getSelection().r
   box.onpointermove=v=>{if(!moved&&Math.abs(v.clientX-x0)<4)return;moved=true;const c=M.find(m=>Math.abs(m.t-time(v))/P.duration*$('sc').clientWidth<5),t=c?c.t:snap(time(v),4);if(!L[i]||L[i].t!==t)set(i,near(t,keep.t)?keep:spot(t))};
   box.onpointerup=()=>{box.onpointermove=box.onpointerup=box.onpointercancel=null;play(i)};box.onpointercancel=()=>{box.onpointermove=box.onpointerup=box.onpointercancel=null;set(i,keep)}};
  const ed=$('sp'),under=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#sp [data-e]');
- ed.onpointerdown=e=>{const b=e.target.closest('[data-e]');if(!b)return;from=+b.dataset.e;to=null;ed.setPointerCapture(e.pointerId)};
+ ed.onpointerdown=e=>{const b=e.target.closest('[data-e]');if(!b)return;from=+b.dataset.e;to=null;ed.setPointerCapture(e.pointerId);play(from)};
  ed.onpointermove=e=>{if(from===null)return;const b=under(e);to=b&&+b.dataset.e!==from?+b.dataset.e:null;ed.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));if(to!==null)b.classList.add('over')};
- ed.onpointerup=()=>{if(from===null)return;if(to!==null){[L[from],L[to]]=[L[to],L[from]];at=to;from=null;return show()}at=from;from=null;show();play(at)};ed.onpointercancel=()=>{from=null;show()};
+ ed.onpointerup=()=>{if(from===null)return;if(to!==null){[L[from],L[to]]=[L[to],L[from]];at=to;from=null;return show()}at=from;from=null;show()};ed.onpointercancel=()=>{from=null;show()};
  ed.onclick=e=>{if(e.detail===0){const b=e.target.closest('[data-e]');if(b){at=+b.dataset.e;show();play(at);ed.children[at].focus()}}};
  $('sl').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const y=$('sl').scrollTop;set(at,{...M[b.dataset.t]},true);$('sl').scrollTop=y};
  $('sn').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.n){const t=Math.round((L[at].t+b.dataset.n*beat)*1000)/1000;if(t>=0&&t<P.duration-.2)set(at,plain(L[at],{t}),true)}else if('x'in b.dataset)set(at,null);else set(at,spot(snap(au.currentTime,1)),true)};
