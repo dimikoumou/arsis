@@ -40,7 +40,7 @@ KEEP_BACKUPS = 20
 PAD = "ABCDEFGH"
 # Part of every track's fingerprint: raise it ONLY when finished tracks should be cued again because the
 # default cues got better. 0.7 added choices, the default cues are those of 0.6 (user: "it did it").
-RULES_VERSION = "0.8.1"           # 0.8: fixed pad slots (Feedback round 4): every track gets the new layout
+RULES_VERSION = "1.3"           # 0.8: fixed pad slots (Feedback round 4): every track gets the new layout
 
 
 def _load(path, default):
@@ -72,6 +72,18 @@ def load_ledger(out_dir: str) -> dict:
         raise RuntimeError(f"{p} is damaged: restore the newest copy from the backups folder") from e
 
 
+def known_cues(ledger: dict) -> dict:
+    """The ledger plus what TrackSense, the app this one grew out of, wrote on this Mac: those cues came from
+    the same rules, so they are replaced like our own. A cue moved or renamed since then is the user's."""
+    old = _load(os.path.expanduser("~/Music/TrackSense/out/ledger.json"), {})
+    if not isinstance(old, dict) or not old:
+        return ledger
+    out = {norm_path(p): list(rows) for p, rows in old.items() if isinstance(rows, list)}
+    for p, rows in ledger.items():
+        out[p] = out.get(p, []) + list(rows)
+    return out
+
+
 def record(ledger: dict, results: list, rb_tracks: dict, offset_ms: float = 0.0) -> None:
     """Add the cues about to be written to the ledger (nothing is ever removed from it)."""
     for a in results:
@@ -80,7 +92,10 @@ def record(ledger: dict, results: list, rb_tracks: dict, offset_ms: float = 0.0)
         p = norm_path(a.path)
         rb = rb_tracks.get(p)
         seen = {tuple(x) for x in ledger.get(p, [])} | set(rb.ledger if rb else ())
+        his = _rows(m for m in rb.marks if not rb.is_ours(m)) if rb else []
         for c in a.cues:
+            if _has(his, [c.hot if c.hot is not None else -1, max(0.0, c.time + offset_ms / 1000), marked(c.name)]):
+                continue                       # exactly a cue he made himself: it stays his
             seen.add((c.hot if c.hot is not None else -1, round(max(0.0, c.time + offset_ms / 1000), 3),
                       marked(c.name)))
         ledger[p] = sorted(seen)
@@ -150,6 +165,31 @@ def _marks_hash(rb) -> str:
     return hashlib.sha1(json.dumps(sorted(tuple(sorted(m.items())) for m in rb.marks)).encode()).hexdigest()[:16]
 
 
+def edited(rb, st: dict) -> bool:
+    """He added or changed cues of his own after we wrote. Only certain when we know how the track looked then
+    (since 1.2.2): before that, cues of TrackSense counted as his."""
+    return bool(st.get("seen")) and st["seen"] != _marks_hash(rb) and st.get("user", _user_hash(rb)) != _user_hash(rb)
+
+
+def settle_takes(hist, rb_tracks: dict, rules: str) -> bool:
+    """Once an export shows that a track was imported, the cues he replaced are gone from rekordbox. Forget
+    them: if he ever sets the same cue again, it is a new cue of his and must not disappear."""
+    changed = False
+    for p, s in hist.settings.items():
+        mine, rb, st = s.get("cues") or {}, rb_tracks.get(p), hist.state.get(p)
+        if not mine.get("take") or rb is None or not isinstance(st, dict) or not os.path.exists(p):
+            continue
+        if not st.get("seen") or st["seen"] == _marks_hash(rb) or cue_status(rb, st) != "imported":
+            continue
+        same = st.get("fp") == fingerprint(p, rb, rules, mine)
+        s["cues"] = {k: v for k, v in mine.items() if k != "take"}
+        rb.taken = []
+        if same:
+            st["fp"] = fingerprint(p, rb, rules, s["cues"])
+        changed = True
+    return changed
+
+
 def cue_status(rb, st: dict | None) -> str:
     """"hand" (hand-finished), "redo" (redone, not imported yet), "imported" (holds the last set
     Arsis wrote), "old" (an earlier set) or "" (no Arsis cues in rekordbox)."""
@@ -163,6 +203,8 @@ def cue_status(rb, st: dict | None) -> str:
     whole = [all(_has(rows, x) or _merged(rows, x, b) for x in b) for b in batches]
     if whole and whole[-1]:
         return "imported"
+    if st.get("seen") and st["seen"] == _marks_hash(rb):
+        return ""                              # as it was when we wrote: nobody touched it, just not imported yet
     if any(whole):
         return "old"
     if not batches:
@@ -203,8 +245,8 @@ def seed_batches(state: dict, ledger: dict, out_dir: str) -> None:
             state[p]["batches"] = found[p]
 
 
-def open_history(out_dir: str, cache: str | None = None) -> library.History:
-    h = library.History(out_dir, cache)
+def open_history(out_dir: str) -> library.History:
+    h = library.History(out_dir)
     seed_batches(h.state, h.ledger, out_dir)
     return h
 
@@ -324,7 +366,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     rb_tracks = read_tracks(xml)
     os.makedirs(out_dir, exist_ok=True)
     opt = opt or Options()
-    hist = open_history(out_dir, opt.cache)
+    hist = open_history(out_dir)
     ledger_p, legacy_p = (os.path.join(out_dir, n) for n in ("ledger.json", "legacy.json"))
     state, ledger, settings = hist.state, hist.ledger, hist.settings
     if not os.path.exists(legacy_p):          # tracks processed by <= 0.4 (cues without the marker)
@@ -337,7 +379,6 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     lib = sorted({norm_path(p) for p in _collect(roots) if p.lower().endswith(AUDIO)})
     # files that were moved or renamed keep their history (a dry run only looks: nothing is saved)
     if dry_run:
-        hist.cache = None
         rename, hist.rename = hist.rename, None
         renamed = _peek_moves(hist, lib, rb_tracks, rename)
     else:
@@ -345,7 +386,8 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
         hist.save()
     for old, new in renamed:
         lg.info("moved: %s -> %s (history kept)", old, new)
-    apply_ledger(rb_tracks, ledger, legacy)
+    apply_ledger(rb_tracks, known_cues(ledger), legacy, settings)
+    settle_takes(hist, rb_tracks, rules)
 
     files = sorted({norm_path(p) for f in folders for p in _collect([f]) if p.lower().endswith(AUDIO)})
     # rekordbox still points to the old place of a file that was moved
@@ -392,7 +434,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
         cs = cue_status(rb, st)
         if cs == "redo" or only:
             rb.redo = True
-        elif cs == "imported" and st.get("user", _user_hash(rb)) != _user_hash(rb):
+        elif cs == "imported" and edited(rb, st):
             cs = "hand"                        # he added or changed cues of his own on a finished track
         if cs == "imported" and "user" not in st and isinstance(state.get(p), dict):
             state[p]["user"] = _user_hash(rb)  # tracks of <= 0.6: their cues as exported now
@@ -550,7 +592,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
         mine = (settings.get(p) or {}).get("cues")
         st = {"fp": fingerprint(p, rb, rules, mine), "wrote": "refused" if a.refused else "cues",
               "preset": summary["presets"][p], "batches": old.get("batches", [])}
-        st["user"] = _user_hash(rb)
+        st["user"], st["seen"] = _user_hash(rb), _marks_hash(rb)
         if rb.redo:                                # until the next import rekordbox still shows the old cues
             st["base"] = _marks_hash(rb)
         if not a.refused:
@@ -640,7 +682,6 @@ def main(argv=None):
     ap.add_argument("--config", help="cue rules TOML")
     ap.add_argument("--preset", help="Same pads (default), Minimal, Standard, Full, Build-ups first, or your own")
     ap.add_argument("--redo", metavar="FILE", action="append", help="redo just this track, also if hand-finished")
-    ap.add_argument("--backend", choices=("rules", "allin1"), default="allin1")
     args = ap.parse_args(argv)
 
     def show(e):
@@ -650,7 +691,7 @@ def main(argv=None):
             print(f"{e['total']} track(s) to do")
     try:
         s = run([os.path.expanduser(f) for f in args.folders] or None, args.xml, args.all, args.dry_run,
-                args.playlist, args.config, Options(backend=args.backend), show, preset=args.preset, only=args.redo)
+                args.playlist, args.config, Options(), show, preset=args.preset, only=args.redo)
     except (FileNotFoundError, PermissionError, KeyError) as e:
         sys.exit(str(e).strip("'\""))
     for w in s["warnings"]:

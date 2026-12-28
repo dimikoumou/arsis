@@ -36,7 +36,16 @@ def name(k: int) -> tuple[str, str]:
 
 
 def chroma(y: np.ndarray, sr: int, hop: int = 2048) -> tuple[np.ndarray, np.ndarray]:
-    yh = librosa.effects.harmonic(y, margin=2.0)            # drums out
+    import scipy.ndimage
+    n, h = 4096, 1024
+    S = librosa.stft(y, n_fft=n, hop_length=h)              # drums out: keep what is steady in time
+    top = int(5000 * n / sr)                                # the notes that matter for the key are below this
+    M = np.abs(S[:top]).astype(np.float32)
+    tone = scipy.ndimage.median_filter(M, size=(1, 9), mode="nearest")
+    hits = scipy.ndimage.median_filter(M, size=(9, 1), mode="nearest")
+    S[:top] *= tone > hits
+    S[top:] = 0
+    yh = librosa.istft(S, hop_length=h, n_fft=n, length=len(y))
     C = librosa.feature.chroma_cqt(y=yh, sr=sr, hop_length=hop)
     return C, librosa.frames_to_time(np.arange(C.shape[1]), sr=sr, hop_length=hop)
 

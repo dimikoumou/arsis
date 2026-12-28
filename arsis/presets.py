@@ -32,7 +32,7 @@ DEFAULT = LAYOUT              # the run preset when none was chosen (Feedback ro
 NEVER = (5, 6)                # pads 6 and 7 (F, G): never written by Arsis, in any preset
 # Feedback round 4: fixed pad slots (pad n = Num n-1). top row 1 2 3 4, bottom row 5 6 7 8 on the FLX4
 # What a pad can hold in the layout editor. "Best" = the app picks a build, a break or a vocal entry.
-ROLES = ["Intro", "Drop 1", "Drop 2", "Drop 3", "Build 1", "Build 2", "Break 1", "Break 2", "Vocal", "Mix out",
+ROLES = ["Intro", "Drop 1", "Drop 2", "Drop 3", "Build 1", "Build 2", "Break 1", "Break 2", "Mix out",
          "Outro", "Best", "Free"]
 DEFAULT_PADS = ["Intro", "Best", "Best", "Drop 1", "Outro", "Free", "Free", "Drop 2"]
 PADS = list(DEFAULT_PADS)     # the user's layout; config.load sets it
@@ -70,6 +70,7 @@ class Candidate:
 def clean_pads(pads) -> list[str] | None:
     """Eight valid roles, or None."""
     pads = list(pads or [])
+    pads = ["Best" if p == "Vocal" else p for p in pads]      # until 1.2 a pad could hold the first vocal
     return pads if len(pads) == 8 and all(p in ROLES for p in pads) else None
 
 
@@ -88,7 +89,15 @@ def clean_place(place) -> dict:
             name = "".join(c for c in str(v.get("name") or "") if c.isprintable()).strip()[:40]
             out[str(k)] = {"t": round(t, 3), "name": name or "Cue",
                            "label": v.get("label") if v.get("label") in LABELS else "Groove"}
+            if v.get("end") is not None and t < float(v["end"]) < 36000:
+                out[str(k)]["end"] = round(float(v["end"]), 3)
     return out
+
+
+def clean_take(take) -> dict:
+    """The user's own rekordbox cues he replaced on this track: {"3": [start, name]}."""
+    return {str(k): [round(float(v[0]), 3), str(v[1])] for k, v in (take or {}).items()
+            if len(str(k)) == 1 and str(k) in "01234567" and 0 <= float(v[0]) < 36000}
 
 
 def clean(spec: dict | None) -> dict:
@@ -258,7 +267,7 @@ def slot_pick(cands: list[Candidate], spec: dict, free, taken, bar: float) -> li
     # pads the user set himself on this track, any pad; his own rekordbox cues (not in free) still win
     place = {int(k): v for k, v in (spec.get("place") or {}).items()}
     out = [(p, c) for p, c in out if p not in place]
-    out += [(p, Candidate(f"Yours#{p + 1}", "Yours", v["t"], v["name"], v["label"]))
+    out += [(p, Candidate(f"Yours#{p + 1}", "Yours", v["t"], v["name"], v["label"], end=v.get("end")))
             for p, v in place.items() if v and p in free]
     return sorted(out, key=lambda x: x[0])
 

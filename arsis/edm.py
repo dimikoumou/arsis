@@ -1,7 +1,6 @@
-"""EDM section labels from the stems (HANDOFF Part 8.3 + Feedback round 2).
+"""EDM section labels from the per-bar measurements of mixbars.py.
 
-The one fact everything hangs on is whether the KICK AND LOW END ARE PLAYING, bar by bar, from the
-Demucs stems. That gives "thin runs" (kick out or filtered away) and the exact bar where the beat returns:
+The one fact everything hangs on is whether the KICK AND LOW END ARE PLAYING, bar by bar. That gives "thin runs" (kick out or filtered away) and the exact bar where the beat returns:
 
   Drop   the beat (kick + bass) returns after a thin run
   Build  the end of that thin run: all of it if <= 16 bars, else its last 8 (up to 16 while it rises).
@@ -20,6 +19,8 @@ EDGE_MAX = 34           # bars: longest Intro / Outro (32 + a ring-out bar or tw
 GAP_MAX = 4             # a kick gap this short is a fill, not a section
 ISLAND_MIN = 6          # the beat must play this many bars to count as "back"
 BUILD, BUILD_MAX = 8, 16
+THINNER = 1.0            # dB: how much melody and voice step back where an Outro begins
+AWAY = 5.0               # dB: how far the lows must have dropped before a Drop (measured on the mix)
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,9 @@ def _thin_runs(B, bounds, on, first):
     for a, d in _runs(on, False):
         if a <= first or d >= n:
             continue
+        # the beat may creep back in for a bar or two, stop, and only then hit (a fill before the drop)
+        d = next((k for k in range(d + 1, min(d + 4, n)) if B["kick_beats"][k - 1] < 3 and B["kick_beats"][k] >= 3
+                  and B["kick"][k] >= B["kick"][d] + 1.5), d)
         near = [b for b in bounds if abs(b - d) <= 1]
         d = near[0] if near else d
         a = _leaves_at(a, bounds, d)
@@ -122,8 +126,18 @@ def _thin_runs(B, bounds, on, first):
     return sorted(out)
 
 
-def _is_drop(B, on, d) -> bool:
+def _was_away(B, a, d) -> bool:
+    """The low end really left before the beat came back: not just a lighter groove. (Measured on the whole mix,
+    where a bass line can hide a missing kick, a thin run alone does not prove a breakdown.)"""
+    low, back = B["low"][a:d], B["low"][d:d + 4].mean()
+    gone = back - np.sort(low)[: max(2, (d - a) // 2)].mean()
+    return gone >= AWAY and (B["kick_beats"][a:d].mean() < 2 or back - low[-4:].mean() >= 4)
+
+
+def _is_drop(B, on, d, a=None) -> bool:
     n, e = len(on), min(len(on), d + 8)
+    if a is not None and "own" in B and not _was_away(B, a, d):
+        return False
     return (n - d >= 8 and on[d:e].sum() >= 6 and B["bass"][d:e].mean() >= -10 and not _stripped(B, d, e))
 
 
@@ -149,8 +163,8 @@ def label(bounds: list[int], B: dict, first: int = 0, lim: Limits = Limits()) ->
 
     for a, d, strip in _thin_runs(B, inner, on, first):
         L = d - a
-        if not _is_drop(B, on, d):
-            if L > 8:
+        if not _is_drop(B, on, d, None if strip else a):
+            if L > 8 and (strip or "own" not in B or B["low"][a:d].mean() <= -6):
                 spans.append((a, d, "Break"))
             continue
         # the kick is out but the low end still carries on: not a breakdown yet
@@ -199,6 +213,17 @@ def label(bounds: list[int], B: dict, first: int = 0, lim: Limits = Limits()) ->
         while k > 1 and labels[k - 1] == "Groove" and n - bs[k - 1] <= EDGE_MAX and _stripped(B, bs[k - 1], bs[k]):
             k -= 1
             labels[k] = "Outro"
+
+    if "own" in B and m >= 3:           # measured on the mix: the Outro starts where melody and voice thin out
+        def thinner(c):
+            return float(B["mid"][max(0, c - 8):c].mean() - B["mid"][c:max(c + 8, n - 2)].mean())
+        last = next((k for k in range(m - 1, 0, -1) if labels[k] in ("Drop", "Build", "Break")), 0)
+        cand = [k for k in range(last + 1, m) if 8 <= n - bs[k] <= EDGE_MAX and labels[k] in ("Groove", "Outro")]
+        if cand:
+            best = max(cand, key=lambda k: thinner(bs[k]))
+            if thinner(bs[best]) >= THINNER:
+                for k in range(last + 1, m):
+                    labels[k] = "Outro" if k >= best else "Groove"
 
     guess = False
     if "Drop" not in labels:                # the beat never leaves: the biggest arrangement step up

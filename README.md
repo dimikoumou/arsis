@@ -16,7 +16,7 @@ Needs Apple's command line tools and uv (this Mac's TrackSense was set up with u
 Different from TrackSense: no genre model (non-commercial licence), working files deleted after each track,
 models stay loaded between tracks, Stop button, a cut-off run carries on, no silent switch to weaker analysis.
 
-Cues that TrackSense set count as *yours* here, so they are kept, not replaced.
+Cues that TrackSense set on this Mac (its ledger in Music/TrackSense) are treated as our own and replaced; cues changed by hand since stay yours.
 
 Tests: `ARSIS_DEV=1 python -m pytest tests -q`
 

@@ -36,6 +36,11 @@ def user_cues(rb) -> list[dict]:
         if 0 <= num < 8:
             c = [m.get(k) or d for k, d in (("Red", "200"), ("Green", "200"), ("Blue", "210"))]
             out.append({"t": t, "name": m.get("Name", ""), "pad": num, "color": "rgb(%s)" % ",".join(c)})
+            try:
+                if m.get("Type") == "4" and float(m["End"]) > t:
+                    out[-1]["end"] = float(m["End"])              # a loop
+            except (KeyError, ValueError):
+                pass
     return out
 
 

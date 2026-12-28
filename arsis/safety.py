@@ -18,8 +18,6 @@ MIN_CLARITY = 1.45        # beat_clarity below this: no steady beat (speech, amb
 LOW_CLARITY = 1.8         # below this: flagged (weak beat; cues may be off)
 KICK_MEDIAN_MS = 20.0     # rekordbox's grid vs the kick attacks: median offset beyond this -> flag
 DRIFT_MS = 30.0           # the beat moves this far against rekordbox's grid over the track -> flag
-# allin1 vs audio-only boundary agreement (confidence["rules_agreement"]) is recorded but NOT a flag:
-# it was 30% on Stardust, whose cues the user confirmed correct (the audio-only rules are the weak side).
 WEAK_CUE = 0.35           # a Drop / Build / Break pad whose boundary strength is below this -> flag
 
 
@@ -46,12 +44,12 @@ def precheck(path: str, rb, duration: float | None) -> str | None:
     return None
 
 
-def assess(a, rb=None, ai_grid=None) -> tuple[str | None, list[str]]:
+def assess(a, rb=None) -> tuple[str | None, list[str]]:
     """(refusal reason or None, flags). Also fills a.confidence."""
     conf = a.confidence
     conf["beat_clarity"] = a.beat_clarity
     near_bpm, near_c = conf.get("near_bpm"), conf.get("near_clarity") or 0.0
-    if max(a.beat_clarity, near_c) < MIN_CLARITY:
+    if a.beat_clarity < MIN_CLARITY and near_c < LOW_CLARITY:   # noise can look a little steady at some tempo
         return (f"no steady beat (beat clarity {a.beat_clarity:.2f}): speech, ambient or not a DJ track?",
                 [])
     flags = []
@@ -72,20 +70,6 @@ def assess(a, rb=None, ai_grid=None) -> tuple[str | None, list[str]]:
     drift = conf.get("grid_drift_ms", 0.0)
     if drift > DRIFT_MS:
         flags.append(f"beat drifts {drift:.0f} ms against rekordbox's grid (tempo not steady, or wrong BPM?)")
-    if ai_grid is not None and a.grid is not None:
-        g = a.grid
-        ratio = ai_grid.bpm / g.bpm
-        conf["allin1_bpm"] = round(ai_grid.bpm, 2)
-        if min(abs(ratio - r) for r in (0.5, 1.0, 2.0)) > 0.01:
-            flags.append(f"BPM: rekordbox {g.bpm:.2f}, allin1 {ai_grid.bpm:.2f}")
-        elif abs(ratio - 1.0) < 0.01:
-            # where does allin1's downbeat fall on rekordbox's grid? (in beats, 0 = same bar line)
-            off = ((ai_grid.downbeat - g.downbeat) / g.beat_period) % 4
-            off_beats = round(off) % 4
-            conf["downbeat_offset_beats"] = round(off if off < 2 else off - 4, 2)
-            if off_beats != 0 and abs(off - round(off)) < 0.25:
-                flags.append(f"downbeat: allin1 puts beat 1 {off_beats} beat(s) after rekordbox's "
-                             f"(check the grid's bar lines in rekordbox)")
     if conf.get("drop_guess"):
         flags.append("the beat never drops out: the Drop pad is a guess (biggest change in the arrangement)")
     return None, flags + pad_flags(a)
@@ -94,7 +78,7 @@ def assess(a, rb=None, ai_grid=None) -> tuple[str | None, list[str]]:
 PAD_FLAGS = ("unsure where the drop is", "weak boundary under", "no hot cues found")
 
 
-def pad_flags(a) -> list[str]:
+def pad_flags(a, rb=None) -> list[str]:
     """The doubts that depend on which points got a pad."""
     flags = []
     if a.confidence.get("labels_stable") is False:
@@ -103,6 +87,6 @@ def pad_flags(a) -> list[str]:
             and c.conf is not None and c.conf < WEAK_CUE]
     if weak:
         flags.append("weak boundary under " + ", ".join(c.name for c in weak))
-    if not any(c.hot is not None for c in a.cues):
+    if not any(c.hot is not None for c in a.cues) and not (rb is not None and rb.user_pads):   # his own cues count
         flags.append("no hot cues found")
     return flags

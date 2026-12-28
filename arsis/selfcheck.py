@@ -44,19 +44,15 @@ def song():
 def main():
     for tool in ("ffmpeg", "ffprobe"):
         assert shutil.which(tool), f"{tool} is missing"
-    assert pipeline.allin1_available(), "the analysis engine is missing"
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "check.wav")
         sf.write(p, song(), SR)
-        opt = pipeline.Options(cache=os.path.join(d, "work"))
         rb = RBTrack(grid=Grid(bpm=BPM, first_beat=0.0, downbeat=0.0, downbeat_confidence=1.0, source="rekordbox"))
-        for i in (1, 2):                      # the second one is faster: the models are loaded by then
-            t = time.time()
-            a = pipeline.process(p, rb, opt)
-            pads = ", ".join(f"{c.hot + 1} {c.name}" for c in a.cues if c.hot is not None)
-            print(f"     song {i}: {time.time() - t:.0f} s. {a.refused or pads}")
-        left = [f for _, _, fs in os.walk(opt.cache) for f in fs]
-        assert not left, f"working files left behind: {left}"
+        t = time.time()
+        a = pipeline.process(p, rb, pipeline.Options())
+        pads = {c.hot + 1: c.name for c in a.cues if c.hot is not None}
+        print(f"     {time.time() - t:.0f} s. {a.refused or pads}")
+        assert not a.refused and pads.get(4) == "Drop 1", "the drop is not on pad 4"
 
 
 if __name__ == "__main__":

@@ -99,8 +99,9 @@ class RBTrack:
     grid_problem: str = ""                          # why the grid can't be used ("" = fine)
     ledger: list = field(default_factory=list)      # [(num, start, name)] Arsis wrote before
     legacy: bool = False                            # processed by Arsis <= 0.4 (unmarked cues)
-    redo: bool = False                              # the user asked to redo this hand-finished track: a
-                                                    # Arsis cue moved to another pad is still ours
+    taken: list = field(default_factory=list)       # [(num, start, name)]: cues of the user's own that he replaced
+                                                    # in the app: exactly these don't go back into rekordbox
+    redo: bool = False                              # the user asked for this track, hand-finished or not
 
     def is_ours(self, m: dict) -> bool:
         name = m.get("Name", "")
@@ -110,7 +111,7 @@ class RBTrack:
             num, start = int(m.get("Num", "-1")), float(m.get("Start", "nan"))
         except ValueError:
             return False
-        if any((num == n or self.redo) and name == nm and abs(start - st) <= LEDGER_MS for n, st, nm in self.ledger):
+        if any(num == n and name == nm and abs(start - st) <= LEDGER_MS for n, st, nm in self.ledger):
             return True
         return self.legacy and bool(OURS.match(name.strip()))
 
@@ -120,7 +121,14 @@ class RBTrack:
 
     @property
     def user_marks(self) -> list:
-        return [m for m in self.marks if not self.is_ours(m)]
+        return [m for m in self.marks if not self.is_ours(m) and not self.is_taken(m)]
+
+    def is_taken(self, m: dict) -> bool:
+        try:
+            num, start = int(m.get("Num", "-1")), float(m.get("Start", "nan"))
+        except ValueError:
+            return False
+        return any(num == n and m.get("Name", "") == nm and abs(start - t) <= LEDGER_MS for n, t, nm in self.taken)
 
     @property
     def user_pads(self) -> set:
@@ -136,7 +144,7 @@ class RBTrack:
         return [float(m["Start"]) for m in self.user_marks if int(m.get("Num", "-1")) >= 0]
 
 
-def apply_ledger(tracks: dict, ledger: dict, legacy=()) -> None:
+def apply_ledger(tracks: dict, ledger: dict, legacy=(), settings: dict | None = None) -> None:
     """Tell every RBTrack which of its cues Arsis wrote. A file that was moved keeps its cues'
     history: entries are looked up by path, else by file name (they still must match pad + time + name)."""
     by_file: dict[str, list] = {}
@@ -144,8 +152,10 @@ def apply_ledger(tracks: dict, ledger: dict, legacy=()) -> None:
         by_file.setdefault(os.path.basename(p), []).extend(rows)
     legacy = set(legacy)
     for p, rb in tracks.items():
-        rb.ledger = [tuple(x) for x in ledger.get(p) or by_file.get(os.path.basename(p), [])]
+        rb.ledger = [tuple(x) for x in ledger.get(p, []) + by_file.get(os.path.basename(p), [])]
         rb.legacy = p in legacy
+        take = (((settings or {}).get(p) or {}).get("cues") or {}).get("take") or {}
+        rb.taken = [(int(k), v[0], v[1]) for k, v in take.items()]
 
 
 def _num(x, default=None):
@@ -303,7 +313,8 @@ def write_xml(analyses: list[Analysis], out_path: str, write_grid: bool = False,
             for t in rb.tempos:
                 ET.SubElement(tr, "TEMPO", **t)
         if rb is not None:                    # the user's own cues go back in unchanged: rekordbox's
-            for m in rb.user_marks:           # "Import To Collection" replaces a track's cues with these
+            # a refused track gets nothing of ours, so also a cue he had replaced goes back
+            for m in ([m for m in rb.marks if not rb.is_ours(m)] if refused else rb.user_marks):   # "Import To Collection" replaces a track's cues with these
                 ET.SubElement(tr, "POSITION_MARK", **m)
         for c in ([] if refused else a.cues):
             attrs = dict(Name=marked(c.name), Type="0" if c.end is None else "4",

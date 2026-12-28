@@ -11,28 +11,6 @@ from arsis.rekordbox import read_tracks
 TWO = ["Synth Main", "Synth Odd Phrases"]
 
 
-def test_working_files_are_deleted(tmp_path, info):
-    from arsis.allin1_backend import cache_name
-    p = info["Synth Main"]["path"]
-    n = cache_name(p)
-    for d, e in (("wav", ".wav"), ("spec", ".npy"), ("allin1", ".json")):
-        (tmp_path / d).mkdir()
-        (tmp_path / d / (n + e)).write_text("x")
-        (tmp_path / d / ("other" + e)).write_text("x")
-    (tmp_path / "demix/htdemucs" / n).mkdir(parents=True)
-    pipeline.clean_working(str(tmp_path), p)
-    left = sorted(f for _, _, fs in os.walk(tmp_path) for f in fs)
-    assert left == ["other.json", "other.npy", "other.wav"]
-    assert not (tmp_path / "demix/htdemucs" / n).exists()
-
-
-def test_never_falls_back_to_weaker_analysis(monkeypatch, env, info):
-    monkeypatch.delenv("ARSIS_DEV", raising=False)
-    monkeypatch.setattr(pipeline, "allin1_available", lambda: False)
-    s = env.run(env.xml(info, include=TWO[:1]))
-    assert not s["done"] and not s["flagged"] and any("engine is missing" in w for _, w in s["skipped"])
-
-
 def test_stop_keeps_what_is_finished(env, info):
     seen = []
     s = env.run(env.xml(info, include=TWO), progress=lambda e: seen.append(e.get("state")),

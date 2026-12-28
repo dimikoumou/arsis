@@ -12,7 +12,7 @@ import librosa
 import numpy as np
 import scipy.ndimage
 
-from .presets import NEVER, Candidate, pick, slot_pick, vocal_candidates, vocal_style
+from .presets import NEVER, Candidate, pick, slot_pick, vocal_style
 
 SR = 22050
 HOP = 512
@@ -61,7 +61,7 @@ class Cue:
 
 @dataclass
 class ExternalStructure:
-    """Section structure from another analyser (e.g. allin1), in seconds.
+    """Section structure from another analyser , in seconds.
     boundaries: section start times; segments: (start, end, label) in Arsis vocabulary or None."""
     boundaries: list
     segments: list
@@ -813,11 +813,9 @@ def boundary_agreement(a: list, b: list, tol: int = 1) -> float:
 
 def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1.3,
             external: ExternalStructure | None = None, pads=range(8), taken=(),
-            vocals_wav: str | None = None, detect_key: bool = True, user_memory: int = 0,
-            stems: str | None = None, spec: dict | None = None) -> Analysis:
+            detect_key: bool = True, user_memory: int = 0, spec: dict | None = None) -> Analysis:
     """pads / taken: free hot-cue pads and the times of the user's own hot cues (see choose_cues).
     user_memory: how many memory cues the user already has (they share rekordbox's 10).
-    stems: folder with the Demucs stems: sections are then labelled from them (edm.py).
     spec: which points get pads (presets.py)."""
     y, sr = load_audio(path), SR
     duration = len(y) / sr
@@ -845,6 +843,10 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
     nov, ssm = novelty_curve(F)
     # nothing before the first real downbeat can be a phrase boundary
     nov[:first_db_bar + 1] = 0
+    from . import edm
+    from .mixbars import bar_mix, impacts, lead_novelty
+    B = bar_mix(y, sr, bar_times, bar)          # is the kick in, is the bass in, ... per bar
+    nov = lead_novelty(nov, {k: v for k, v in impacts(B).items() if k > first_db_bar})
     if external is None:
         bounds, phi = segment(nov, w=w, beta=beta)
     else:
@@ -867,11 +869,8 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
     alt = _label("bars")
     drops = lambda L: {b for b, (l, _) in zip(bounds, L) if l == "Drop"}
     label_stable = drops(labs) == drops(alt)
-    drop_guess, sure, soft, B = False, [], [], None
-    if stems is not None and (external is None or external.labels == "rules"):
-        from . import edm
-        from .stems import bar_stems
-        B = bar_stems(stems, bar_times, bar)
+    drop_guess, sure, soft = False, [], []
+    if external is None or external.labels == "rules":
         base = bounds
         bounds, names, info = edm.label(base, B, first_db_bar)
         inten = 0.6 * _z(F["low"]) + 0.4 * _z(F["rms"])
@@ -911,23 +910,6 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
         c.rank = rank
         extra_mem.append(c)
     vocal_runs = []
-    if vocals_wav:           # vocal line: cues at bar-snapped vocal entries / exits, named by section
-        from .vocals import best_acapella, entry_bars, regions, vocal_bars
-        on = vocal_bars(vocals_wav, y, sr, bar_times, bar)
-        on[:first_db_bar] = False
-        runs = entry_bars(regions(on), vocals_wav, bar_times, bar, bounds, first_db_bar)
-        vocal_runs = [(int(a_), int(b_), round(t_of(a_), 3), round(t_of(b_), 3)) for a_, b_ in runs]
-        dry = best_acapella(on, B["vocals_share"], cue_secs) if stems is not None and B is not None else None
-        last = cue_secs[-1]
-        extra += vocal_candidates(cue_secs, [r[:2] for r in vocal_runs], dry, t_of, len(bar_times),
-                                  cue_secs[0].end_bar if cue_secs[0].label == "Intro" else cue_secs[0].start_bar,
-                                  last.start_bar if last.label == "Outro" else last.end_bar)
-        for k_, c in enumerate([c for c in extra if c.type == "Vocal in"], start=1):
-            # the FIRST vocal entry beats the weakest Groove/Verse starts (<= ~660) for a memory slot
-            # (user: acapellas, mashups, lyric play); later entries come after all section starts
-            mem_cue(c.time, c.name, "Vocal", 700 if k_ == 1 else 300 - k_)
-        for k_, c in enumerate([c for c in extra if c.type == "Vocal out"], start=1):
-            mem_cue(c.time, "Vocal out", "Vocal", 100 - k_)
     key_name = cam = None
     margin = 0.0
     if detect_key:           # key + key changes ("Key → 5A" memory cues)
@@ -944,7 +926,7 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
     for b, lab in inner:     # keep merged-away boundaries as unlabeled memory cues
         mem_cue(t_of(b), "Phrase", lab, 50)
     # "Mix out": start of the last full 16-bar phrase before a fade-out / short outro
-    bar_db = np.array([10 * np.log10(np.mean(y[int(t * sr):max(int(t * sr) + 1, min(len(y), int((t + bar) * sr)))] ** 2) + 1e-12)
+    bar_db = np.array([10 * np.log10(np.mean(y[max(0, int(t * sr)):max(max(0, int(t * sr)) + 1, min(len(y), int((t + bar) * sr)))] ** 2) + 1e-12)
                        for t in bar_times])
     mo = mix_out_bar(cue_secs, bar_db, first_db_bar)
     if mo is not None:
@@ -957,7 +939,7 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
                                                   if hasattr(c, "section") else {})) for c in mem]
     cues = hot_cues(cands + extra, pads, taken, bar, spec) + mem
     shaky = []
-    if stems is not None:    # only a doubt that would move a Drop PAD counts (Feedback round 2, item 3)
+    if external is None or external.labels == "rules":    # only a doubt that would move a Drop PAD counts (Feedback round 2, item 3)
         at = {round(t_of(b_), 3): b_ for b_ in bounds}
         shaky = [round(c.time, 3) for c in cands if c.type == "Drop"
                  and not all(any(abs(at.get(round(c.time, 3), -9) - x) <= 1 for x in o) for o in others)]
@@ -974,4 +956,4 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
                                 "near_bpm": near_bpm, "near_clarity": near_clarity,
                                 "drop_guess": drop_guess, "shaky_drops": shaky, "labels_stable": label_stable if (external is None or external.labels == "rules") else True, **({"rules_agreement": boundary_agreement(
                         bounds[1:-1], rules_bounds[1:-1])} if external is not None else {})},
-                    backend="rules" if external is None else f"{external.source}+{external.labels}-labels")
+                    backend="own+rules-labels" if external is None else f"{external.source}+{external.labels}-labels")

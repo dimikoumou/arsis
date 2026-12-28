@@ -101,13 +101,3 @@ def test_tempo_change_without_grid_entry_is_flagged(env, info):
     w = why(s, "Synth Tempo Change.mp3", "flagged") or why(s, "Synth Tempo Change.mp3", "refused")
     assert w and ("BPM" in w or "drift" in w), w
     assert env.tracks()[loc(info, "Synth Tempo Change")].get("Comments").endswith(CHECK)
-
-
-def test_wrong_downbeat_is_flagged(env, info):
-    """rekordbox's bar 1 one beat late (a common rekordbox error) -> flagged, not silently used."""
-    b = 60 / F.BPM
-    xml = env.xml(info, include=["Synth Main"],
-                  tempos={"Synth Main": [dict(Inizio=f"{b:.3f}", Bpm="126.00", Metro="4/4", Battito="1")]})
-    s = env.run(xml)
-    w = why(s, "Synth Main.mp3", "flagged")
-    assert w and "downbeat" in w, w

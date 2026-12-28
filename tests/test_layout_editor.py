@@ -29,7 +29,7 @@ def test_any_layout():
     assert pads(order) == {1: "Intro", 2: "Build 1", 3: "Drop 1", 4: "Break 1", 5: "Build 2", 6: "Drop 2", 7: "Outro"}
     assert pads(["Drop 2", "Drop 1"] + ["Free"] * 6) == {1: "Drop 2", 2: "Drop 1"}
     assert pads(["Drop 3", "Drop 1"] + ["Free"] * 6) == {2: "Drop 1"}               # no third drop: stays empty
-    assert pads(["Vocal"] + ["Free"] * 7) == {1: "Vocal in"}
+    assert presets.clean_pads(["Vocal"] + ["Drop 1"] * 7)[0] == "Best"
 
 
 def test_best_pads_never_repeat_a_fixed_one_and_run_in_time_order():

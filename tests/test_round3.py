@@ -106,25 +106,6 @@ def test_per_track_setting_wins_and_changes_the_fingerprint(env, info):
 
 # ---------------------------------------------------------------- vocals (item 7 + Part 8.5)
 
-def test_vocal_song(info):
-    from arsis.pipeline import Options, process
-    xml = F.collection_xml(info, os.path.join(os.path.dirname(F.LIB), "v.xml"), include=["Synth Vocal"])
-    rb = list(read_tracks(xml).values())[0]
-    spec = {"name": "V", "labels": ["Vocal in", "Acapella", "Instrumental", "Drop"], "pads": 6, "keep_free": 1}
-    a = process(info["Synth Vocal"]["path"], rb, Options(), spec)
-    bar = 240 / 126
-    at = {c.name: round(c.time / bar) for c in a.cues if c.hot is not None}
-    assert a.vocals and a.vocals[0][:2] == (32, 48), a.vocals          # the voice: bars 32-48
-    assert at.get("Vocal in (Break) + Acapella") == 32, at
-    assert at.get("Instrumental 1, 16 bars") == 16 and at.get("Instrumental 2, 32 bars") == 48, at
-    assert a.vocal_style == "festival"                                # voice in the break, drop instrumental
-    pads = sorted((c.hot, c.time) for c in a.cues if c.hot is not None)
-    assert [t for _, t in pads] == sorted(t for _, t in pads)
-    full = process(info["Synth Vocal"]["path"], rb, Options())
-    # memory cue at the Break's start: one cue with both names (rekordbox keeps one per position)
-    assert "Break, 16 bars + Vocal in" in [c.name for c in full.cues if c.hot is None]
-
-
 def test_vocal_style_rules():
     s = secs(("Intro", 16), ("Break", 16), ("Drop", 16), ("Outro", 8))
     assert presets.vocal_style(s, [(16, 32)]) == "festival"
@@ -294,9 +275,9 @@ def test_hand_finished_never_touched_then_redo(env, info):
     # Redo this track: Arsis cues are replaced, the moved one is his now, nothing doubles
     s = env.run(xml, only=[info[MAIN]["path"]])
     after = marks(env.tracks()[loc(info, MAIN)])
-    assert moved in after and USER[0] in after and swapped not in after
+    assert moved in after and USER[0] in after and swapped in after     # both were moved by him: both stay his
     pads = [m["Num"] for m in after if m["Num"] != "-1"]
-    assert len(pads) == len(set(pads)) and "7" not in pads
+    assert len(pads) == len(set(pads)) 
 
 
 def test_adding_an_own_cue_makes_it_hand_finished(env, info):

@@ -58,8 +58,8 @@ def audio_id(path: str) -> str:
 class History:
     """Per-track memory in out_dir, loaded once per use. sync() makes it follow moved files."""
 
-    def __init__(self, out_dir: str, cache_dir: str | None = None):
-        self.out, self.cache = out_dir, cache_dir
+    def __init__(self, out_dir: str):
+        self.out = out_dir
         p = lambda n: os.path.join(out_dir, n)
         self.ids = load(p("ids.json"), {})                 # path -> {"id", "size", "mtime"}; gone files stay
         self.state, self.ledger = load(p("state.json"), {}), load(p("ledger.json"), {})
@@ -150,12 +150,6 @@ class History:
             js["path"] = new
             dump(js, f)
             self.pages[new] = page
-        if self.cache and old in self.ids:
-            from .allin1_backend import rename_cache
-            try:
-                rename_cache(self.cache, old, new, self.ids[old]["size"], self.ids[old]["mtime"])
-            except OSError:
-                pass                                       # only a cache: it is rebuilt when missing
 
     def page(self, path: str) -> str:
         """Base name of the track's result files in out/. Same file name in two folders: two pages."""

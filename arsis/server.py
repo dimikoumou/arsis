@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import dataclasses
 import json
 import logging
 import mimetypes
@@ -100,10 +101,11 @@ def _xml():
 
 def _history(files, rb_tracks):
     """Per-track history, following files that were moved (not while a job runs: it owns the files)."""
-    h = workflow.open_history(workflow.OUT, Options().cache)
+    h = workflow.open_history(workflow.OUT)
     if BUSY.acquire(blocking=False):
         try:
-            if h.sync(files, workflow._sizes(rb_tracks)) or h.dirty:
+            moved = h.sync(files, workflow._sizes(rb_tracks))
+            if workflow.settle_takes(h, rb_tracks, config.rules_hash(None)) or moved or h.dirty:
                 h.save()
         finally:
             BUSY.release()
@@ -158,7 +160,7 @@ def track_rows(cfg, xml, rb_tracks):
         mine = settings.get(p) or {}
         inbox = os.path.dirname(p).endswith("/" + G.INBOX) or ("/" + G.INBOX + "/") in p
         cs = workflow.cue_status(rb, st) if rb is not None else ""
-        if rb is not None and cs == "imported" and st and st.get("user") and st["user"] != workflow._user_hash(rb):
+        if rb is not None and cs == "imported" and st and workflow.edited(rb, st):
             cs = "hand"
         if rb is None and p in moved:
             status, why = "moved", f"moved from {os.path.relpath(moved[p], roots[0])}: relocate it in rekordbox " \
@@ -176,8 +178,8 @@ def track_rows(cfg, xml, rb_tracks):
             status, why = "refused", js["refused"]
         elif st.get("fp") != workflow.fingerprint(p, rb, rules, mine.get("cues")):
             status, why = "changed", "changed since the last run (audio, grid, your cues or the rules)"
-        elif js and js.get("flags"):
-            status, why = "flagged", "; ".join(js["flags"])
+        elif js and (fl := [f for f in js.get("flags") or [] if not (f == "no hot cues found" and rb.user_pads)]):
+            status, why = "flagged", "; ".join(fl)
         else:
             status, why = "done", "" if cs in ("imported", "redo") else "written, not imported yet"
         secs = [{"l": s["label"], "b": s["end_bar"] - s["start_bar"]} for s in (js or {}).get("sections", [])]
@@ -233,14 +235,20 @@ def track_detail(path: str) -> dict:
 
 
 def pads_now(js: dict, rb, mine) -> dict:
-    """The pads this track gets: "auto" = from the layout alone, "pads" = with what was set on this track."""
+    """The pads this track gets: "auto" = the layout around his own cues, "pads" = with what was set on this
+    track, "fresh" = the layout as if he had no cues. own = his rekordbox cues, taken = the ones he replaced."""
     if not js.get("sections") or js.get("refused") or rb is None:
-        return {"auto": [], "pads": []}
+        return {"auto": [], "pads": [], "fresh": [], "own": [], "taken": []}
 
-    def cues(setting):
-        a = again(workflow._from_json(json.loads(json.dumps(js))), rb, presets.resolve(None, setting))
-        return [{"pad": c.hot, "t": c.time, "name": c.name, "label": c.label} for c in a.cues if c.hot is not None]
-    return {"auto": cues(None), "pads": cues(mine)}
+    def cues(setting, view):
+        a = again(workflow._from_json(json.loads(json.dumps(js))), view, presets.resolve(None, setting))
+        return [{"pad": c.hot, "t": c.time, "name": c.name, "label": c.label,
+                 **({"end": c.end} if c.end is not None else {})} for c in a.cues if c.hot is not None]
+    plain = dataclasses.replace(rb, taken=[])
+    own = viewer.user_cues(plain)
+    without = dataclasses.replace(rb, taken=[(c["pad"], c["t"], c["name"]) for c in own])
+    return {"auto": cues(None, plain), "pads": cues(mine, rb), "fresh": cues(None, without), "own": own,
+            "taken": [c["pad"] for c in own if rb.is_taken({"Num": c["pad"], "Start": c["t"], "Name": c["name"]})]}
 
 
 def save_track(path: str, setting, genre=None) -> dict:
@@ -258,6 +266,7 @@ def save_track(path: str, setting, genre=None) -> dict:
                 cur["cues"] = {"preset": setting["preset"],
                                **({"keep_free": int(setting["keep_free"])} if setting.get("keep_free") is not None else {}),
                                **({"fav": presets.clean({"fav": setting["fav"]})["fav"]} if setting.get("fav") else {}),
+                               **({"take": tk} if (tk := presets.clean_take(setting.get("take"))) else {}),
                                **({"place": pl} if (pl := presets.clean_place(setting.get("place"))) else {})}
             else:
                 cur["cues"] = presets.clean(setting)
@@ -286,8 +295,9 @@ def _rb_tracks_cached(xml: str) -> dict:
         _RB_CACHE.clear()
         _RB_CACHE.update(key=key, tracks=read_tracks(xml), playlists=playlist_names(xml))
     # which cues are ours can change with every run, the XML does not
-    rekordbox.apply_ledger(_RB_CACHE["tracks"], workflow.load_ledger(workflow.OUT),
-                           workflow._load(os.path.join(workflow.OUT, "legacy.json"), []))
+    rekordbox.apply_ledger(_RB_CACHE["tracks"], workflow.known_cues(workflow.load_ledger(workflow.OUT)),
+                           workflow._load(os.path.join(workflow.OUT, "legacy.json"), []),
+                           workflow._load(os.path.join(workflow.OUT, "track_settings.json"), {}))
     return _RB_CACHE["tracks"]
 
 
@@ -643,8 +653,6 @@ def main(argv=None):
     ap.add_argument("--port-file", help="write the chosen port here (for the app)")
     ap.add_argument("--keep-alive", action="store_true", help="do not quit with the parent (development)")
     args = ap.parse_args(argv)
-    for k in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_DATASETS_OFFLINE"):   # never go online
-        os.environ.setdefault(k, "1")
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     port = srv.server_address[1]
     if args.port_file:
