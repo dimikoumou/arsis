@@ -615,6 +615,10 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/track":
                 return self._send(200, track_detail(q.get("path", [""])[0]))
             if u.path == "/api/find":
+                try:
+                    os.makedirs(SHARED, exist_ok=True)       # the folder the guide says to save in
+                except OSError:
+                    log().exception("no folder in Music")
                 return self._send(200, find())
             if u.path == "/api/folders":
                 p = norm_path(q.get("xml", [""])[0])
