@@ -1,0 +1,17 @@
+Thanks for trying this early.
+
+You need a Mac with an Apple chip (M1 or newer), macOS 14 or later, and rekordbox.
+
+OPEN IT THE FIRST TIME
+1. Drag the app into Applications.
+2. Open it. macOS will say it can't check the app. That's true: I haven't paid for Apple's check yet.
+   Only go on if you trust where you got this. Press Done, not Move to Trash.
+3. Open System Settings, then Privacy & Security. Scroll down and press Open Anyway.
+   You only do this once.
+
+BEFORE YOU IMPORT INTO REKORDBOX
+Make a backup first: File, Library, Backup Library. An import replaces the cues of the tracks you select.
+
+Your music stays on your Mac. Every song is unlocked, for good.
+
+Tell me which songs it gets wrong. That's what I need most.

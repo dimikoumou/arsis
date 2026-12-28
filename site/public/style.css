@@ -52,3 +52,7 @@ footer{border-top:1px solid var(--line);padding:40px 0 64px;color:var(--dim);fon
 @media(max-width:960px){:root{--page:calc(100vw - 40px)}.first{grid-template-columns:minmax(0,1fr);gap:32px}.how,.pair{grid-template-columns:minmax(0,1fr);gap:40px}.song{grid-template-columns:minmax(0,1fr) auto;gap:8px 16px}.song .bar{grid-column:1/-1;grid-row:2;height:32px}.price{grid-template-columns:minmax(0,1fr)}nav a.x{display:none}.deck{min-height:300px;margin-top:-24px}.pad{height:88px}.pad b{font-size:24px;line-height:24px}}
 @media(max-width:480px){.pad{padding:8px}.pad span{font-size:12px}.box{padding:12px;border-radius:24px}.first .btn{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+
+.first .join{pointer-events:auto;max-width:520px}.join{display:grid;gap:16px;justify-items:start}.join p{margin:0}.join .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}.join label{display:grid;gap:8px;font-size:14px;line-height:20px;font-weight:650;min-width:0}
+.join input,.join select{width:100%;height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:rgba(18,8,14,.72);color:var(--ink);font:500 16px/24px inherit;font-family:inherit}.join input::placeholder{color:var(--dim)}.join button{cursor:pointer;font-family:inherit;font-size:16px}.join button:disabled{opacity:.6}.plan .join{margin-top:auto;width:100%}.plan .join .btn{margin-top:0}
+@media(max-width:560px){.join .two{grid-template-columns:1fr}.join .btn{width:100%}}

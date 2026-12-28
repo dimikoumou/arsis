@@ -27,7 +27,7 @@ let base;function wave(){const c=$('wave'),r=Math.min(2,devicePixelRatio||1),w=c
 function paint(){const c=$('wave'),g=c.getContext('2d'),x=now()/D.duration*c.width;g.clearRect(0,0,c.width,c.height);g.globalAlpha=.5;g.drawImage(base,0,0);g.globalAlpha=1;g.save();g.beginPath();g.rect(0,0,x,c.height);g.clip();g.drawImage(base,0,0);g.restore();g.fillStyle='#fff';g.fillRect(x-1,0,2*(devicePixelRatio||1),c.height)}
 $('wave').onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1,ArrowUp:4,ArrowDown:-4}[e.key];if(!d)return;e.preventDefault();start(Math.max(0,Math.min(D.duration-1,now()+d*4*60/D.bpm)))};
 setInterval(()=>{const w=$('wave'),t=now();w.setAttribute('aria-valuenow',Math.round(t));w.setAttribute('aria-valuetext',mm(t)+', '+at(t).label)},1000);
-if(navigator.share&&matchMedia('(pointer:coarse)').matches){$('send').hidden=false;$('send').onclick=()=>navigator.share({title:document.title,url:location.href}).catch(()=>{})}
+if(navigator.share&&matchMedia('(pointer:coarse)').matches){if($('send'))$('send').hidden=false;if($('send'))$('send').onclick=()=>navigator.share({title:document.title,url:location.href}).catch(()=>{})}
 $('wave').onpointerdown=e=>start(e.offsetX/$('wave').clientWidth*D.duration);
 const disc=$('disc'),ang=e=>{const b=disc.getBoundingClientRect();return Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)*180/Math.PI};
 disc.onpointerdown=e=>{if(e.button)return;held={a:ang(e),was:on,moved:0};if(on)pause();disc.setPointerCapture(e.pointerId);disc.classList.add('held')};
@@ -37,3 +37,8 @@ let last=0,shown='';(function loop(n){requestAnimationFrame(loop);const dt=Math.
  const s=at(now()),k=s.label+s.start;if((on||held)&&k!==shown){shown=k;goal=LV[s.label];const x=.22+.62*LV[s.label];root.setProperty('--a',heat(x));root.setProperty('--b',heat(Math.max(.05,x-.28)))}
  lvl+=((on?goal:.5)-lvl)*(still?1:.06);root.setProperty('--lvl',lvl.toFixed(3));if(on&&!still)root.setProperty('--beat',Math.max(0,1-(now()*D.bpm/60%1)*2.2).toFixed(2));else root.setProperty('--beat',0);if(base&&(on||held))paint()})();
 const size=()=>{rings();wave()};addEventListener('resize',size);document.fonts.ready.then(size);size();icon();hint();
+
+for(const f of document.querySelectorAll('.join'))f.onsubmit=async e=>{e.preventDefault();const s=f.querySelector('[role=status]'),b=f.querySelector('button');b.disabled=true;s.textContent='Sending…';
+ try{const r=await fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f))});if(!r.ok)throw 0;
+  f.querySelector('.two').hidden=true;b.hidden=true;s.textContent='You’re on the list. We’ll write once, when it’s ready.'}
+ catch{b.disabled=false;s.textContent='That didn’t go through. Try again in a moment.'}};

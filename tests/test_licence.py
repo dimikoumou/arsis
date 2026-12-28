@@ -97,3 +97,19 @@ def test_other_web_pages_cannot_talk_to_the_app():
     assert ask("POST", "/api/stop", **{"Content-Type": "text/plain"}) == 403
     assert ask("POST", "/api/stop", **{"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"}) == 200
     srv.shutdown()
+
+
+def test_the_early_copy_is_free_for_good(customer, monkeypatch):
+    monkeypatch.setitem(L.SHOP, "early", True)
+    assert L.licensed() and L.status()["early"]
+    L.keep_early()
+    monkeypatch.setitem(L.SHOP, "early", False)            # they install the normal version later
+    assert L.licensed() and L.status()["early"] and L.status()["key"] == ""
+    monkeypatch.setattr(L, "_hardware", lambda: "another mac")
+    assert not L.licensed()
+
+
+def test_the_early_word_is_not_a_key(customer):
+    with pytest.raises(L.Refused, match="isn’t right"):
+        L.activate("early")
+    assert not L.licensed()

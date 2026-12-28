@@ -44,13 +44,29 @@ def songs():
     return "".join(out)
 
 
+# Before the app is out there is nothing to download: the site takes email addresses instead, and says what for.
+early = not shop["download_url"]
+
+
+def signup(place):
+    return f"""<form class="join" name="early" method="POST" data-netlify="true" netlify-honeypot="website">
+<input type="hidden" name="form-name" value="early"><input type="hidden" name="place" value="{place}">
+<p hidden><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
+<div class="two"><label>Your email<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
+<label>You DJ with<select name="setup" required><option value="" selected disabled>Choose one</option><option>rekordbox on a Mac</option><option>rekordbox on Windows</option><option>Serato</option><option>djay or Traktor</option><option>Something else</option></select></label></div>
+<button class="btn main">{"Tell me when I can buy it" if place == "price" else "Tell me when it’s out"}</button>
+<p class="small" role="status">One email when it’s ready, nothing else.</p></form>"""
+
+
 mail = shop["support_email"]
 contact = f'Write to <a href="mailto:{esc(mail)}">{esc(mail)}</a>.' if mail else "The address for help will be here when the app is out."
 V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["macs"], major=VERSION.split(".")[0],
          seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), songs=songs(),
-         download=button(shop["download_url"], "Download for Mac", "Download coming soon", True),
-         buy=button("#price", f"{shop['price']} for every song", "", False),
-         buy_main=button(shop["buy_url"], "Buy a licence", "Opening soon", True))
+         hero=signup("top") if early else f'<div class="cta">{button(shop["download_url"], "Download for Mac", "", True)}{button("#price", shop["price"] + " for every song", "", False)}<button class="btn" id="send" hidden>Send the link to my Mac</button></div>',
+         note=f"{shop['free_songs']} songs free, then {shop['price']} once. For Macs with an Apple chip." if early else f"{shop['free_songs']} songs free, no account needed. For Macs with an Apple chip.",
+         download="" if early else button(shop["download_url"], "Download for Mac", "", True),
+         list_note="<p>If you ask to hear when the app is out, we keep your email address, what you DJ with and where on the page you asked. Netlify, which hosts this site, stores it for us. We use it to send you one email when the app is ready and to count how many people want it, then we delete it. Write to us and we delete it sooner.</p>" if early else "",
+         buy_main=signup("price") if early else button(shop["buy_url"], "Buy a licence", "Opening soon", True))
 
 
 def nav(home):

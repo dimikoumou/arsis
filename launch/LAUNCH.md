@@ -1,17 +1,43 @@
 # Launch
 
+## Now: find out if anyone wants it ($0)
+
+1. **Name first.** ARSIS is a live trademark (checked 28 December 2026, renewed in March 2024). Rename before anyone gets a copy.
+2. **Test it yourself.** `Build Arsis.command`, 10 songs by ear, one real import into rekordbox.
+3. **Make the free copy.** Double-click `Make early copy.command`. It ends with `dist/Arsis-1.3.2-early.dmg`. Every song is unlocked.
+4. **Try that file on another Mac.** Yours trusts it already, so your own Mac proves nothing. Send it to a friend and watch.
+5. **Upload it** to a public GitHub repository, under Releases. Free, and GitHub counts the downloads.
+6. **Post the video.** The last line, spoken and on screen:
+   > Comment PADS and I'll send it to you. Free for the first 50. Mac and rekordbox.
+7. **Answer by hand.** Ask before you send, so you don't waste a free copy on a Windows user.
+
+**First DM**
+> Hey, thanks for the comment! Quick check: are you on a Mac with an M1 or newer, and do you use rekordbox?
+
+**If yes**
+> Here it is: [link]. It's free for you, for good. macOS will warn you the first time, because I haven't paid for Apple's check
+> yet. The steps are in "Read me first". Back up rekordbox before you import. Tell me one song it gets wrong?
+
+**If no**
+> It's only for Mac and rekordbox right now. What do you use? If enough people ask, I'll look at it.
+
+**Three days later**
+> Did you get it running? Be honest: if it wasn't free, would you have paid $29?
+
+Keep a list: name, what they use, sent, got it running, used it again, would pay.
+
+### What counts as demand
+
+Comments are cheap, because the thing is free. Look at these instead (the numbers are my guesses):
+
+- **Good:** 25 of 50 get it running and 10 use it a second time without being asked.
+- **The real test:** when the 50 are gone, the next video says "$29". You can sell it on Gumroad without Apple's check, as long as
+  the page says so. Four sales are $97.84, five are $122.30. **Pay Apple the $99 after the fifth sale.**
+- **Stop or change it:** three different videos and fewer than 50 people with a Mac and rekordbox ask for it.
+
+The rest of this page is for after that.
+
 Everything here is ready. These are the steps only you can do, in order.
-
-## Before anything else: the name
-
-ARSIS is a registered US trademark of a metal band, for music recordings (number 4605419). I don't know if it's
-still active. Look it up for free at tmsearch.uspto.gov: search 4605419 and read "Status".
-
-- **Dead or cancelled:** much safer. Still not a legal all-clear.
-- **Live:** rename before you sell. Music recordings and music software are close enough for trouble.
-  "Pad Four" is my suggestion: it matches the headline. Search it on the same site first.
-
-Tell me the new name and I change it everywhere: app, website, files, texts.
 
 ## Your steps
 
@@ -31,7 +57,7 @@ for payouts. Sort that out with them first, including who reports the income.
 5. **Website address (about $10 to $15 a year, or free).** A free address from the host works to start.
 6. **Fill in `arsis/shop.json`**: site, buy_url (Gumroad link), gumroad_product_id, support_email, seller (the name that
    sells it), download_url (from step 8). Or send me the values and I fill them in. None of them is a password.
-7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.3.1.dmg`.
+7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.3.2.dmg`.
 8. **Put the download online.** A public GitHub repository with only a README, then Releases, attach the .dmg. Free.
    Its link is download_url.
 9. **Put the website online.** Run `python3 site/build.py`, then drag the folder `site/public` onto app.netlify.com/drop.

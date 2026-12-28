@@ -25,6 +25,7 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shop.json"),
     SHOP = json.load(_f)
 FREE = int(SHOP["free_songs"])
 MACS = int(SHOP["macs"])
+EARLY = "EARLY"            # stands in for a key on Macs that got the free early copy; no real key looks like it
 
 
 class Refused(Exception):
@@ -76,6 +77,8 @@ def _seal(key: str, machine: str) -> str:
 def licensed() -> bool:
     if developer():
         return True
+    if SHOP.get("early"):                        # the copy we gave away: everything, for nothing
+        return True
     d = _read("licence.json", {})
     if not d.get("key"):
         return False
@@ -106,12 +109,23 @@ def count(song: str) -> None:
             _write("free.json", {"songs": have + [song]})
 
 
+def _early() -> bool:
+    return bool(SHOP.get("early")) or _read("licence.json", {}).get("key") == EARLY
+
+
+def keep_early() -> None:
+    """Remembered outside the app, so an early user stays unlocked in every later version."""
+    here = _machine() if SHOP.get("early") and not _read("licence.json", {}).get("key") else ""
+    if here:
+        _write("licence.json", {"key": EARLY, "seal": _seal(EARLY, here), "checked": time.time()})
+
+
 def status() -> dict:
     on = licensed()
     up = _read("update.json", {})
-    return {"licensed": on, "developer": developer(), "free": FREE, "used": min(len(used()), FREE), "macs": MACS,
+    return {"licensed": on, "developer": developer(), "early": on and _early(), "free": FREE, "used": min(len(used()), FREE), "macs": MACS,
             "price": SHOP["price"], "buy": bool(SHOP["buy_url"]), "support": SHOP["support_email"],
-            "key": ("…" + _read("licence.json", {}).get("key", "")[-4:]) if on and not developer() else "",
+            "key": ("…" + _read("licence.json", {}).get("key", "")[-4:]) if on and not developer() and not _early() else "",
             "update": up.get("version", "") if _newer(up.get("version", "")) else ""}
 
 
@@ -147,6 +161,8 @@ def activate(key: str) -> dict:
     key = "".join(key.split()).upper()
     if not key:
         raise Refused("Paste your licence key first.")
+    if key == EARLY:
+        raise Refused("That key isn’t right. Copy it again from your receipt email.")
     if not SHOP["gumroad_product_id"]:
         raise Refused("The shop isn’t open yet.")
     if _read("licence.json", {}).get("key") == key and licensed():
@@ -176,8 +192,9 @@ def _newer(v: str) -> bool:
 def background() -> None:
     """Quietly, after the start: is the key still good, is there a new version? Being offline is fine."""
     def go():
+        keep_early()
         d = _read("licence.json", {})
-        if not developer() and d.get("key") and time.time() - d.get("checked", 0) > RECHECK:
+        if not developer() and d.get("key") not in (None, "", EARLY) and time.time() - d.get("checked", 0) > RECHECK:
             try:
                 _check(d["key"], False)
                 _write("licence.json", dict(d, checked=time.time()))
