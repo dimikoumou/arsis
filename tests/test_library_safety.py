@@ -8,8 +8,8 @@ import pytest
 
 from tests import fixtures as F
 from tests.conftest import loc
-from padfour import workflow
-from padfour.rekordbox import (CHECK, OURS, RBTrack, comments_for, has_marker, location_to_path, marked,
+from arsis import workflow
+from arsis.rekordbox import (CHECK, OURS, RBTrack, comments_for, has_marker, location_to_path, marked,
                                   norm_path, path_to_location)
 
 MAIN = "Synth Main"
@@ -43,7 +43,7 @@ def test_user_cues_kept_verbatim(one):
     ours = [m for m in ms if m not in USER]
     assert ours and all(OURS.match(m["Name"]) and "·" not in m["Name"] for m in ours)      # clean names
     pads = [int(m["Num"]) for m in ours if int(m["Num"]) >= 0]
-    assert not set(pads) & {0, 3, 7}, "Pad Four used one of the user's pads"
+    assert not set(pads) & {0, 3, 7}, "Arsis used one of the user's pads"
 
 
 def test_pads_budget_and_memory_cap(one):
@@ -91,15 +91,15 @@ def test_imported_track_is_skipped_next_time(env, info):
     imported = env.xml(info, include=[MAIN], user_marks={MAIN: marks(env.tracks()[loc(info, MAIN)])})
     s = env.run(imported)
     assert s["unchanged"] == 1 and not s["done"] and not s["flagged"]
-    assert env.tracks() == {}, "PadFour.xml must be rewritten empty when nothing changed"
+    assert env.tracks() == {}, "Arsis.xml must be rewritten empty when nothing changed"
 
 
 def test_idempotent_bytes(env, info):
     xml = env.xml(info, include=[MAIN, "Synth Fade"], user_marks={MAIN: USER})
     env.run(xml, all_tracks=True)
-    one = open(os.path.join(env.out, "PadFour.xml"), "rb").read()
+    one = open(os.path.join(env.out, "Arsis.xml"), "rb").read()
     env.run(xml, all_tracks=True)
-    two = open(os.path.join(env.out, "PadFour.xml"), "rb").read()
+    two = open(os.path.join(env.out, "Arsis.xml"), "rb").read()
     assert one == two
 
 
@@ -119,7 +119,7 @@ def test_backups_kept_and_pruned(env, info, tmp_path):
 def test_dry_run_writes_nothing(env, info):
     xml = env.xml(info, include=[MAIN], user_marks={MAIN: USER})
     s = env.run(xml, dry_run=True)
-    assert not os.path.exists(os.path.join(env.out, "PadFour.xml"))
+    assert not os.path.exists(os.path.join(env.out, "Arsis.xml"))
     assert not os.path.exists(workflow.PREFS)
     assert not os.path.exists(workflow.BACKUPS)
     (path, line), = s["changes"]
@@ -161,7 +161,7 @@ def test_ownership_rules():
 
 
 def test_moved_or_renamed_cue_becomes_the_users(env, info):
-    """After an import the user drags one Pad Four cue and renames another: the track is hand-finished
+    """After an import the user drags one Arsis cue and renames another: the track is hand-finished
     (never written again), and when he redoes it, both cues are his and stay."""
     xml = env.xml(info, include=[MAIN])
     env.run(xml)

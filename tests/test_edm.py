@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from padfour import edm
-from padfour.analysis import SR, Section, bar_features, choose_cues
+from arsis import edm
+from arsis.analysis import SR, Section, bar_features, choose_cues
 
 # part -> kick beats, kick, low, bass, other, vocals, high, onsets
 P = {"drums": (4, 0, -2, -50, -40, -50, 0, 12), "full": (4, 0, 0, 0, -2, -50, 0, 12),
@@ -94,7 +94,7 @@ def test_bar_features_not_shifted_when_bar_one_is_at_zero():
 
 
 def test_first_bar_line_just_before_zero_is_kept(tmp_path):
-    from padfour.rekordbox import read_tracks
+    from arsis.rekordbox import read_tracks
     x = tmp_path / "x.xml"
     row = lambda i, ini, bat: (f'<TRACK TrackID="{i}" Name="t" Location="file://localhost/t{i}.mp3">'
                                f'<TEMPO Inizio="{ini}" Bpm="130.00" Metro="4/4" Battito="{bat}"/></TRACK>')

@@ -23,7 +23,7 @@ BPM = 126.0
 BAR = int(round(240 * SR / BPM))          # 84000 samples: exactly one bar
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 LIB = os.path.join(DATA, "DJ Songs")       # the test "DJ Songs" folder
-OUTSIDE = os.path.join(DATA, "Elsewhere")  # a folder Pad Four must never write for
+OUTSIDE = os.path.join(DATA, "Elsewhere")  # a folder Arsis must never write for
 SAMPLER = os.path.expanduser("~/Music/rekordbox/Sampler/GROOVE CIRCUIT/PRESET/4-Floor Breaks Kit/House1.wav")
 
 # Am - F - C - G, one chord per bar

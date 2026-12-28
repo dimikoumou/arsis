@@ -11,8 +11,8 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from tests import fixtures as F
-from padfour import config, workflow
-from padfour.pipeline import Options
+from arsis import config, workflow
+from arsis.pipeline import Options
 
 
 @pytest.fixture(scope="session")
@@ -42,7 +42,7 @@ def env(tmp_path, monkeypatch):
             return workflow.run(folders=folders, xml=xml, config_path=str(cfg), out_dir=self.out, **kw)
 
         def tracks(self):
-            root = ET.parse(os.path.join(self.out, "PadFour.xml")).getroot()
+            root = ET.parse(os.path.join(self.out, "Arsis.xml")).getroot()
             return {t.get("Location"): t for t in root.find("COLLECTION").findall("TRACK")}
     yield Env()
     config.load(None)          # back to the project's rules
@@ -54,12 +54,12 @@ def loc(info, name):
 
 @pytest.fixture(autouse=True, scope="session")
 def _private_log(tmp_path_factory):
-    """Tests never write into the user's ~/Library/Logs/Pad Four."""
+    """Tests never write into the user's ~/Library/Logs/Arsis."""
     import logging
-    from padfour import workflow
+    from arsis import workflow
     d = tmp_path_factory.mktemp("logs")
     workflow.LOG_DIR = str(d)
-    lg = logging.getLogger("padfour")
+    lg = logging.getLogger("arsis")
     for h in list(lg.handlers):
         lg.removeHandler(h)
     yield

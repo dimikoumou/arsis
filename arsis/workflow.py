@@ -1,0 +1,680 @@
+"""One-command rekordbox workflow (build list C10, made safe in Part 4):
+
+    arsis [FOLDER ...] [--xml COLLECTION.xml] [--playlist NAME] [--all] [--dry-run]
+
+1. Tracks must already be in rekordbox and analysed there (rekordbox makes the beatgrid).
+2. COLLECTION.xml = rekordbox: File > Export Collection in xml format. The path is remembered.
+3. Writes out/Arsis.xml with ONLY the tracks that are new or changed since the last run (audio
+   file, rekordbox grid, your own cues, Arsis version or cue rules changed) or written last time
+   but not imported yet. --all: every track. --playlist: only that rekordbox playlist's tracks.
+4. You import that file in rekordbox (steps printed at the end). Nothing ever writes to master.db.
+
+Safety (HANDOFF Part 4): only tracks inside your DJ folders (settings.toml [library] folders,
+default ~/DJ Songs) are ever written; your cues and tags go back unchanged; the input XML and the
+previous Arsis.xml are copied to backups/ first; unsure tracks get "Check cues" in Comments;
+tracks Arsis can't handle get no cues at all. --dry-run shows what would change, writes nothing.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import logging
+import os
+import shutil
+import sys
+import time
+
+from . import __version__, config, library, presets
+from . import genre as G
+from .files import AUDIO, _collect
+from .pipeline import Options, Skip, again, process
+from .rekordbox import (CHECK, STRUCT, apply_ledger, marked, structure_string, norm_path, playlist_paths,
+                        read_tracks, write_xml)
+
+from .brand import DATA as HOME, LOGS as LOG_DIR  # noqa: E402
+PREFS = os.path.join(HOME, "prefs.json")
+OUT = os.path.join(HOME, "out")
+BACKUPS = os.path.join(HOME, "backups")
+KEEP_BACKUPS = 20
+PAD = "ABCDEFGH"
+# Part of every track's fingerprint: raise it ONLY when finished tracks should be cued again because the
+# default cues got better. 0.7 added choices, the default cues are those of 0.6 (user: "it did it").
+RULES_VERSION = "0.8.1"           # 0.8: fixed pad slots (Feedback round 4): every track gets the new layout
+
+
+def _load(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _dump(obj, path):
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(obj, f, indent=2, ensure_ascii=False, sort_keys=True)
+    os.replace(tmp, path)
+
+
+def load_ledger(out_dir: str) -> dict:
+    """{path: [[pad, start, name], ...]}: every cue Arsis ever wrote, the only record of which cues
+    are ours. An unreadable file stops the run: carrying on would make Arsis's own cues look like
+    the user's."""
+    p = os.path.join(out_dir, "ledger.json")
+    if not os.path.exists(p):
+        return {}
+    try:
+        with open(p) as f:
+            return json.load(f)
+    except ValueError as e:
+        raise RuntimeError(f"{p} is damaged: restore the newest copy from the backups folder") from e
+
+
+def record(ledger: dict, results: list, rb_tracks: dict, offset_ms: float = 0.0) -> None:
+    """Add the cues about to be written to the ledger (nothing is ever removed from it)."""
+    for a in results:
+        if a.refused:
+            continue
+        p = norm_path(a.path)
+        rb = rb_tracks.get(p)
+        seen = {tuple(x) for x in ledger.get(p, [])} | set(rb.ledger if rb else ())
+        for c in a.cues:
+            seen.add((c.hot if c.hot is not None else -1, round(max(0.0, c.time + offset_ms / 1000), 3),
+                      marked(c.name)))
+        ledger[p] = sorted(seen)
+
+
+def log() -> logging.Logger:
+    lg = logging.getLogger("arsis")
+    if not lg.handlers:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        h = logging.FileHandler(os.path.join(LOG_DIR, "arsis.log"), encoding="utf-8")
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        lg.addHandler(h)
+        lg.setLevel(logging.INFO)
+    return lg
+
+
+def fingerprint(path: str, rb, rules: str, setting: dict | None = None) -> str:
+    st = os.stat(path)
+    g = rb.grid
+    grid = [g.bpm, round(g.first_beat, 4), round(g.downbeat, 4)] if g else [rb.grid_problem]
+    user = sorted(tuple(sorted(m.items())) for m in rb.user_marks)
+    blob = [RULES_VERSION, rules, st.st_size, int(st.st_mtime), grid, user]
+    if setting:                          # this track's own pad choice
+        blob.append(setting)
+    return hashlib.sha1(json.dumps(blob, sort_keys=bool(setting)).encode()).hexdigest()[:16]
+
+
+def audio_print(path: str, rb) -> str:
+    """Changes only when the track has to be listened to again: other audio, another grid, better analysis."""
+    st, g = os.stat(path), rb.grid
+    grid = [g.bpm, round(g.first_beat, 4), round(g.downbeat, 4)] if g else [rb.grid_problem]
+    return hashlib.sha1(json.dumps([RULES_VERSION, st.st_size, int(st.st_mtime), grid]).encode()).hexdigest()[:16]
+
+
+# --- hand-finished tracks (Feedback round 2, item 11)
+# state[path]["batches"]: every set of cues Arsis wrote for the track. After an import the track holds
+# one of these sets completely. If it holds only part of one, the user moved, deleted or renamed something:
+# the track is his now and is never cued again, unless he asks for that track.
+
+def _rows(marks) -> list[list]:
+    out = []
+    for m in marks:
+        try:
+            out.append([int(m.get("Num", "-1")), round(float(m.get("Start", "nan")), 3), m.get("Name", "")])
+        except ValueError:
+            pass
+    return out
+
+
+def _has(rows, x, any_pad=False) -> bool:
+    return any((any_pad or r[0] == x[0]) and r[2] == x[2] and abs(r[1] - x[1]) <= 0.003 for r in rows)
+
+
+def _merged(rows, x, batch) -> bool:
+    """rekordbox keeps one memory cue per position on import (seen 21 Dec: of two memory cues at the
+    same time, one was gone on exactly the tracks that had such pairs). A memory cue missing that way is
+    not the user's doing, as long as its twin is there."""
+    return x[0] == -1 and any(y is not x and y[0] == -1 and abs(y[1] - x[1]) <= 0.003 and _has(rows, y)
+                              for y in batch)
+
+
+def _user_hash(rb) -> str:
+    return hashlib.sha1(json.dumps(sorted(tuple(sorted(m.items())) for m in rb.user_marks)).encode()).hexdigest()[:16]
+
+
+def _marks_hash(rb) -> str:
+    return hashlib.sha1(json.dumps(sorted(tuple(sorted(m.items())) for m in rb.marks)).encode()).hexdigest()[:16]
+
+
+def cue_status(rb, st: dict | None) -> str:
+    """"hand" (hand-finished), "redo" (redone, not imported yet), "imported" (holds the last set
+    Arsis wrote), "old" (an earlier set) or "" (no Arsis cues in rekordbox)."""
+    st = st if isinstance(st, dict) else {}
+    if st.get("base") and st["base"] == _marks_hash(rb):
+        return "redo"
+    if st.get("hand"):
+        return "hand"
+    batches = st.get("batches") or []
+    rows = _rows(rb.marks)
+    whole = [all(_has(rows, x) or _merged(rows, x, b) for x in b) for b in batches]
+    if whole and whole[-1]:
+        return "imported"
+    if any(whole):
+        return "old"
+    if not batches:
+        return "imported" if rb.ours_marks else ""
+    touched = any(_has(b, r, any_pad=True) for r in rows for b in batches) or \
+        any(STRUCT.match(c) for c in (rb.comments or "").split(" | "))
+    return "hand" if touched else ""
+
+
+def seed_batches(state: dict, ledger: dict, out_dir: str) -> None:
+    """Tracks processed before 0.7 have no batches: take them from the Arsis.xml files that were
+    written (out/ and backups/) and the saved analyses. Only cues in the ledger count."""
+    import glob
+    need = {p for p, st in state.items() if os.path.isabs(p) and isinstance(st, dict)
+            and "batches" not in st and st.get("wrote") != "refused"}
+    if not need:
+        return
+    found: dict[str, list] = {p: [] for p in need}
+
+    def add(p, rows):
+        led = ledger.get(p, [])
+        b = sorted(r for r in rows if _has(led, r))
+        if b and b not in found[p]:
+            found[p].append(b)
+    for f in sorted(glob.glob(os.path.join(BACKUPS, "* Arsis.xml"))) + [os.path.join(out_dir, "Arsis.xml")]:
+        try:
+            for p, rb in read_tracks(f).items():
+                if p in need:
+                    add(p, _rows(rb.marks))
+        except Exception:
+            continue
+    for p in need:
+        js = _load(os.path.join(out_dir, os.path.splitext(os.path.basename(p))[0] + ".json"), None) or {}
+        if norm_path(js.get("path") or "/") == p:
+            add(p, [[c["hot"] if c["hot"] is not None else -1, round(max(0.0, c["time"]), 3), marked(c["name"])]
+                    for c in js.get("cues", [])])
+        if found[p]:
+            state[p]["batches"] = found[p]
+
+
+def open_history(out_dir: str, cache: str | None = None) -> library.History:
+    h = library.History(out_dir, cache)
+    seed_batches(h.state, h.ledger, out_dir)
+    return h
+
+
+def _from_json(js: dict):
+    """The saved result of a track, enough to write its cues again without analysing it."""
+    from .analysis import Analysis, Cue, Grid, Section
+    a = Analysis(path=js["path"], duration=js["duration"], grid=Grid(**js["grid"]) if js.get("grid") else None,
+                 n_bars=js["n_bars"], bar_times=[], sections=[Section(**x) for x in js["sections"]],
+                 cues=[Cue(**x) for x in js["cues"]])
+    a.candidates = [presets.Candidate(**x) for x in js.get("candidates", [])]
+    for k in ("key", "camelot", "key_margin", "flags", "refused", "vocals", "confidence", "backend", "vocal_style",
+              "beat_clarity", "phrase_phase", "memory_all"):
+        setattr(a, k, js.get(k, getattr(a, k)))
+    return a
+
+
+def within(path: str, roots: list[str]) -> bool:
+    p = norm_path(path)
+    return any(p == r or p.startswith(r.rstrip("/") + "/") for r in roots)
+
+
+def backup(paths: list[str], dest: str | None = None, keep: int = KEEP_BACKUPS) -> list[str]:
+    """Timestamped copies; the newest `keep` per original file name are kept."""
+    dest = dest or BACKUPS
+    os.makedirs(dest, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    out = []
+    for p in paths:
+        if p and os.path.exists(p):
+            base = os.path.basename(p)
+            b = os.path.join(dest, f"{stamp} {base}")
+            k = 1
+            while os.path.exists(b):
+                k += 1
+                b = os.path.join(dest, f"{stamp}-{k} {base}")
+            shutil.copy2(p, b)
+            out.append(b)
+            old = sorted(f for f in os.listdir(dest) if f.endswith(" " + base))
+            for f in old[:-keep]:
+                os.remove(os.path.join(dest, f))
+    return out
+
+
+def xml_freshness(xml: str, tracks: list[str]) -> list[str]:
+    """Warnings if the exported XML is probably stale."""
+    w = []
+    t = os.path.getmtime(xml)
+    newest = max((os.path.getmtime(p) for p in tracks if os.path.exists(p)), default=0)
+    if newest > t:
+        w.append("the XML is older than your newest track: export it again from rekordbox")
+    if time.time() - t > 86400:
+        days = (time.time() - t) / 86400
+        w.append(f"the XML was exported {days:.0f} day(s) ago: cues you set in rekordbox since then "
+                 f"would be lost on import. Export a fresh one (File > Export Collection in xml format)")
+    return w
+
+
+def describe(a, rb) -> str:
+    """Dry-run / summary line: what importing this track would change."""
+    if a.refused:
+        return f"no cues (refused: {a.refused}); Check cues"
+    hot = [c for c in a.cues if c.hot is not None]
+    mem = [c for c in a.cues if c.hot is None]
+    s = f"+{len(hot)} hot cue(s) ({', '.join(PAD[c.hot] + '=' + c.name for c in hot)}), {len(mem)} memory"
+    if rb is not None:
+        ours = rb.ours_marks
+        if ours:
+            s += f", replaces {len(ours)} Arsis cue(s) from before"
+        user = [m.get("Name") or f"pad {PAD[int(m['Num'])]}" if int(m.get("Num", -1)) >= 0 else
+                (m.get("Name") or "memory cue") for m in rb.user_marks]
+        if user:
+            s += f", keeps yours: {', '.join(user)}"
+    if a.flags:
+        s += "; Check cues: " + "; ".join(a.flags)
+    return s
+
+
+def tag_line(f: dict) -> str:
+    return "fills " + ", ".join(f"{k} = {v}" for k, v in f.items()) if f else ""
+
+
+def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, config_path=None,
+        opt: Options | None = None, progress=None, out_dir: str = OUT, preset: str | None = None,
+        only: list[str] | None = None, stop=lambda: False) -> dict:
+    """The whole workflow. progress(event: dict) is called per track (for the Studio app).
+    preset: which points get pads on the tracks of this run (default: Same pads; a track's own setting wins).
+    only: "Redo this track": just these files, hand-finished or not. Returns a summary dict."""
+    say = progress or (lambda e: None)
+    cfg = config.load(config_path)
+    rules = config.rules_hash(config_path)
+    roots = [norm_path(r) for r in config.library_folders(cfg)]
+    folders = folders or roots
+    lg = log()
+    summary = {"done": [], "flagged": [], "refused": [], "skipped": [], "unchanged": 0, "warnings": [],
+               "hand": [], "moved": [], "tags": [], "playlists": [], "presets": {}, "drops3": [],
+               "xml": None, "dry_run": dry_run, "out": os.path.join(out_dir, "Arsis.xml")}
+    own = config.user_presets(cfg)
+    if preset and preset not in presets.all_presets(own):
+        raise KeyError(f'no preset "{preset}"')
+
+    prefs = _load(PREFS, {})
+    xml = norm_path(xml) if xml else prefs.get("xml")
+    if not xml or not os.path.exists(xml):
+        raise FileNotFoundError("Need your rekordbox collection XML: in rekordbox, File > Export Collection "
+                                "in xml format, then pass it with --xml (remembered afterwards).")
+    if not dry_run:
+        prefs["xml"] = xml
+        _dump(prefs, PREFS)
+    summary["xml"] = xml
+
+    only = [norm_path(p) for p in only] if only else None
+    outside = [f for f in list(folders) + (only or []) if not within(f, roots)]
+    if outside:
+        raise PermissionError(f"{', '.join(outside)} is outside your DJ folders ({', '.join(roots)}). "
+                              f"Add it under [library] folders in settings.toml to allow it.")
+    rb_tracks = read_tracks(xml)
+    os.makedirs(out_dir, exist_ok=True)
+    opt = opt or Options()
+    hist = open_history(out_dir, opt.cache)
+    ledger_p, legacy_p = (os.path.join(out_dir, n) for n in ("ledger.json", "legacy.json"))
+    state, ledger, settings = hist.state, hist.ledger, hist.settings
+    if not os.path.exists(legacy_p):          # tracks processed by <= 0.4 (cues without the marker)
+        legacy = sorted(norm_path(p) for p in state)
+        if not dry_run:
+            _dump(legacy, legacy_p)
+    else:
+        legacy = _load(legacy_p, [])
+
+    lib = sorted({norm_path(p) for p in _collect(roots) if p.lower().endswith(AUDIO)})
+    # files that were moved or renamed keep their history (a dry run only looks: nothing is saved)
+    if dry_run:
+        hist.cache = None
+        rename, hist.rename = hist.rename, None
+        renamed = _peek_moves(hist, lib, rb_tracks, rename)
+    else:
+        renamed = hist.sync(lib, _sizes(rb_tracks))
+        hist.save()
+    for old, new in renamed:
+        lg.info("moved: %s -> %s (history kept)", old, new)
+    apply_ledger(rb_tracks, ledger, legacy)
+
+    files = sorted({norm_path(p) for f in folders for p in _collect([f]) if p.lower().endswith(AUDIO)})
+    # rekordbox still points to the old place of a file that was moved
+    moved_to = {}
+    for p in sorted(rb_tracks):
+        if within(p, roots) and not os.path.exists(p):
+            new = hist.locate(p, [f for f in lib if f not in rb_tracks], _sizes(rb_tracks).get(p, 0))
+            if new:
+                moved_to[new] = p
+    if only:
+        files = only
+    elif playlist:
+        pl = playlist_paths(xml, playlist)
+        if pl is None:
+            raise KeyError(f'no playlist "{playlist}" in {os.path.basename(xml)}')
+        back = {o: n for n, o in moved_to.items()}
+        for p in pl:
+            if not within(p, roots):
+                summary["skipped"].append((p, "outside your DJ folders"))
+        files = [back.get(p, p) for p in pl if within(p, roots)]
+    else:   # tracks rekordbox has in your folders whose file is gone (deleted / renamed)
+        for p in sorted(rb_tracks):
+            if within(p, roots) and any(within(p, [norm_path(f)]) for f in folders) and not os.path.exists(p) \
+                    and p not in moved_to.values():
+                summary["skipped"].append((p, "file not found (moved, renamed or deleted?)"))
+    summary["warnings"] += xml_freshness(xml, files)
+
+    todo, ready = [], []
+    for p in files:
+        rb = rb_tracks.get(p)
+        if rb is None:
+            if p in moved_to:
+                summary["moved"].append((moved_to[p], p))
+                summary["skipped"].append((p, "moved: relocate it in rekordbox, then export again"))
+            else:
+                summary["skipped"].append((p, "not in the exported rekordbox collection (add it to rekordbox, "
+                                              "let it analyse, export again)"))
+            continue
+        if not os.path.exists(p):
+            summary["skipped"].append((p, "file not found"))
+            continue
+        st = state.get(p)
+        st = st if isinstance(st, dict) else {"fp": st, "wrote": "cues"}
+        cs = cue_status(rb, st)
+        if cs == "redo" or only:
+            rb.redo = True
+        elif cs == "imported" and st.get("user", _user_hash(rb)) != _user_hash(rb):
+            cs = "hand"                        # he added or changed cues of his own on a finished track
+        if cs == "imported" and "user" not in st and isinstance(state.get(p), dict):
+            state[p]["user"] = _user_hash(rb)  # tracks of <= 0.6: their cues as exported now
+        if cs == "hand" and not rb.redo:
+            summary["hand"].append(p)
+            if not st.get("hand"):
+                st["hand"] = time.strftime("%Y-%m-%d")
+                state[p] = st
+            continue
+        if st.get("wrote") == "refused":
+            imported = CHECK in (rb.comments or "").split(" | ")
+        else:
+            imported = cs == "imported"
+        mine = (settings.get(p) or {}).get("cues")
+        spec = presets.resolve(preset, mine, own)
+        same = st.get("fp") == fingerprint(p, rb, rules, mine)
+        if all_tracks or only or not same:
+            todo.append((p, spec))
+        elif not imported:
+            js = _load(os.path.join(out_dir, hist.page(p) + ".json"), None) or {}
+            if js.get("fp") == st.get("fp") and js.get("spec") == json.loads(json.dumps(spec)):
+                ready.append((p, js))              # written last time, not imported yet: same cues again
+            else:
+                todo.append((p, spec))
+        else:
+            summary["unchanged"] += 1
+    if only:                                       # keep what the last run wrote and nobody imported yet
+        for p, st in sorted(state.items()):
+            rb = rb_tracks.get(p)
+            if p in only or rb is None or not isinstance(st, dict) or not os.path.exists(p) or not within(p, roots):
+                continue
+            cs = cue_status(rb, st)
+            js = _load(os.path.join(out_dir, hist.page(p) + ".json"), None) or {}
+            if cs in ("", "old", "redo") and js.get("fp") and js["fp"] == st.get("fp") == _fp_as(p, rb, rules, settings, cs):
+                ready.append((p, js))
+    say({"type": "start", "todo": [os.path.basename(p) for p, _ in todo], "total": len(todo)})
+
+    results, specs = [], {}
+    for i, (p, spec) in enumerate(todo):
+        if stop():                     # what is finished gets written; the rest stays "new"
+            summary["stopped"] = len(todo) - i
+            break
+        name = os.path.basename(p)
+        rb = rb_tracks[p]
+        # a run that was cut off (power, crash) left finished results behind: take them, don't redo them
+        js = {} if all_tracks or only else _load(os.path.join(out_dir, hist.page(p) + ".json"), None) or {}
+        if js.get("fp") and norm_path(js.get("path") or "/") == p and js.get("spec") == json.loads(json.dumps(spec)) \
+                and js["fp"] == fingerprint(p, rb, rules, (settings.get(p) or {}).get("cues")):
+            ready.append((p, js))
+            continue
+        old = _load(os.path.join(out_dir, hist.page(p) + ".json"), None) or {}
+        known = old.get("heard") == audio_print(p, rb) and old.get("memory_all") and not old.get("refused") \
+            and norm_path(old.get("path") or "/") == p
+        say({"type": "track", "i": i, "name": name, "path": p, "state": "analysing", "quick": bool(known)})
+        try:
+            a = again(_from_json(old), rb, spec) if known else process(p, rb, opt, spec)
+        except Skip as e:
+            summary["skipped"].append((p, str(e)))
+            say({"type": "track", "i": i, "name": name, "path": p, "state": "skipped", "why": str(e)})
+            continue
+        except Exception as e:  # one bad file never stops the batch
+            lg.exception("failed: %s", p)
+            summary["skipped"].append((p, f"failed: {e}"))
+            say({"type": "track", "i": i, "name": name, "path": p, "state": "failed", "why": str(e)})
+            continue
+        results.append(a)
+        specs[p] = spec
+        summary["presets"][p] = spec["name"]
+        line = f"[{spec['name']}] " + describe(a, rb)
+        if a.refused:
+            summary["refused"].append((p, a.refused))
+            st_ = "refused"
+        elif a.flags:
+            summary["flagged"].append((p, a.flags))
+            st_ = "flagged"
+        else:
+            summary["done"].append(p)
+            st_ = "done"
+        say({"type": "track", "i": i, "name": name, "path": p, "state": st_, "why": line,
+             "structure": structure_string(a)})
+        if not dry_run:
+            mine = (settings.get(p) or {}).get("cues")
+            _write_track_pages(a, out_dir, rb, hist.page(p), fingerprint(p, rb, rules, mine), spec)
+    for p, js in ready:
+        a = _from_json(js)
+        a.path = p
+        results.append(a)
+        specs[p] = js["spec"]
+        summary["presets"][p] = js["spec"]["name"]
+        summary["refused" if a.refused else "flagged" if a.flags else "done"].append(
+            (p, a.refused) if a.refused else (p, a.flags) if a.flags else p)
+        say({"type": "track", "i": -1, "name": os.path.basename(p), "path": p, "state": "flagged" if a.flags else "done",
+             "why": "not imported yet: the same cues again"})
+
+    # Feedback round 4 rule 4: 3+ drops, only the first two have pads: the user checks those by ear
+    for a in results:
+        n = sum(s_.label == "Drop" for s_ in a.sections)
+        if n >= 3 and not a.refused:
+            summary["drops3"].append((a.path, n))
+
+    # tags: only empty fields, never on hand-finished tracks (they go back exactly as they are)
+    mine_ = {p for p, st in state.items() if isinstance(st, dict) and st.get("hand")} - set(only or [])
+    fills = {}
+    if cfg.get("library", {}).get("fill_tags", False):
+        # the file is written new every run: a Redo of one track keeps the other tracks' fills too
+        cand = [p for p in (files if not only else sorted(set(lib) | set(only)))
+                if p in rb_tracks and os.path.exists(p) and p not in mine_]
+        blank = [p for p in cand if not (rb_tracks[p].attrs.get("Genre") or "").strip()
+                 and not (settings.get(p) or {}).get("genre")]
+        listen = [p for p in blank if not only or p in only]
+        guess = library.guesses(out_dir, hist, listen) if not dry_run else {}
+        guess.update(_known_guesses(out_dir, hist, [p for p in blank if p not in guess]))
+        for p in cand:
+            f = G.fills(rb_tracks[p].attrs, p, guess.get(p), (settings.get(p) or {}).get("genre", ""))
+            if f:
+                fills[p] = f
+                summary["tags"].append((p, tag_line(f)))
+
+    summary["changes"] = [(a.path, f"[{summary['presets'][norm_path(a.path)]}] " + describe(a, rb_tracks.get(norm_path(a.path))) +
+                           ("; " + tag_line(fills[a.path]) if a.path in fills else "")) for a in results]
+    summary["changes"] += [(p, tag_line(f) + "; cues stay as they are") for p, f in fills.items()
+                           if p not in {a.path for a in results}]
+    trees = []
+    if cfg.get("library", {}).get("genre_playlists", False):
+        skipped = {p for p, _ in summary["skipped"]}
+        ok = lambda p: p in rb_tracks and rb_tracks[p].grid is not None and p not in skipped and os.path.exists(p)
+        trees = [t for r in roots if (t := library.folder_tree(r, lib, ok))]
+
+    def flat(t, prefix=""):
+        if t["tracks"]:
+            yield (prefix + t["name"], len(t["tracks"]))
+        for x in t["folders"].values():
+            yield from flat(x, prefix + t["name"] + " / ")
+    summary["playlists"] = [x for t in trees for x in flat(t)]
+    if dry_run:
+        say({"type": "end", "summary": summary})
+        return summary
+
+    out = os.path.join(out_dir, "Arsis.xml")
+    summary["backups"] = backup([xml, out, ledger_p, os.path.join(out_dir, "state.json"),
+                                 os.path.join(out_dir, "track_settings.json")])
+    # the ledger is the only record of which cues are ours: saved BEFORE the cues can reach rekordbox
+    record(ledger, results, rb_tracks)
+    hist.save()
+    done = {norm_path(a.path) for a in results}
+    in_tree = [p for t in trees for p in _tree_paths(t)]
+    as_is = sorted({p for p in list(fills) + in_tree if p not in done})
+    # always rewritten, even with no tracks: an old Arsis.xml left in rekordbox's xml view could
+    # otherwise be imported again and undo cues set since
+    write_xml(results, out, existing=rb_tracks, fills=fills, as_is=as_is, trees=trees)
+    for a in results:
+        p = norm_path(a.path)
+        rb = rb_tracks[p]
+        old = state.get(p) if isinstance(state.get(p), dict) else {}
+        mine = (settings.get(p) or {}).get("cues")
+        st = {"fp": fingerprint(p, rb, rules, mine), "wrote": "refused" if a.refused else "cues",
+              "preset": summary["presets"][p], "batches": old.get("batches", [])}
+        st["user"] = _user_hash(rb)
+        if rb.redo:                                # until the next import rekordbox still shows the old cues
+            st["base"] = _marks_hash(rb)
+        if not a.refused:
+            b = sorted([c.hot if c.hot is not None else -1, round(max(0.0, c.time), 3), marked(c.name)] for c in a.cues)
+            st["batches"] = [x for x in st["batches"] if x != b] + [b]
+        state[p] = st
+    hist.save()
+    lg.info("run: %d done, %d flagged, %d refused, %d skipped, %d unchanged, %d hand-finished, %d tags -> %s",
+            len(summary["done"]), len(summary["flagged"]), len(summary["refused"]),
+            len(summary["skipped"]), summary["unchanged"], len(summary["hand"]), len(summary["tags"]), out)
+    for p, why in summary["skipped"]:
+        lg.info("skipped %s: %s", p, why)
+    say({"type": "end", "summary": summary})
+    return summary
+
+
+def _sizes(rb_tracks) -> dict:
+    out = {}
+    for p, rb in rb_tracks.items():
+        try:
+            out[p] = int(rb.attrs.get("Size") or 0)
+        except ValueError:
+            pass
+    return out
+
+
+def _fp_as(p, rb, rules, settings, cs) -> str:
+    """The track's fingerprint, seen the way the last run saw it."""
+    rb.redo = cs == "redo"
+    return fingerprint(p, rb, rules, (settings.get(p) or {}).get("cues"))
+
+
+def _tree_paths(t):
+    yield from t["tracks"]
+    for x in t["folders"].values():
+        yield from _tree_paths(x)
+
+
+def _known_guesses(out_dir, hist, files) -> dict:
+    known = library.load(os.path.join(out_dir, "genres.json"), {})
+    return {p: G.judge(known[i]) for p in files if (i := hist.ids.get(p, {}).get("id")) in known}
+
+
+def _peek_moves(hist, lib, rb_tracks, _rename) -> list:
+    """hist.sync for a dry run: the same result in memory, no file is touched."""
+    def rename(old, new):
+        for d in (hist.state, hist.ledger, hist.settings):
+            if old in d:
+                d[new] = d.pop(old)
+    hist.rename = rename
+    return hist.sync(lib, _sizes(rb_tracks))
+
+
+def _write_track_pages(a, out_dir, rb=None, page=None, fp=None, spec=None):
+    from .viewer import write_viewer
+    stem = page or os.path.splitext(os.path.basename(a.path))[0]
+    with open(os.path.join(out_dir, stem + ".json"), "w") as f:
+        json.dump({**a.to_dict(), "fp": fp, "spec": spec, "heard": audio_print(a.path, rb) if rb else None}, f, indent=2, ensure_ascii=False)
+    if a.refused:
+        return
+    try:
+        write_viewer(a, os.path.join(out_dir, stem + ".wave"))
+    except Exception:
+        log().exception("pages failed: %s", a.path)
+
+
+IMPORT_STEPS = """In rekordbox:
+  0. Back up first: File > Library > Backup Library.
+  1. Once: Preferences > Advanced > Database > rekordbox xml > Imported Library: {out}
+  2. In the browser tree: "rekordbox xml" > Playlists > Arsis (refresh the tree if it was open).
+  3. Select all tracks > right-click > Import To Collection > Yes.
+     Your own cues, tags and grid are inside the file too, so they stay; Arsis's earlier cues are replaced."""
+PLAYLIST_STEPS = """  4. Genre playlists: same place, right-click the folder "{name}" > Import Playlist. If rekordbox asks to
+     replace a playlist of the same name: Yes (they follow your folders, so the new one is complete)."""
+MOVED_STEPS = """These files were moved; rekordbox still looks in the old place. In rekordbox: File > Display All Missing
+Files > select them > Auto Relocate (once: Preferences > Advanced > Database > Auto Relocate Search Folders: add
+~/DJ Songs), then export the collection again."""
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="arsis", description=__doc__.split("\n\n")[0])
+    ap.add_argument("folders", nargs="*", help="default: your DJ folders (settings.toml, ~/DJ Songs)")
+    ap.add_argument("--xml", help="rekordbox collection XML (remembered after the first run)")
+    ap.add_argument("--playlist", help="only the tracks of this rekordbox playlist")
+    ap.add_argument("--all", action="store_true", help="redo every track")
+    ap.add_argument("--dry-run", action="store_true", help="show what would change, write nothing")
+    ap.add_argument("--config", help="cue rules TOML")
+    ap.add_argument("--preset", help="Same pads (default), Minimal, Standard, Full, Build-ups first, or your own")
+    ap.add_argument("--redo", metavar="FILE", action="append", help="redo just this track, also if hand-finished")
+    ap.add_argument("--backend", choices=("rules", "allin1"), default="allin1")
+    args = ap.parse_args(argv)
+
+    def show(e):
+        if e["type"] == "track" and e["state"] != "analysing":
+            print(f"  [{e['state']}] {e['name']}: {e.get('why', '')}")
+        elif e["type"] == "start":
+            print(f"{e['total']} track(s) to do")
+    try:
+        s = run([os.path.expanduser(f) for f in args.folders] or None, args.xml, args.all, args.dry_run,
+                args.playlist, args.config, Options(backend=args.backend), show, preset=args.preset, only=args.redo)
+    except (FileNotFoundError, PermissionError, KeyError) as e:
+        sys.exit(str(e).strip("'\""))
+    for w in s["warnings"]:
+        print("WARNING:", w)
+    for p, why in s["skipped"]:
+        print(f"  skipped {os.path.basename(p)}: {why}")
+    n = len(s["done"]) + len(s["flagged"]) + len(s["refused"])
+    print(f"\n{len(s['done'])} done, {len(s['flagged'])} flagged (Check cues), {len(s['refused'])} refused "
+          f"(no cues, Check cues), {len(s['skipped'])} skipped, {s['unchanged']} unchanged, "
+          f"{len(s['hand'])} hand-finished (never touched), {len(s['tags'])} with empty tags filled.")
+    for p, n in s.get("drops3", []):
+        print(f"  {n} drops (pads 4 and 8 hold the first two, check by ear): {os.path.basename(p)}")
+    if s["moved"]:
+        print(MOVED_STEPS)
+    if args.dry_run:
+        print("Dry run: nothing written.")
+        return s
+    print(f"Wrote {s['out']} ({n} track(s)); backups in {BACKUPS}.")
+    if n or s["tags"]:
+        print(IMPORT_STEPS.format(out=s["out"]))
+    if s["playlists"]:
+        print(PLAYLIST_STEPS.format(name=s["playlists"][0][0].split(" / ")[0]))
+    return s
+
+
+if __name__ == "__main__":
+    main()

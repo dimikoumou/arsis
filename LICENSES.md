@@ -7,7 +7,7 @@
 | Demucs (Meta) | MIT |
 | All-In-One music structure analyzer (Taejun Kim, Juhan Nam) | MIT, see note |
 | madmom, source code only | BSD. Its model files are non-commercial and are not included |
-| FFmpeg, audio parts only, run as a separate program | LGPL 2.1 or later. Source: github.com/FFmpeg/FFmpeg, tag n7.1. Build options: "Build Pad Four.command" |
+| FFmpeg, audio parts only, run as a separate program | LGPL 2.1 or later. Source: github.com/FFmpeg/FFmpeg, tag n7.1. Build options: "Build Arsis.command" |
 | lameenc, soxr, libsndfile | LGPL |
 | Archivo typeface | SIL Open Font License 1.1 |
 

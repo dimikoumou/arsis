@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from tests import fixtures as F
-from padfour.pipeline import Options, process
-from padfour.rekordbox import norm_path, read_tracks
+from arsis.pipeline import Options, process
+from arsis.rekordbox import norm_path, read_tracks
 
 
 @pytest.fixture(scope="module")

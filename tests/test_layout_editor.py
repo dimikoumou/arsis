@@ -6,9 +6,9 @@ import time
 
 import pytest
 
-from padfour import config, finder, pipeline, presets, server, workflow
-from padfour.presets import Candidate as C
-from padfour.rekordbox import read_tracks
+from arsis import config, finder, pipeline, presets, server, workflow
+from arsis.presets import Candidate as C
+from arsis.rekordbox import read_tracks
 
 TRACK = [C("Intro#1", "Intro", 0, "Intro", "Intro", first=True), C("Build#1", "Build", 40, "Build 1", "Build"),
          C("Drop#1", "Drop", 60, "Drop 1", "Drop"), C("Break#1", "Break", 90, "Break 1", "Break"),
@@ -60,7 +60,7 @@ def test_layout_is_saved_and_default_leaves_no_trace(tmp_path, monkeypatch):
 
 def _cues(env):
     return {p: sorted((m["Num"], m["Start"], m["Name"]) for m in rb.marks)
-            for p, rb in read_tracks(os.path.join(env.out, "PadFour.xml")).items()}
+            for p, rb in read_tracks(os.path.join(env.out, "Arsis.xml")).items()}
 
 
 def test_new_layout_needs_no_listening_and_gives_the_same_as_listening(env, info, monkeypatch):
@@ -113,7 +113,7 @@ def test_finds_exports_newest_first_and_only_real_ones(home):
     export(home / "Desktop/old.xml", [])
     os.utime(home / "Desktop/old.xml", (1, 1))
     export(home / "Music/Sets/new one.xml", ["/a.mp3"])
-    export(home / "Music/Pad Four/PadFour.xml", [], "Pad Four")          # our own file is not an export
+    export(home / "Music/Arsis/Arsis.xml", [], "Arsis")          # our own file is not an export
     (home / "Documents").mkdir()
     (home / "Documents/other.xml").write_text("<plist/>")
     export(home / "Library/hidden.xml", [])
@@ -152,7 +152,7 @@ def test_connect_refuses_the_whole_home_folder_and_other_files(home, monkeypatch
 
 
 def test_the_result_lands_where_rekordbox_can_reach_it(tmp_path, monkeypatch):
-    monkeypatch.setattr(server, "SHARED", str(tmp_path / "Music/Pad Four"))
-    (tmp_path / "PadFour.xml").write_text("one")
-    p = server.share_result(str(tmp_path / "PadFour.xml"))
-    assert open(p).read() == "one" and "Music/Pad Four" in p
+    monkeypatch.setattr(server, "SHARED", str(tmp_path / "Music/Arsis"))
+    (tmp_path / "Arsis.xml").write_text("one")
+    p = server.share_result(str(tmp_path / "Arsis.xml"))
+    assert open(p).read() == "one" and "Music/Arsis" in p

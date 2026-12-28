@@ -13,9 +13,9 @@ import pytest
 
 from tests import fixtures as F
 from tests.conftest import loc
-from padfour import config, genre as G, library, presets, workflow
-from padfour.analysis import Section, choose_cues, numbered
-from padfour.rekordbox import OURS, read_tracks, write_xml
+from arsis import config, genre as G, library, presets, workflow
+from arsis.analysis import Section, choose_cues, numbered
+from arsis.rekordbox import OURS, read_tracks, write_xml
 
 MAIN = "Synth Main"
 USER = [{"Name": "1.1Bars", "Type": "0", "Start": "0.000", "Num": "0", "Red": "40", "Green": "226", "Blue": "20"}]
@@ -107,7 +107,7 @@ def test_per_track_setting_wins_and_changes_the_fingerprint(env, info):
 # ---------------------------------------------------------------- vocals (item 7 + Part 8.5)
 
 def test_vocal_song(info):
-    from padfour.pipeline import Options, process
+    from arsis.pipeline import Options, process
     xml = F.collection_xml(info, os.path.join(os.path.dirname(F.LIB), "v.xml"), include=["Synth Vocal"])
     rb = list(read_tracks(xml).values())[0]
     spec = {"name": "V", "labels": ["Vocal in", "Acapella", "Instrumental", "Drop"], "pads": 6, "keep_free": 1}
@@ -274,7 +274,7 @@ def marks(t):
 
 
 def imported(env, info, name, ms, **kw):
-    """The export after the user imported PadFour.xml (and maybe changed cues by hand)."""
+    """The export after the user imported Arsis.xml (and maybe changed cues by hand)."""
     return env.xml(info, include=[name], user_marks={name: ms}, **kw)
 
 
@@ -291,7 +291,7 @@ def test_hand_finished_never_touched_then_redo(env, info):
     assert loc(info, MAIN) not in env.tracks(), "a hand-finished track is never written, also with Redo all"
     s = env.run(xml)
     assert s["hand"] and loc(info, MAIN) not in env.tracks()
-    # Redo this track: Pad Four cues are replaced, the moved one is his now, nothing doubles
+    # Redo this track: Arsis cues are replaced, the moved one is his now, nothing doubles
     s = env.run(xml, only=[info[MAIN]["path"]])
     after = marks(env.tracks()[loc(info, MAIN)])
     assert moved in after and USER[0] in after and swapped not in after
@@ -310,9 +310,9 @@ def test_adding_an_own_cue_makes_it_hand_finished(env, info):
 def test_untouched_import_stays_unchanged_and_pending_is_rewritten(env, info):
     xml = env.xml(info, include=[MAIN])
     env.run(xml)
-    first = open(os.path.join(env.out, "PadFour.xml"), "rb").read()
+    first = open(os.path.join(env.out, "Arsis.xml"), "rb").read()
     s = env.run(xml)                                    # not imported yet: the same cues again, no analysis
-    assert open(os.path.join(env.out, "PadFour.xml"), "rb").read() == first and not s["hand"]
+    assert open(os.path.join(env.out, "Arsis.xml"), "rb").read() == first and not s["hand"]
     s = env.run(imported(env, info, MAIN, marks(env.tracks()[loc(info, MAIN)])))
     assert s["unchanged"] == 1 and not s["hand"]
 
@@ -332,7 +332,7 @@ def test_moved_file_keeps_history_and_is_not_recued(env, info):
         s = env.run(imported(env, info2, MAIN, ms))      # relocated in rekordbox + exported again
         assert s["unchanged"] == 1 and not s["done"] and not s["hand"]
         assert [p.get("Name") for p in env.tracks()[F.location(dst)].findall("POSITION_MARK")] == [m["Name"] for m in ms]
-        tree = ET.parse(os.path.join(env.out, "PadFour.xml")).getroot()
+        tree = ET.parse(os.path.join(env.out, "Arsis.xml")).getroot()
         names = [n.get("Name") for n in tree.iter("NODE")]
         assert "House" in names, "the genre folder became a playlist"
     finally:
@@ -389,7 +389,7 @@ def test_dry_run_changes_nothing_even_with_moves(env, info):
 
 # ---------------------------------------------------------------- the user's real export
 
-REAL = os.path.expanduser("~/Music/Pad Four/rekordbox.xml")
+REAL = os.path.expanduser("~/Music/Arsis/rekordbox.xml")
 
 
 @pytest.mark.skipif(not os.path.exists(REAL), reason="no rekordbox export on this machine")
@@ -397,7 +397,7 @@ def test_real_export_round_trip(tmp_path):
     """Every track of the real export written back as it is (what genre playlists do): identical tags,
     grid and cues, byte for byte per attribute; and reading our file gives the same tracks."""
     src = read_tracks(REAL)
-    out = str(tmp_path / "PadFour.xml")
+    out = str(tmp_path / "Arsis.xml")
     write_xml([], out, existing=src, as_is=sorted(src),
               trees=[{"name": "DJ Songs", "tracks": [], "folders": {"House": {"name": "House", "tracks": sorted(src)[:3], "folders": {}}}}])
     a = {t.get("Location"): t for t in ET.parse(REAL).getroot().find("COLLECTION")}

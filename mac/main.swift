@@ -25,13 +25,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 880),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
-        window.title = "Pad Four"
+        window.title = "Arsis"
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(red: 0.078, green: 0.047, blue: 0.071, alpha: 1)
         window.minSize = NSSize(width: 1040, height: 680)
-        window.setFrameAutosaveName("PadFourMain")
+        window.setFrameAutosaveName("ArsisMain")
         let box = NSView()
         box.wantsLayer = true
         box.layer?.backgroundColor = window.backgroundColor.cgColor
@@ -67,18 +67,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             showMessage("Part of the app is missing", sub: "Download it again and replace this copy.")
             return
         }
-        let logDir = NSHomeDirectory() + "/Library/Logs/Pad Four"
+        let logDir = NSHomeDirectory() + "/Library/Logs/Arsis"
         try? fm.createDirectory(atPath: logDir, withIntermediateDirectories: true)
         let logPath = logDir + "/engine.log"
         if !fm.fileExists(atPath: logPath) { fm.createFile(atPath: logPath, contents: nil) }
         let log = FileHandle(forWritingAtPath: logPath)
         log?.seekToEndOfFile()
-        let portFile = NSTemporaryDirectory() + "padfour-\(ProcessInfo.processInfo.processIdentifier).port"
+        let portFile = NSTemporaryDirectory() + "arsis-\(ProcessInfo.processInfo.processIdentifier).port"
         try? fm.removeItem(atPath: portFile)
 
         let p = Process()
         p.executableURL = URL(fileURLWithPath: py)
-        p.arguments = ["-m", "padfour.server", "--port-file", portFile]
+        p.arguments = ["-m", "arsis.server", "--port-file", portFile]
         p.currentDirectoryURL = URL(fileURLWithPath: engine + "/app")
         var env = ProcessInfo.processInfo.environment
         env["PYTHONUNBUFFERED"] = "1"
@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         env["PYTHONNOUSERSITE"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"                 // never write inside the signed app
         env["HF_HUB_CACHE"] = engine + "/models/huggingface"
-        let work = NSHomeDirectory() + "/Library/Caches/Pad Four"
+        let work = NSHomeDirectory() + "/Library/Caches/Arsis"
         env["NUMBA_CACHE_DIR"] = work + "/numba"
         env["MPLCONFIGDIR"] = work + "/matplotlib"
         env["PATH"] = engine + "/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -98,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         p.terminationHandler = { [weak self] proc in
             DispatchQueue.main.async {
                 if self?.server === proc && self?.quitting == false {
-                    self?.showMessage("The app stopped working", sub: "Close the app and open it again. Details are in Library/Logs/Pad Four.")
+                    self?.showMessage("The app stopped working", sub: "Close the app and open it again. Details are in Library/Logs/Arsis.")
                 }
             }
         }
@@ -121,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 }
                 Thread.sleep(forTimeInterval: 0.1)
             }
-            DispatchQueue.main.async { self?.showMessage("The app did not start", sub: "Details are in Library/Logs/Pad Four.") }
+            DispatchQueue.main.async { self?.showMessage("The app did not start", sub: "Details are in Library/Logs/Arsis.") }
         }
     }
 
@@ -158,11 +158,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let app = NSMenu()
-        app.addItem(withTitle: "About Pad Four", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(withTitle: "About Arsis", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(.separator())
-        app.addItem(withTitle: "Hide Pad Four", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "Hide Arsis", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(.separator())
-        app.addItem(withTitle: "Quit Pad Four", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: "Quit Arsis", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = app
         let editItem = NSMenuItem()
         main.addItem(editItem)

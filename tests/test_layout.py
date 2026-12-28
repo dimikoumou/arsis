@@ -6,8 +6,8 @@ import pytest
 
 from tests import fixtures as F
 from tests.conftest import loc
-from padfour import presets, workflow
-from padfour.analysis import Section, choose_cues
+from arsis import presets, workflow
+from arsis.analysis import Section, choose_cues
 
 LAY = presets.resolve(None, None)
 
@@ -131,7 +131,7 @@ def test_existing_tracks_get_the_new_layout_same_times(env, info):
 def test_never_two_memory_cues_at_one_time():
     """rekordbox keeps one memory cue per position (21 Dec): ours are merged before writing."""
     v = presets.Candidate("Vocal in#1", "Vocal in", 64.0, "Vocal in (Build)", "Vocal")
-    from padfour.analysis import Cue, cap_memory
+    from arsis.analysis import Cue, cap_memory
     cues = choose_cues(EDM, bar_period=2.0, spec=LAY, extra=[v])
     vm = Cue(time=64.0, name="Vocal in (Build)", label="Vocal", hot=None)
     vm.rank = 900
