@@ -23,7 +23,7 @@ const why=e=>/Python|memory|allocation/i.test(e.message)?'That one was too much 
 async function one(f){if(busy)return hint('One moment, still listening.');busy=1;scrollTo({top:0,behavior:still?'auto':'smooth'});if(on)pause();document.body.classList.add('wait');
  const t=performance.now(),say=setInterval(()=>hint(performance.now()-t<4000?`Opening ${f.name}`:'Analysing. The first one takes longer.'),400);hint(`Opening ${f.name}`);
  try{const a=await decode(f);if(a.duration>900)throw Object.assign(Error(),{say:'That’s longer than 15 minutes. Try a single track.'});const y=await mono(a),y0=y.slice(),d=await ask('song',[y,f.name.replace(/\.[^.]+$/,'')],[y.buffer]);
-  if(d.refused)throw Object.assign(Error(),{say:`No pads for this one: ${d.refused}.`});if(on)pause();const bd=await bands(y0);buf=a;D=d;B=bd;pos=0;fillPads();$('songname').textContent=d.name.replace(/ [([].*/,'').slice(0,40);cover();size();document.body.classList.add('own');
+  if(d.refused)throw Object.assign(Error(),{say:`No pads for this one: ${d.refused}.`});if(on)pause();const bd=await bands(y0);buf=a;D=d;B=bd;pos=0;turn=0;fillPads();$('songname').textContent=d.name.replace(/ [([].*/,'').slice(0,40);cover();size();document.body.classList.add('own');
   const u=d.flags.find(x=>/drop/i.test(x));clearInterval(say);hint(u?(u.startsWith('no clear')?'No clear drop in this song.':'Not sure about this drop. Have a listen.'):'Done. Press 4 for the drop.');tally('song')}
  catch(e){clearInterval(say);hint(e.say||why(e))}finally{clearInterval(say);busy=0;document.body.classList.remove('wait');if(rows.some(r=>r.wait))work();else draw()}}
 /* a few songs into rekordbox */

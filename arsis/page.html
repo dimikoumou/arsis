@@ -13,11 +13,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 h1,h2,h3,p,ol{margin:0}
 /* light: it falls on the record; the song's tempo sets its colour */
 .app{position:relative;height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr)}
-.glass{background:rgba(14,14,14,.72);border:1px solid var(--line);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px)}
-.btn{height:40px;padding:0 20px;border-radius:20px;border:1px solid var(--line);background:none;transition:border-color .2s,background .2s;font-weight:550;white-space:nowrap}
+.glass{background:#0d0d0e;border:1px solid var(--line);}
+.btn{height:40px;padding:0 20px;border-radius:6px;border:1px solid rgba(255,255,255,.22);background:none;transition:border-color .2s,background .2s;font-weight:550;white-space:nowrap}
 .btn:hover{border-color:var(--ink)}.btn:disabled{opacity:.4;cursor:default}
 .btn.main{background:var(--ink);color:#050505;border-color:transparent}.btn.main:hover{background:#fff}
-.btn.sm{height:32px;padding:0 16px;border-radius:16px}.link{background:none;border:0;padding:0;font-weight:550;text-decoration:underline;text-underline-offset:3px}
+.btn.sm{height:32px;padding:0 14px;border-radius:5px}.link{background:none;border:0;padding:0;font-weight:550;text-decoration:underline;text-underline-offset:3px}
 /* hero */
 .hero{position:relative;padding:0 40px;height:clamp(432px,58vh,560px);display:grid;grid-template-rows:80px minmax(0,1fr) 112px}
 /* the record: comes up from behind the list while a song plays. Its rings are the song, outside to inside */
@@ -34,12 +34,11 @@ body.new #go,body.new #export,body.new .libbar>*{display:none}body.new .libbar{p
 .facts{color:var(--ink2);margin-left:8px;font-variant-numeric:tabular-nums}
 .padbox{padding:16px 16px 12px;border-radius:16px;transition:box-shadow .15s}.padbox.drop{box-shadow:0 0 0 3px var(--ink),0 0 64px rgba(255,255,255,.2)}
 .pads{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.padcap{margin-top:8px;text-align:center;color:var(--ink2)}
-.pad{--c:255,255,255;position:relative;height:clamp(72px,10vh,96px);min-width:0;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.03);text-align:left;padding:8px 12px;display:flex;flex-direction:column;transition:background .25s,border-color .25s,color .25s}
-.pad::after{content:"";position:absolute;right:10px;top:14px;width:6px;height:6px;border-radius:3px;background:rgb(var(--c));opacity:.9}
+.pad{--c:255,255,255;position:relative;height:clamp(72px,10vh,96px);min-width:0;border-radius:8px;border:0;background:rgb(var(--c));color:var(--t,#fff);text-align:left;padding:8px 12px;display:flex;flex-direction:column;transition:background .25s,border-color .25s,color .25s}
 .pad b{font-size:16px;line-height:20px;font-weight:600}.pad span{margin-top:auto;font-weight:550;line-height:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.pad small{font-size:12px;line-height:16px;white-space:nowrap;color:var(--ink2)}
-.pad:not(.off):hover{border-color:rgba(255,255,255,.4)}.pad:not(.off):active,.pad.hit{background:var(--ink);color:#050505;transition:none}.pad:not(.off):active small,.pad.hit small{color:#444}
-.pad.now{border-color:rgb(var(--c));background:rgba(var(--c),.16)}.pad.off{background:none;border:1px solid rgba(255,255,255,.07);color:var(--dim)}.pad.off::after{display:none}.pad.off small{color:var(--dim)}.pad.off:hover{background:rgba(255,255,255,.1);color:var(--ink)}.pad.over{outline:2px solid var(--ink);outline-offset:2px}
+.pad small{font-size:12px;line-height:16px;white-space:nowrap;color:inherit;opacity:.85}
+.pad:not(.off):hover{filter:brightness(1.12)}.pad:not(.off):active,.pad.hit{filter:brightness(1.5);transition:none}
+.pad.now{box-shadow:0 0 0 2px #0b0b0b,0 0 0 4px #fff}.pad.off{background:none;border:1px solid rgba(255,255,255,.07);color:var(--dim)}.pad.off small{color:var(--dim)}.pad.off:hover{background:rgba(255,255,255,.1);color:var(--ink)}.pad.over{outline:2px solid var(--ink);outline-offset:2px}
 .wave{position:relative;margin:0 -40px;background:linear-gradient(transparent,rgba(5,5,5,.86) 42%)}.wave canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 /* library */
 .lib{margin:0 24px 24px;border-radius:16px;position:relative;z-index:1;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;min-height:0}
@@ -95,7 +94,7 @@ dialog{border:0;padding:0;color:var(--ink);background:none;max-width:none;max-he
 <div class="app">
  <section class="hero">
   <canvas class="deck" id="disc" aria-hidden="true"></canvas>
-  <div class="bar"><div class="brand"><svg viewBox="0 0 34 16" aria-hidden="true"><g fill="currentColor" opacity=".38"><rect x="0" y="0" width="7" height="7" rx="1.5"/><rect x="9" y="0" width="7" height="7" rx="1.5"/><rect x="18" y="0" width="7" height="7" rx="1.5"/><rect x="0" y="9" width="7" height="7" rx="1.5"/><rect x="9" y="9" width="7" height="7" rx="1.5"/><rect x="18" y="9" width="7" height="7" rx="1.5"/><rect x="27" y="9" width="7" height="7" rx="1.5"/></g><rect x="27" width="7" height="7" rx="1.5" fill="#ff3b28"/></svg><span id="brand">Arsis</span></div>
+  <div class="bar"><div class="brand"><svg viewBox="0 0 34 16" aria-hidden="true"><g fill="currentColor" opacity=".38"><rect x="0" y="0" width="7" height="7" rx="1.5"/><rect x="9" y="0" width="7" height="7" rx="1.5"/><rect x="18" y="0" width="7" height="7" rx="1.5"/><rect x="0" y="9" width="7" height="7" rx="1.5"/><rect x="9" y="9" width="7" height="7" rx="1.5"/><rect x="18" y="9" width="7" height="7" rx="1.5"/><rect x="27" y="9" width="7" height="7" rx="1.5"/></g><rect x="27" width="7" height="7" rx="1.5" fill="#e62828"/></svg><span id="brand">Arsis</span></div>
    <button class="btn" id="unlock" hidden></button><button class="btn" id="export"></button><button class="btn" id="layout">Pad layout</button><button class="btn" id="settings">Settings</button><button class="btn main" id="go">Set my pads</button></div>
   <div class="stage"><div class="now" id="now"></div><div class="padbox glass" id="padbox"><div class="pads" id="pads" role="group" aria-label="Pads"></div><div class="padcap" id="padcap"></div></div></div>
   <div class="wave"><canvas id="wave"></canvas></div>
@@ -106,10 +105,12 @@ dialog{border:0;padding:0;color:var(--ink);background:none;max-width:none;max-he
 <dialog id="dlg" aria-labelledby="dt"><div class="sheet glass" id="sheet"></div></dialog><div class="toast" id="toast" role="status" popover="manual"></div><audio id="au" preload="auto"></audio>
 <script src="/vinyl.js"></script><script>
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const C={Intro:'124,124,122',Groove:'156,156,154',Break:'84,84,83',Build:'216,216,214',Drop:'255,59,40',Verse:'156,156,154',Vocal:'216,216,214',Outro:'124,124,122'};
+const C={Intro:'170,114,255',Groove:'16,177,150',Break:'150,150,160',Build:'224,100,27',Drop:'230,40,40',Verse:'180,190,4',Vocal:'255,80,200',Outro:'70,100,235'};
+/* a pad's colour, with dark or white writing, whichever reads better */
+const dye=c=>{const[r,g,b]=c.split(',').map(Number);return`--c:${c};--t:${r*.3+g*.59+b*.11>118?'#0a0a0a':'#fff'}`};
 const R={Intro:['Intro','Intro'],'Drop 1':['Drop 1','Drop'],'Drop 2':['Drop 2','Drop'],'Drop 3':['Drop 3','Drop'],'Build 1':['Build into drop 1','Build'],'Build 2':['Build into drop 2','Build'],'Break 1':['Break 1','Break'],'Break 2':['Break 2','Break'],'Mix out':['Mix out','Outro'],Outro:['Outro','Outro'],Best:['Best moment','Build'],Free:['Free','']};
 const pads=()=>S.settings.pads,bests=()=>pads().flatMap((r,i)=>r==='Best'?[i]:[]);
-const headline=()=>{const i=pads().indexOf('Drop 1');return i<0?'Every track, the same pads.':`The drop is always on pad ${i+1}.`},words=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+const headline=()=>'Same hot cues on every track',words=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
 const au=$('au'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let S=null,cur=null,P=null,W=null,since=0,poll=0,job=null,first=true;
 const api=async(u,b)=>{const r=await fetch(u,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json();if(j.error)throw Error(j.error);return j};
@@ -158,11 +159,11 @@ const LEVEL={Intro:.4,Groove:.6,Verse:.55,Vocal:.55,Break:.28,Build:.75,Drop:1,O
 let tint=[1,.17,.07];function lamp(l){const x=cur&&P?Math.max(0,Math.min(1,speed(cur.bpm)))*2:2,H=[[150,190,255],[255,150,66],[255,43,18]],k=Math.min(1,Math.floor(x)),a=H[k].map((v,j)=>v+(H[k+1][j]-v)*(x-k));tint=a.map(v=>Math.pow(v/255,2.2));goal=P?(LEVEL[l]??.42):.42}
 const cap=()=>$('padcap').textContent=P?'Click to play. Double-click to change.':'Click a pad to change what goes on it.';
 function hero(){const dem=!P;cap();document.body.classList.toggle('new',!S.xml);
- if(dem){lamp();$('now').innerHTML=`<h1>${headline()}</h1><p class="by">Every track gets the same pads, so your hands learn it once.</p><div class="ctl">${S.xml?'':'<button class="btn main" onclick="setup()">Connect rekordbox</button>'}</div>`}
+ if(dem){lamp();$('now').innerHTML=`<h1>${headline()}</h1><p class="by">${S.xml?'Pick a track below, or press Set my pads to do all of them.':'Connect rekordbox to start. It finds your export on this Mac.'}</p><div class="ctl">${S.xml?'':'<button class="btn main" onclick="setup()">Connect rekordbox</button>'}</div>`}
  else{const t=cur.title,f=[P.bpm?Math.round(P.bpm*10)/10+' BPM':'',cur.key,mm(P.duration)].filter(Boolean).join(' · ');
   $('now').innerHTML=`<h1 class="${t.length>26?'long':''}">${esc(t)}</h1><div class="by">${esc(cur.artist||'')}</div><div class="ctl"><button class="btn main play" id="play" aria-label="Play"></button><button class="btn" onclick="song(cur.path)">Edit pads</button><span class="facts" id="facts">${esc(f)}</span></div>${cur.status==='flagged'?`<p style="color:var(--warn);margin-top:16px">${esc(cur.why.split('; ')[0])}</p>`:''}`;$('play').onclick=toggle;icon()}
  const by={};if(P){onPads().reverse().forEach(c=>by[c.pad]=c)}
- $('pads').innerHTML=pads().map((k,i)=>{const[n,l]=R[k];const c=by[i];if(dem&&l||c){const col=c?(c.mine?'255,255,255':C[c.label]):C[l];return `<button class="pad" data-i="${i}" style="--c:${col}"><b>${i+1}</b><span>${esc(c?c.name||'Your cue':n)}</span>${c?`<small>${mm(c.t)}${c.mine?'<span class="yr" style="display:inline;font-weight:500"> · yours</span>':''}</small>`:''}</button>`}
+ $('pads').innerHTML=pads().map((k,i)=>{const[n,l]=R[k];const c=by[i];if(dem&&l||c){const own=c&&c.mine&&(c.color||'').match(/\d+/g),col=c?(c.mine?(own&&own.length===3?own.join():'90,94,102'):C[c.label]):C[l];return `<button class="pad" data-i="${i}" style="${dye(col)}"><b>${i+1}</b><span>${esc(c?c.name||'Your cue':n)}</span>${c?`<small>${mm(c.t)}${c.mine?'<span class="yr" style="display:inline;font-weight:500"> · yours</span>':''}</small>`:''}</button>`}
   return `<button class="pad off" data-i="${i}"><b>${i+1}</b><span>${l?'Empty':'Free'}</span><small>${l?'Not in this track':''}</small></button>`}).join('');wave()}
 /* pads saved while the export is too old to write them yet: shown at once, so 'Saved' is what you see */
 const saved={},onPads=()=>P.shown||[...P.user.map(c=>({...c,mine:1})),...P.cues];
@@ -184,7 +185,7 @@ let lit='';function light(t){const s=at(t);if(!s||s.label+s.start===lit)return;l
 let base=null,nowPad=-1;
 /* the record: the same one as on the website (vinyl.js) */
 const V=(()=>{try{return Vinyl($('disc'),{font:'Mona'})}catch(e){console.warn(e);return null}})();
-function rings(){if(!V)return;const c=$('disc');V.shift=[c.clientWidth/c.clientHeight*-.055,-.23];V.fov=.64;idle=0;if(P)V.song({duration:P.duration,sections:P.sections,amp:W.amp,low:W.low},cur.title,cur.bpm?Math.round(cur.bpm*10)/10+' BPM':'');else V.song({duration:1,sections:[{start:0,end:.5,label:'Groove'},{start:.5,end:1,label:'Groove'}],amp:[150],low:[150]},$('brand').textContent,'')}
+function rings(){if(!V)return;const c=$('disc');V.shift=[c.clientWidth/c.clientHeight*-.055,-.23];V.fov=.64;idle=0;if(P){const n=W.amp.length,K=[[29,91,227],[240,166,58]];V.paint([...Array(512).keys()].map(i=>{let a=0,l=0;for(let k=Math.floor(i/512*n);k<Math.floor((i+1)/512*n);k++){a+=W.amp[k];l+=W.low[k]}const q=Math.max(0,Math.min(1,(l/(a||1)-.35)/.6)),z=q*q*(3-2*q);return[0,1,2].map(x=>K[1][x]+(K[0][x]-K[1][x])*z)}));V.song({duration:P.duration,sections:P.sections,amp:W.amp,low:W.low},cur.title,cur.bpm?Math.round(cur.bpm*10)/10+' BPM':'')}else V.colour=false,V.song({duration:1,sections:[{start:0,end:.5,label:'Groove'},{start:.5,end:1,label:'Groove'}],amp:[150],low:[150]},$('brand').textContent,'')}
 let idle=0;
 let turn=0,rpm=0,then=0;
 function wave(){rings();base=draw_wave($('wave'),true);paint();if(E)E.wave()}
@@ -192,7 +193,7 @@ function draw_wave(c,ticks){const r=devicePixelRatio||1,w=c.width=c.clientWidth*
  const step=4*r,bw=1.5*r,mid=h*.62;
  for(let x=0;x<w;x+=step){let a,l,col;if(P){const n=W.amp.length,i=Math.floor(x/w*n),j=Math.max(i+1,Math.floor((x+step)/w*n));a=l=0;for(let k=i;k<j&&k<n;k++){a=Math.max(a,W.amp[k]);l=Math.max(l,W.low[k])}a/=255;l/=255;col=C[(at(x/w*P.duration)||{}).label]||C.Break}
   else{const u=x/w,z=u<.12?0:u<.3?1:u<.4?2:u<.62?3:u<.78?4:u<.9?3:5;a=[.3,.5,.4+(u-.3)*3,.9,.3,.35][z]*(.72+.28*Math.sin(x*.7/r)*Math.sin(x*.13/r));l=a*.5;col=C[['Intro','Groove','Build','Drop','Break','Outro'][z]]}
-  const H=Math.max(1.5*r,Math.pow(a,1.3)*mid*.92);g.fillStyle=col===C.Drop?`rgba(${col},${P?1:.5})`:`rgba(255,255,255,${P?.9:.22})`;g.fillRect(x,mid-H*.62,bw,H*1.0)}
+  const H=Math.max(1.5*r,Math.pow(a,1.3)*mid*.92);g.fillStyle=`rgba(${col},${P?1:.45})`;g.fillRect(x,mid-H*.62,bw,H*1.0)}
  if(P&&ticks){g.font=`700 ${12*r}px Mona`;g.textBaseline='top';onPads().forEach(q=>{const x=q.t/P.duration*w;g.fillStyle='#f4f4f3';g.fillText(q.pad+1,Math.max(8*r,x),h-14*r)})}return base}
 function which(){let k=-1,m=-1;const t=au.currentTime;if(P&&(!au.paused||t>.05))onPads().forEach(c=>{if(c.t<=t+.03&&c.t>m){m=c.t;k=c.pad}});nowPad=k;document.querySelectorAll('#pads .pad').forEach((e,i)=>e.classList.toggle('now',i===k))}
 function paint(){which();blit($('wave'),base);if(E)E.paint()}
@@ -230,7 +231,7 @@ function setup(){let sel=null,ex=[],seen='',dirs=[],extra=[],app=false;
 /* pad layout: pick a pad, then what goes on it; drag one pad onto another to swap */
 const START={'Drops on the right':['Intro','Best','Best','Drop 1','Outro','Free','Free','Drop 2'],'In playing order':['Intro','Build 1','Drop 1','Break 1','Build 2','Drop 2','Outro','Free'],'Just the drops':['Drop 1','Drop 2','Free','Free','Free','Free','Free','Free']};
 function layout(back,i){let L=[...pads()],at=i||0;const same=(a,b)=>a.every((x,i)=>x===b[i]);
- const show=()=>{$('ed').innerHTML=L.map((k,i)=>`<button class="pad ${k==='Free'?'off':''} ${i===at?'sel':''}" data-e="${i}" style="--c:${C[R[k][1]]||'255,236,226'}" aria-pressed="${i===at}"><b>${i+1}</b><span>${R[k][0]}</span></button>`).join('');
+ const show=()=>{$('ed').innerHTML=L.map((k,i)=>`<button class="pad ${k==='Free'?'off':''} ${i===at?'sel':''}" data-e="${i}" style="${dye(C[R[k][1]]||'40,40,42')}" aria-pressed="${i===at}"><b>${i+1}</b><span>${R[k][0]}</span></button>`).join('');
   $('ro').innerHTML=Object.keys(R).map(k=>`<button data-r="${k}" class="${L[at]===k?'on':''}" style="--c:${C[R[k][1]]||'255,236,226'}"><i></i>${k==='Free'?'Leave it free':R[k][0]}</button>`).join('');
   $('hi').textContent=L[at]==='Best'?`Pad ${at+1}: the app picks the best build or break. You can change it track by track.`:L[at]==='Free'?`Pad ${at+1} is never touched.`:`Pad ${at+1} stays empty on tracks that don’t have this.`;$('ls').disabled=same(L,pads())||L.every(x=>x==='Free')};
  sheet(`<h2>Pad layout</h2><p>Every track gets these same pads. Click a pad and choose what goes on it, or drag one onto another to swap them.</p><div class="edit" id="ed"></div><div class="roles" id="ro"></div><p class="hint" id="hi"></p><h3>Or start from</h3><div class="roles" id="st" style="margin-top:8px">${Object.keys(START).map(k=>`<button data-s="${k}">${k}</button>`).join('')}</div><div class="foot"><button class="btn" id="lx">Cancel</button><button class="btn main" id="ls">Save layout</button></div>`);show();
@@ -305,7 +306,7 @@ const song=safe(async(path,at)=>{const r=row(path);if(!r)return;getSelection().r
  <div class="foot"><button class="btn l" id="sr" ${has?'style="margin-right:0"':''}>${has?'Put my own cues back':'Back to my layout'}</button>${has?'<button class="btn" id="sf" style="margin-right:auto">Let the app choose all</button>':''}<button class="btn" onclick="shut()">Cancel</button><button class="btn main" id="ss">Save pads</button></div>`,true);
  let sb=null,from=null,to=null;const dirty=()=>JSON.stringify(L)!==was;
  const marks=()=>$('sm').innerHTML=[...Array(8).keys()].filter(i=>L[i]).map(i=>`<button class="mk ${i===at?'sel':''}" tabindex="-1" data-m="${i}" style="left:${L[i].t/P.duration*100}%;--c:${col(i)}" aria-label="Pad ${i+1}"><b>${i+1}</b></button>`).join('');
- const show=()=>{marks();$('sp').innerHTML=[...Array(8).keys()].map(i=>{const c=L[i];return `<button class="pad ${c?'':'off'} ${i===at?'sel':''}" data-e="${i}" aria-pressed="${i===at}" style="--c:${col(i)}"><b>${i+1}</b><span>${esc(c?c.name||'Your cue':'Empty')}</span>${c?`<small>${mm(c.t)}${kept(i)?' · yours':''}</small>`:''}</button>`}).join('');
+ const show=()=>{marks();$('sp').innerHTML=[...Array(8).keys()].map(i=>{const c=L[i];return `<button class="pad ${c?'':'off'} ${i===at?'sel':''}" data-e="${i}" aria-pressed="${i===at}" style="${dye(col(i))}"><b>${i+1}</b><span>${esc(c?c.name||'Your cue':'Empty')}</span>${c?`<small>${mm(c.t)}${kept(i)?' · yours':''}</small>`:''}</button>`}).join('');
   const c=L[at];$('sh').textContent=`Pad ${at+1}${c?'':' is empty'}`;$('so').textContent=kept(at)?'This cue is from rekordbox. It stays as it is unless you change it here.':own[at]?'Replaces your rekordbox cue when you import.':'';if(c?.end)$('so').textContent+=' It’s a loop.';
   $('sn').innerHTML=(c?`<input id="nm" maxlength="40" aria-label="Name" value="${esc(c.name)}"><button class="btn sm" data-n="-1">− 1 beat</button><button class="btn sm" data-n="1">+ 1 beat</button>`:'')+`<button class="btn sm" data-h>Move to playhead</button>`+(c?'<button class="btn sm" data-x>Clear pad</button>':'');
   $('sl').innerHTML=M.map((m,i)=>{const on=[...Array(8).keys()].filter(j=>L[j]&&near(L[j].t,m.t));return `<button data-t="${i}" class="${c&&near(c.t,m.t)?'on':''}" style="--c:${C[m.label]||C.Vocal}"><i></i><span>${esc(m.name)}</span><small>${on.filter(j=>j!==at).map(j=>'pad '+(j+1)).join(', ')}</small><span class="num">${mm(m.t)}</span></button>`}).join('');

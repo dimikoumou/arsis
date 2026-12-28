@@ -30,7 +30,7 @@ vec3 disc(vec3 p,vec3 V,float along,float across,float sh){float r=length(p.xz),
  float sheen=mix(.42,(.22+1.25*ln)*mix(.55,1.2,amp),groove);sheen*=1.+.16*(n1(ta*61.+r*90.)-.5)*groove;
  for(int i=0;i<6;i++){vec3 L=normalize(LP(i)-p),H=normalize(L+V);float hn=max(H.y,.05),ht=dot(H,T)/(aT*hn),hb=dot(H,B)/(aB*hn);
   float e=exp(-(ht*ht+hb*hb))+.10*exp(-(ht*ht*.16+hb*hb*.6))+.014*exp(-(ht*ht*.03+hb*hb*.2));vec3 lc=LC(i);if(i<3)lc=mix(lc,lc*.9+acc*.07,s.b*groove*(.2+.6*lvl));if(i!=3&&i!=4)lc*=mix(vec3(1),cl*1.7,groove*colA);c+=lc*e*sheen*max(L.y,0.)*mix(1.,.44,amp)*(i<3?mix(.22,1.,sh):1.);}
- c+=vec3(.0014)*(.4+1.2*ln)*groove+vec3(.0012)+cl*colA*groove*.05*(.25+1.3*ln)*(.35+amp);
+ c+=vec3(.0014)*(.4+1.2*ln)*groove+vec3(.0012)+cl*colA*groove*.012*(.25+1.3*ln)*(.35+amp);
  vec3 R=reflect(-V,vec3(0,1,0));float F=.04+.55*pow(1.-max(V.y,0.),5.);c+=room(R)*F*mix(.42,.09+.5*gap,groove);
  float lip=smoothstep(.962-w,.962+w,r);c*=mix(1.,.55,lip);c+=key*(.10+.55*max(0.,-B.z))*exp(-pow((r-.991)/max(.0035,w),2.))*.55;c+=key*.10*exp(-pow((r-.9615)/max(.0018,w),2.))*(.3+max(0.,-B.z));
  // the paper label, pressed into the vinyl
@@ -103,11 +103,11 @@ const STEPS=[[2,3],[2,2],[1.6,2],[1.35,2],[1.1,2],[1,1]];let at=1,old={},lost=fa
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});cv.addEventListener('webglcontextrestored',()=>{lost=false;init();V.again?.()});
 V.draw=s=>{if(lost)return;const dp=devicePixelRatio||1,[lim,ns]=s.best?[2,opt.best||8]:STEPS[at],k=Math.min(lim,dp),w=Math.round(cv.clientWidth*k),h=Math.round(cv.clientHeight*k);if(!w||!h)return;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
  if(size!==w+'x'+h){size=w+'x'+h;old={};for(const i of [2,3]){gl.activeTexture(gl.TEXTURE0+i);half?gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null):gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)}}
- const P=[1.42,.10,-.06],Rr=.955-(.955-.385)*(s.pos||0),D=Math.hypot(P[0],P[2]),Lg=D*.985,c=(D*D+Lg*Lg-Rr*Rr)/(2*D*Lg),b=Math.atan2(-P[2],-P[0])-Math.acos(Math.max(-1,Math.min(1,c))),tp=[P[0]+Math.cos(b)*Lg,.002,P[2]+Math.sin(b)*Lg],lv=s.lvl??.4,acc=s.acc||[1,.2,.1];
+ const P=[1.36,.10,.10],Rr=.955-(.955-.385)*(s.pos||0),D=Math.hypot(P[0],P[2]),Lg=D*.985,c=(D*D+Lg*Lg-Rr*Rr)/(2*D*Lg),b=Math.atan2(-P[2],-P[0])-Math.acos(Math.max(-1,Math.min(1,c))),tp=[P[0]+Math.cos(b)*Lg,.002,P[2]+Math.sin(b)*Lg],lv=s.lvl??.4,acc=s.acc||[1,.2,.1];
  const set=(X,n)=>{const U=X.u;gl.useProgram(X.p);gl.viewport(0,0,w,h);gl.uniform1i(U('song'),0);gl.uniform1i(U('lab'),1);gl.uniform2f(U('res'),w,h);gl.uniform2f(U('shift'),...V.shift);gl.uniform1f(U('fov'),V.fov);gl.uniform3f(U('cam'),...V.cam);gl.uniform3f(U('look'),...V.look);gl.uniform3f(U('tip'),...tp);gl.uniform3f(U('piv'),...P);gl.uniform3f(U('key'),...(s.key||[1,.965,.925]));gl.uniform3f(U('acc'),...acc);gl.uniform1f(U('turn'),(s.turn||0)*Math.PI/180);gl.uniform1f(U('lvl'),lv);gl.uniform1f(U('beat'),s.beat||0);gl.uniform1f(U('seed'),0);gl.uniform1f(U('fade'),s.fade??1);gl.uniform1i(U('ss'),n)};
  const moved=Math.hypot(tp[0]-(old.t?.[0]??9),tp[2]-(old.t?.[2]??9))*h*.7,look=V.shift+V.fov+acc.map(v=>v.toFixed(2));
  if(moved>.3||Math.abs(lv-(old.l??9))>.06||old.k!==look||(s.best&&!old.best)){old={t:tp,l:lv,k:look,best:s.best};gl.bindFramebuffer(gl.FRAMEBUFFER,fb);[2,3].forEach((i,j)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,null);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+j,gl.TEXTURE_2D,tex[i],0)});gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);set(A,s.best?12:5);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindFramebuffer(gl.FRAMEBUFFER,null);[2,3].forEach(i=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[i])})}
- set(M,ns);gl.uniform1i(M.u('armT'),2);gl.uniform1i(M.u('shT'),3);gl.uniform1i(M.u('colT'),4);gl.uniform1f(M.u('colA'),V.colour?1:0);gl.drawArrays(gl.TRIANGLES,0,3)};
+ set(M,ns);gl.uniform1i(M.u('armT'),2);gl.uniform1i(M.u('shT'),3);gl.uniform1i(M.u('colT'),4);gl.uniform1f(M.u('colA'),V.colour?.62:0);gl.drawArrays(gl.TRIANGLES,0,3)};
 /* Called for every frame while it spins. One step down if frames come late; back up for good if that didn't help (a screen capped at 30, say) */
 V.pace=dt=>{if(fixed||dt>.25)return;gauge.push(dt);if(gauge.length<45)return;const m=gauge.sort((a,b)=>a-b)[22];gauge=[];if(before&&m>before*.88){at=Math.max(0,at-1);fixed=true;return}before=0;if(m>.024&&at<STEPS.length-1){before=m;at++}};
 return V}

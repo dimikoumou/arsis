@@ -19,7 +19,7 @@ brand = read(os.path.join(HERE, "../arsis/brand.py"))
 NAME = re.search(r'^NAME = "(.*)"', brand, re.M)[1]
 VERSION = re.search(r'^VERSION = "(.*)"', brand, re.M)[1]
 esc = html.escape
-C = {"Intro": "170,114,255", "Groove": "16,177,150", "Break": "150,150,160", "Build": "224,100,27", "Drop": "230,40,40", "Outro": "20,40,160"}      # as in rekordbox.py
+C = {"Intro": "170,114,255", "Groove": "16,177,150", "Break": "150,150,160", "Build": "224,100,27", "Drop": "230,40,40", "Outro": "70,100,235"}      # as in rekordbox.py
 LOGO = ('<svg viewBox="0 0 34 16" aria-hidden="true"><g fill="currentColor" opacity=".38">' + "".join(
     f'<rect x="{x}" y="{y}" width="7" height="7" rx="1.5"/>' for x, y in
     [(0, 0), (9, 0), (18, 0), (0, 9), (9, 9), (18, 9), (27, 9)]) +
@@ -83,7 +83,7 @@ def page(title, desc, body, script="", home=False):
             f'<a href="privacy.html">Privacy</a></nav><p>{NAME} {VERSION}. An independent app, not connected with AlphaTheta or rekordbox.</p></div></footer>')
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><meta name="theme-color" content="#111214">
+<title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><meta name="theme-color" content="#050505">
 <meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:type" content="website">{og}<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css"></head><body>
 {body}
@@ -99,7 +99,7 @@ def fill(s, **kw):
 
 
 count = '<form name="count" data-netlify="true" hidden><input name="what"></form>'
-js = (read(os.path.join(SRC, "demo.js")) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
+js = (read(os.path.join(HERE, "../arsis/vinyl.js")) + read(os.path.join(SRC, "demo.js")) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
 DESC = f"{NAME} finds the intro, builds and drops in your tracks and sets the same rekordbox hot cues on every one. Try it in your browser, free."
 P = {"index.html": page(f"{NAME}: hot cues for your whole rekordbox library", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js.replace("__AUDIO__", "demo.mp3") + "</script>", True)}
 for f, t, b in (("help.html", "Help", pages.HELP), ("terms.html", "Terms and refunds", pages.TERMS), ("privacy.html", "Privacy", pages.PRIVACY)):
@@ -107,7 +107,7 @@ for f, t, b in (("help.html", "Help", pages.HELP), ("terms.html", "Terms and ref
 os.makedirs(OUT, exist_ok=True)
 for f, h in P.items():
     open(os.path.join(OUT, f), "w", encoding="utf-8").write(h)
-for f in ("style.css", "font.woff2", "demo.mp3", "app.webp", "icon.png", "og.png", "bands.bin", "engine.js"):
+for f in ("style.css", "font.woff2", "demo.mp3", "app.webp", "icon.png", "og.png", "bands.bin", "record.webp", "engine.js"):
     if os.path.exists(os.path.join(SRC, f)):
         shutil.copyfile(os.path.join(SRC, f), os.path.join(OUT, f))
 # the app's own engine, for the worker (engine.js)
