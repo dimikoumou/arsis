@@ -49,7 +49,7 @@ class Runner:
 
     def job(self, kind, fn, *args):
         with self.lock:
-            if self.running or not BUSY.acquire(blocking=False):
+            if self.running or not BUSY.acquire(timeout=20):      # the list may be refreshing: wait for it
                 return False
             self.events, self.running, self.summary, self.error, self.kind = [], True, None, None, kind
             self.stopping = False

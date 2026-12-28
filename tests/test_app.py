@@ -101,3 +101,12 @@ def test_history_from_the_old_name_comes_along_once(tmp_path):
     (new / "out/ledger.json").write_text("newer")
     _bring_history(str(new), str(old))
     assert (new / "out/ledger.json").read_text() == "newer"
+
+
+def test_a_run_waits_for_the_list_to_finish_refreshing():
+    import threading
+    from arsis import server
+    r, done = server.Runner(), threading.Event()
+    server.BUSY.acquire()
+    threading.Timer(0.3, server.BUSY.release).start()
+    assert r.job("run", done.set) and done.wait(5)
