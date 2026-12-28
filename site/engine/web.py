@@ -61,7 +61,7 @@ def collection(xml, ledger="{}"):
     tracks.update(rekordbox.read_tracks("/tmp/rb.xml"))
     rekordbox.apply_ledger(tracks, json.loads(ledger))
     return json.dumps([dict(path=p, file=os.path.basename(p), name=t.name or os.path.basename(p), artist=t.attrs.get("Artist", ""),
-                            size=int(float(t.attrs.get("Size") or 0)), problem=t.grid_problem) for p, t in tracks.items()])
+                            size=int(float(t.attrs.get("Size") or 0)), secs=float(t.attrs.get("TotalTime") or 0), problem=t.grid_problem) for p, t in tracks.items()])
 
 
 def track(buf, path):

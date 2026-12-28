@@ -112,7 +112,7 @@ class RBTrack:
         except ValueError:
             return False
         if any(num == n and name == nm and abs(start - st) <= LEDGER_MS for n, st, nm in self.ledger):
-            return True
+            return m.get("Type") != "4" or "Loop" in name      # he made a loop of it: his from then on
         return self.legacy and bool(OURS.match(name.strip()))
 
     @property

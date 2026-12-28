@@ -5,8 +5,8 @@ const HEAT=[[36,92,255],[128,72,255],[226,48,176],[255,52,64],[255,138,28]],heat
 let ctx=null,buf=null,src=null,t0=0,pos=0,on=false,turn=0,rpm=0,lvl=.55,goal=.55,held=null,loading=null;
 const at=t=>D.sections.find(s=>t<s.end)||D.sections.at(-1),now=()=>on?Math.min(D.duration,ctx.currentTime-t0):pos;
 /* sound: decoded once, so a pad answers at once */
-async function ready(){if(buf)return;loading??=(async()=>{ctx=new(window.AudioContext||webkitAudioContext)();const r=await fetch('__AUDIO__');buf=await ctx.decodeAudioData(await r.arrayBuffer())})();return loading}
-async function start(t){pos=t;try{hint('Loading the song');await ready();await ctx.resume()}catch(e){loading=null;return hint('The song couldn’t load. Reload the page to try again.')}stopSrc();src=ctx.createBufferSource();src.buffer=buf;const g=ctx.createGain();g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(.9,ctx.currentTime+.006);src.connect(g).connect(ctx.destination);src.start(0,t);t0=ctx.currentTime-t;on=true;src.onended=()=>{if(on&&now()>=D.duration-.2){on=false;pos=0;icon()}};icon();hint()}
+async function ready(){if(buf)return;loading??=(async()=>{ctx??=new(window.AudioContext||webkitAudioContext)();const r=await fetch('__AUDIO__'),x=await ctx.decodeAudioData(await r.arrayBuffer());buf??=x})();return loading}
+async function start(t){const was=D;pos=t;try{hint('Loading the song');await ready();await ctx.resume();if(D!==was)return}catch(e){loading=null;return hint('The song couldn’t load. Reload the page to try again.')}stopSrc();src=ctx.createBufferSource();src.buffer=buf;const g=ctx.createGain();g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(.9,ctx.currentTime+.006);src.connect(g).connect(ctx.destination);src.start(0,t);t0=ctx.currentTime-t;on=true;src.onended=()=>{if(on&&now()>=D.duration-.2){on=false;pos=0;icon()}};icon();hint()}
 function stopSrc(){if(src){src.onended=null;try{src.stop()}catch{}src=null}}
 function pause(){pos=now();stopSrc();on=false;icon()}
 const hint=t=>$('hint').textContent=t||(matchMedia('(pointer:coarse)').matches?'Tap a pad, or spin the record.':'Press a pad, then use the keys 1 to 8. Drag the record to scrub.');
@@ -27,7 +27,7 @@ let base;function wave(){const c=$('wave'),r=Math.min(2,devicePixelRatio||1),w=c
 function paint(){const c=$('wave'),g=c.getContext('2d'),x=now()/D.duration*c.width;g.clearRect(0,0,c.width,c.height);g.globalAlpha=.5;g.drawImage(base,0,0);g.globalAlpha=1;g.save();g.beginPath();g.rect(0,0,x,c.height);g.clip();g.drawImage(base,0,0);g.restore();g.fillStyle='#fff';g.fillRect(x-1,0,2*(devicePixelRatio||1),c.height)}
 $('wave').onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1,ArrowUp:4,ArrowDown:-4}[e.key];if(!d)return;e.preventDefault();start(Math.max(0,Math.min(D.duration-1,now()+d*4*60/D.bpm)))};
 setInterval(()=>{const w=$('wave'),t=now();w.setAttribute('aria-valuenow',Math.round(t));w.setAttribute('aria-valuetext',mm(t)+', '+at(t).label)},1000);
-if(navigator.share&&matchMedia('(pointer:coarse)').matches){if($('send'))$('send').hidden=false;if($('send'))$('send').onclick=()=>navigator.share({title:document.title,url:location.href}).catch(()=>{})}
+if(navigator.share&&matchMedia('(pointer:coarse)').matches){$('send').hidden=false;$('own').classList.remove('main');$('own').parentNode.prepend($('send'));$('send').onclick=()=>navigator.share({title:document.title,url:location.href}).catch(()=>{})}
 $('wave').onpointerdown=e=>start(e.offsetX/$('wave').clientWidth*D.duration);
 const disc=$('disc'),ang=e=>{const b=disc.getBoundingClientRect();return Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)*180/Math.PI};
 disc.onpointerdown=e=>{if(e.button)return;held={a:ang(e),was:on,moved:0};if(on)pause();disc.setPointerCapture(e.pointerId);disc.classList.add('held')};

@@ -115,3 +115,10 @@ def test_a_chosen_handful_of_songs(env, info):
     xml = env.xml(info, include=TWO + ["Synth Fade"])
     env.run(xml, only=[info[TWO[1]]["path"], info["Synth Fade"]["path"]])
     assert sorted(t.get("Name") for t in env.tracks().values()) == ["Title of Synth Fade", "Title of Synth Odd Phrases"]
+
+
+def test_a_loop_he_made_from_our_cue_is_his(env, info):
+    from arsis import rekordbox
+    t = rekordbox.RBTrack(grid=None, ledger=[(3, 91.429, "Drop 1")])
+    m = dict(Name="Drop 1", Num="3", Start="91.429", Type="0")
+    assert t.is_ours(m) and not t.is_ours(dict(m, Type="4", End="95.0"))

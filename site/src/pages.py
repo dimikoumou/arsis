@@ -5,7 +5,7 @@ HOME = """
 <div class="in">{nav}
 <div class="first"><div><h1>The drop is always on pad 4.</h1>
 <p class="lead">{name} listens to your tracks and sets the same rekordbox hot cues on every one. Your hands learn the pads once. If a song has no clear drop, it tells you.</p>
-<div class="cta"><button class="btn main" id="own">Try your own song</button>{second}</div>
+<div class="cta"><button class="btn main" id="own">Try your own song</button>{second}<button class="btn main" id="send" hidden>Send this to my computer</button></div>
 <input type="file" id="fo" accept="audio/*,.aiff,.aif,.flac,.m4a" hidden>
 <p class="small">{note}</p></div>
 <div><div class="box"><div class="pads" id="pads" role="group" aria-label="Pads of the demo song"></div>
@@ -21,7 +21,7 @@ HOME = """
 <section class="b" id="try" style="padding-top:0"><div class="in"><h2>Take {web} songs into rekordbox, free</h2>
 <p class="lead" style="margin-top:24px">Right here, on a Mac or a Windows computer. There’s nothing to install, and your songs never leave it.</p>
 <ol class="do">
-<li><div><h3>Open your rekordbox export</h3><p>In rekordbox: File, Export Collection in xml format. Make a new one each time, so your latest cues are in it.</p><p id="xs" role="status"></p></div><button class="btn" id="b1">Choose the xml</button></li>
+<li><div><h3>Open your rekordbox export</h3><p>In rekordbox: File, Export Collection in xml format. Make a fresh one each time, so your latest cues are in it.</p><p id="xs" role="status"></p></div><button class="btn" id="b1">Choose the xml</button></li>
 <li><div><h3>Add songs from that collection</h3><p id="free"></p><p id="ys" role="status"></p></div><button class="btn" id="b2" disabled>Choose songs</button></li>
 <li><div><h3>Get the file for rekordbox</h3><p>It holds these songs with their pads, and every cue you set yourself.</p></div><button class="btn main" id="b3" disabled>Get the file</button></li></ol>
 <input type="file" id="fx" accept=".xml" hidden><input type="file" id="fs" accept="audio/*,.aiff,.aif,.flac,.m4a" multiple hidden>
@@ -43,7 +43,7 @@ HOME = """
 <div><dt>Your own cues are safe</dt><dd><p>Pads you set yourself in rekordbox stay as they are, unless you change them here.</p></dd></div>
 <div><dt>Your music stays on your Mac</dt><dd><p>The songs are analysed right there. No audio is uploaded, ever.</p></dd></div></dl></div></div></section>
 
-<section class="b" id="price"><div class="in"><h2>Pay once, when you’re convinced</h2>
+<section class="b" id="price"><div class="in"><h2>Pay once, when you’re convinced</h2>{soon}
 <div class="price"><div class="plan"><h3>Try it</h3><strong>Free</strong><ul><li>{web} songs into rekordbox</li><li>In this browser, on Mac or Windows</li><li>Nothing to install, no account</li></ul><a class="btn" href="#try">Try it now</a></div>
 <div class="plan go"><h3>Every song you own</h3><strong>{price}</strong><ul><li>One payment, no subscription</li><li>On up to {macs} Macs</li><li>All updates to version {major}</li><li>14 days to change your mind</li></ul>{buy_main}</div></div></div></section>
 

@@ -63,8 +63,9 @@ mail = shop["support_email"]
 contact = f'Write to <a href="mailto:{esc(mail)}">{esc(mail)}</a>.' if mail else "The address for help will be here when the app is out."
 V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["macs"], major=VERSION.split(".")[0],
          seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), songs=songs(),
-         web=WEB, second=button("#price", f"{shop['price']} for every song", "", False) if early else button(shop["download_url"], "Download for Mac", "", False),
+         web=WEB, second=button("#price", f"Whole library, {shop['price']} once", "", False) if early else button(shop["download_url"], "Download for Mac", "", False),
          note="It runs in your browser and nothing is uploaded.",
+         soon='<p class="lead" style="margin-top:24px">It isn’t on sale yet. Leave your email and you’ll be first.</p>' if early else "",
          download="" if early else button(shop["download_url"], "Download for Mac", "", True),
          list_note="<p>If you ask to hear when the app is out, we keep your email address, what you DJ with and where on the page you asked. Netlify, which hosts this site, stores it for us. We use it to send you one email when the app is ready and to count how many people want it, then we delete it. Write to us and we delete it sooner.</p>" if early else "",
          buy_main=signup("price") if early else button(shop["buy_url"], "Buy a licence", "Opening soon", True))
@@ -100,7 +101,7 @@ def fill(s, **kw):
 
 count = '<form name="count" data-netlify="true" hidden><input name="what"></form>'
 js = (read(os.path.join(SRC, "demo.js")) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
-DESC = f"{NAME} finds the intro, builds and drops in your tracks and sets the same rekordbox hot cues on every one. {shop['free_songs']} songs free."
+DESC = f"{NAME} finds the intro, builds and drops in your tracks and sets the same rekordbox hot cues on every one. Try it in your browser, free."
 P = {"index.html": page(f"{NAME}: the drop is always on pad 4", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js.replace("__AUDIO__", "demo.mp3") + "</script>", True)}
 for f, t, b in (("help.html", "Help", pages.HELP), ("terms.html", "Terms and refunds", pages.TERMS), ("privacy.html", "Privacy", pages.PRIVACY)):
     P[f] = page(f"{t}, {NAME}", DESC, f'<div class="in">{nav(False)}</div>' + fill(b))
