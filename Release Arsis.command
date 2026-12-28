@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes the download for customers: a disk image, signed and checked by Apple if you have a developer account.
-# Set up once (see LAUNCH.md): fill in arsis/shop.json, then in Terminal
+# Set up once (see launch/LAUNCH.md): fill in arsis/shop.json, then in Terminal
 #   xcrun notarytool store-credentials arsis
 # Without an account it still makes a disk image, only for friends who test: Macs warn before opening it.
 set -euo pipefail
