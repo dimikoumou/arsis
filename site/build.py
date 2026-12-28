@@ -65,7 +65,7 @@ V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["mac
          seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), songs=songs(),
          web=WEB, second=button("#price", f"Whole library, {shop['price']} once", "", False) if early else button(shop["download_url"], "Download for Mac", "", False),
          note="It runs in your browser and nothing is uploaded.",
-         soon='<p>Not on sale yet. Leave your email and you’ll be first.</p>' if early else "",
+         soon='<p>Not on sale yet. Leave your email and we’ll tell you when it is.</p>' if early else "",
          download="" if early else button(shop["download_url"], "Download for Mac", "", True),
          list_note="<p>If you ask to hear when the app is out, we keep your email address, what you DJ with and where on the page you asked. Netlify, which hosts this site, stores it for us. We use it to send you one email when the app is ready and to count how many people want it, then we delete it. Write to us and we delete it sooner.</p>" if early else "",
          buy_main=signup("price") if early else button(shop["buy_url"], "Buy a licence", "Opening soon", True))
