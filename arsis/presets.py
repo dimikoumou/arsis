@@ -36,6 +36,7 @@ ROLES = ["Intro", "Drop 1", "Drop 2", "Drop 3", "Build 1", "Build 2", "Break 1",
          "Outro", "Best", "Free"]
 DEFAULT_PADS = ["Intro", "Best", "Best", "Drop 1", "Outro", "Free", "Free", "Drop 2"]
 PADS = list(DEFAULT_PADS)     # the user's layout; config.load sets it
+LABELS = ("Intro", "Groove", "Break", "Build", "Drop", "Verse", "Vocal", "Outro")        # colours a cue can have
 FAV = ("Build", "Break", "Vocal in", "Vocal section")     # what may go on pads 2 / 3, best first
 BUILTIN = {
     LAYOUT: {"layout": True, "note": "Same pads on every track: 1 Intro, 2-3 Builds/Breaks, 4 Drop 1, "
@@ -72,6 +73,24 @@ def clean_pads(pads) -> list[str] | None:
     return pads if len(pads) == 8 and all(p in ROLES for p in pads) else None
 
 
+def clean_place(place) -> dict:
+    """What the user put on single pads of one track: {"3": {"t": s, "name", "label"}, "6": None (left empty)}."""
+    out = {}
+    for k, v in (place or {}).items():
+        if str(k) not in "01234567" or len(str(k)) != 1:
+            continue
+        if v is None:
+            out[str(k)] = None
+        else:
+            t = float(v["t"])
+            if not 0 <= t < 36000:                            # also refuses nan
+                raise ValueError("that is not a place in the song")
+            name = "".join(c for c in str(v.get("name") or "") if c.isprintable()).strip()[:40]
+            out[str(k)] = {"t": round(t, 3), "name": name or "Cue",
+                           "label": v.get("label") if v.get("label") in LABELS else "Groove"}
+    return out
+
+
 def clean(spec: dict | None) -> dict:
     """A spec with only valid content (from the page, a TOML file or an old settings file)."""
     s = dict(spec or {})
@@ -88,6 +107,10 @@ def clean(spec: dict | None) -> dict:
         out["layout"] = True
     if s.get("fav") is not None:
         out["fav"] = [str(c) for c in s["fav"] if str(c).split("#")[0] in FAV][:8]
+    if s.get("place"):
+        out["place"] = clean_place(s["place"])
+        if not out["place"]:
+            del out["place"]
     for k in ("pads", "keep_free"):
         if s.get(k) is not None:
             out[k] = max(0, min(8, int(s[k])))
@@ -113,6 +136,8 @@ def resolve(run_preset: str | None, track: dict | None, user: dict | None = None
                 s["keep_free"] = track["keep_free"]
             if track.get("fav") is not None and s.get("layout"):
                 s["fav"] = clean({"fav": track["fav"]})["fav"]
+            if track.get("place") and s.get("layout"):
+                s["place"] = clean_place(track["place"])
         else:
             s = clean({**track, "name": "Custom"})
     else:
@@ -230,6 +255,11 @@ def slot_pick(cands: list[Candidate], spec: dict, free, taken, bar: float) -> li
             twin = next((x for _, x in out if abs(x.time - c.time) <= SAME and x.type not in VOCAL), None)
             if twin is not None and "+ Vocal in" not in twin.name:
                 twin.name = f"{twin.name} + Vocal in"
+    # pads the user set himself on this track, any pad; his own rekordbox cues (not in free) still win
+    place = {int(k): v for k, v in (spec.get("place") or {}).items()}
+    out = [(p, c) for p, c in out if p not in place]
+    out += [(p, Candidate(f"Yours#{p + 1}", "Yours", v["t"], v["name"], v["label"]))
+            for p, v in place.items() if v and p in free]
     return sorted(out, key=lambda x: x[0])
 
 

@@ -156,3 +156,45 @@ def test_the_result_lands_where_rekordbox_can_reach_it(tmp_path, monkeypatch):
     (tmp_path / "Arsis.xml").write_text("one")
     p = server.share_result(str(tmp_path / "Arsis.xml"))
     assert open(p).read() == "one" and "Music/Arsis" in p
+
+
+def test_pads_set_on_one_song():
+    d = {"layout": True, "slots": presets.DEFAULT_PADS}
+    get = lambda place, free=range(8): {p + 1: (c.name, c.time) for p, c in presets.slot_pick(
+        TRACK, dict(d, place=place), free, (), 2.0)}
+    auto = get({})
+    p = get({"3": {"t": 64.0, "name": "Mine", "label": "Drop"}, "6": {"t": 5.0, "name": "Hey", "label": "Vocal"}, "0": None})
+    assert p[4] == ("Mine", 64.0) and p[7] == ("Hey", 5.0) and 1 not in p
+    assert {k: p[k] for k in (2, 3, 5, 8)} == {k: auto[k] for k in (2, 3, 5, 8)}       # the rest stays put
+    assert 4 not in get({"3": {"t": 64.0, "name": "Mine", "label": "Drop"}}, free=[0, 1, 2, 4, 7])   # his rekordbox cue wins
+
+
+def test_bad_places_are_cleaned():
+    assert presets.clean_place({"9": None, "x": None, "1": {"t": 1, "name": "\n ", "label": "zzz"}}) == \
+        {"1": {"t": 1.0, "name": "Cue", "label": "Groove"}}
+    for t in (float("nan"), -1):
+        with pytest.raises(ValueError):
+            presets.clean_place({"1": {"t": t}})
+
+
+def test_a_song_edit_reaches_rekordbox_without_listening_and_can_be_undone(env, info, monkeypatch):
+    xml = env.xml(info, include=["Synth Main", "Synth Odd Phrases"])
+    env.run(xml)
+    before = _cues(env)
+    path = next(p for p in before if "Main" in p)
+    monkeypatch.setattr(workflow, "process", lambda *a, **k: pytest.fail("listened again"))
+    monkeypatch.setattr(workflow, "OUT", env.out)
+    from arsis import library
+    h = workflow.open_history(env.out)
+    h.settings[path] = {"cues": {"preset": "Same pads", "place": {"6": {"t": 12.5, "name": "Mine", "label": "Vocal"}}}}
+    h.save()
+    env.run(xml, only=[path])
+    now = _cues(env)
+    assert [x[1] for x in now[path] if x[0] == "6"] == ["12.500"]
+    assert [x for x in now[path] if x[0] not in ("6", "-1")] == [x for x in before[path] if x[0] != "-1"]
+    assert {k: v for k, v in now.items() if k != path} == {k: v for k, v in before.items() if k != path}
+    h = workflow.open_history(env.out)
+    h.settings.pop(path)
+    h.save()
+    env.run(xml)
+    assert _cues(env) == before

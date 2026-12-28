@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import __version__, analysis, config, finder, library, presets, rekordbox, viewer, workflow
 from . import genre as G
 from .files import AUDIO, _collect
-from .pipeline import Options
+from .pipeline import Options, again
 from .rekordbox import norm_path, playlist_names, read_tracks
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -228,7 +228,19 @@ def track_detail(path: str) -> dict:
     return {"path": p, "candidates": candidates_of(js), "setting": (h.settings.get(p) or {}).get("cues"),
             "user_pads": sorted(used), "hand": hand, "analysed": bool(js), "vocal_style":
             presets.vocal_style([analysis.Section(**x) for x in js.get("sections", [])], js.get("vocals", [])) if js else "",
-            "keep_free": analysis.PADS_FREE, "hot_max": analysis.HOT_MAX}
+            "keep_free": analysis.PADS_FREE, "hot_max": analysis.HOT_MAX,
+            **pads_now(js, rb, (h.settings.get(p) or {}).get("cues"))}
+
+
+def pads_now(js: dict, rb, mine) -> dict:
+    """The pads this track gets: "auto" = from the layout alone, "pads" = with what was set on this track."""
+    if not js.get("sections") or js.get("refused") or rb is None:
+        return {"auto": [], "pads": []}
+
+    def cues(setting):
+        a = again(workflow._from_json(json.loads(json.dumps(js))), rb, presets.resolve(None, setting))
+        return [{"pad": c.hot, "t": c.time, "name": c.name, "label": c.label} for c in a.cues if c.hot is not None]
+    return {"auto": cues(None), "pads": cues(mine)}
 
 
 def save_track(path: str, setting, genre=None) -> dict:
@@ -245,7 +257,8 @@ def save_track(path: str, setting, genre=None) -> dict:
             elif setting.get("preset") in presets.all_presets(config.user_presets(cfg)):
                 cur["cues"] = {"preset": setting["preset"],
                                **({"keep_free": int(setting["keep_free"])} if setting.get("keep_free") is not None else {}),
-                               **({"fav": presets.clean({"fav": setting["fav"]})["fav"]} if setting.get("fav") else {})}
+                               **({"fav": presets.clean({"fav": setting["fav"]})["fav"]} if setting.get("fav") else {}),
+                               **({"place": pl} if (pl := presets.clean_place(setting.get("place"))) else {})}
             else:
                 cur["cues"] = presets.clean(setting)
                 cur["cues"].pop("name", None)
@@ -310,7 +323,8 @@ def state_json():
             in_pl[name] = [norm_path(p) for p in ps]
     return {"version": __version__, "xml": xml_info, "warnings": warnings, "playlists": playlists,
             "playlist_tracks": in_pl, "roots": roots, "tracks": rows, "running": RUN.running,
-            "last": workflow._load(LAST(), None), "out": os.path.join(workflow.OUT, "Arsis.xml"),
+            "last": workflow._load(LAST(), None),
+            "out": next((f for f in (os.path.join(SHARED, "Arsis.xml"),) if os.path.exists(f)), os.path.join(workflow.OUT, "Arsis.xml")),
             "colors": {k: "rgb(%d,%d,%d)" % v for k, v in rekordbox.COLORS.items()},
             "settings": settings_json()}
 
