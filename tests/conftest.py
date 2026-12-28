@@ -11,8 +11,8 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from tests import fixtures as F
-from tracksense import config, workflow
-from tracksense.pipeline import Options
+from padfour import config, workflow
+from padfour.pipeline import Options
 
 
 @pytest.fixture(scope="session")
@@ -26,8 +26,8 @@ def env(tmp_path, monkeypatch):
     fixture library. Returns a helper with .xml(...) and .run(...)."""
     monkeypatch.setattr(workflow, "PREFS", str(tmp_path / "prefs.json"))
     monkeypatch.setattr(workflow, "BACKUPS", str(tmp_path / "backups"))
-    cfg = tmp_path / "tracksense.toml"
-    cfg.write_text(f'[library]\nfolders = ["{F.LIB}"]\n')
+    cfg = tmp_path / "settings.toml"
+    cfg.write_text(f'[library]\nfolders = ["{F.LIB}"]\ngenre_playlists = true\nfill_tags = true\n')
 
     class Env:
         root = tmp_path
@@ -42,7 +42,7 @@ def env(tmp_path, monkeypatch):
             return workflow.run(folders=folders, xml=xml, config_path=str(cfg), out_dir=self.out, **kw)
 
         def tracks(self):
-            root = ET.parse(os.path.join(self.out, "TrackSense.xml")).getroot()
+            root = ET.parse(os.path.join(self.out, "PadFour.xml")).getroot()
             return {t.get("Location"): t for t in root.find("COLLECTION").findall("TRACK")}
     yield Env()
     config.load(None)          # back to the project's rules
@@ -54,12 +54,12 @@ def loc(info, name):
 
 @pytest.fixture(autouse=True, scope="session")
 def _private_log(tmp_path_factory):
-    """Tests never write into the user's ~/Library/Logs/TrackSense."""
+    """Tests never write into the user's ~/Library/Logs/Pad Four."""
     import logging
-    from tracksense import workflow
+    from padfour import workflow
     d = tmp_path_factory.mktemp("logs")
     workflow.LOG_DIR = str(d)
-    lg = logging.getLogger("tracksense")
+    lg = logging.getLogger("padfour")
     for h in list(lg.handlers):
         lg.removeHandler(h)
     yield

@@ -1,11 +1,11 @@
-"""HANDOFF 4.2 + 4.3: never silently wrong, never crash. Unsure -> TS:check; can't -> no cues."""
+"""HANDOFF 4.2 + 4.3: never silently wrong, never crash. Unsure -> Check cues; can't -> no cues."""
 from __future__ import annotations
 
 import pytest
 
 from tests import fixtures as F
 from tests.conftest import loc
-from tracksense.rekordbox import CHECK, OURS
+from padfour.rekordbox import CHECK, OURS
 
 EDGE = ["Voice Memo.m4a", "White Noise.wav", "Ambient Pad.wav", "Short Loop.wav", "DJ Mix 16min.mp3",
         "Corrupt.mp3"]
@@ -14,8 +14,8 @@ EDGE = ["Voice Memo.m4a", "White Noise.wav", "Ambient Pad.wav", "Short Loop.wav"
 @pytest.fixture(scope="module")
 def batch(info, tmp_path_factory):
     """One batch run over every edge file + a good track + broken grids: the batch must finish."""
-    import tracksense.workflow as wf
-    from tracksense.pipeline import Options
+    import padfour.workflow as wf
+    from padfour.pipeline import Options
     d = tmp_path_factory.mktemp("batch")
     wf_prefs, wf_back = wf.PREFS, wf.BACKUPS
     wf.PREFS, wf.BACKUPS = str(d / "prefs.json"), str(d / "backups")
@@ -39,7 +39,7 @@ def batch(info, tmp_path_factory):
     ET.ElementTree(root).write(xml, encoding="UTF-8", xml_declaration=True)
     events = []
     s = wf.run(xml=xml, config_path=str(cfg), out_dir=str(d / "out"), opt=Options(), progress=events.append)
-    out = {t.get("Location"): t for t in ET.parse(str(d / "out" / "TrackSense.xml")).getroot()
+    out = {t.get("Location"): t for t in ET.parse(str(d / "out" / "PadFour.xml")).getroot()
            .find("COLLECTION").findall("TRACK")}
     yield s, out, events
     wf.PREFS, wf.BACKUPS = wf_prefs, wf_back
@@ -95,7 +95,7 @@ def test_not_in_rekordbox_listed(batch):
 
 
 def test_tempo_change_without_grid_entry_is_flagged(env, info):
-    """rekordbox gave a single grid to a track whose tempo changes: cues would drift -> TS:check."""
+    """rekordbox gave a single grid to a track whose tempo changes: cues would drift -> Check cues."""
     xml = env.xml(info, include=["Synth Tempo Change"])
     s = env.run(xml)
     w = why(s, "Synth Tempo Change.mp3", "flagged") or why(s, "Synth Tempo Change.mp3", "refused")

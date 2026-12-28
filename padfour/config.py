@@ -1,0 +1,177 @@
+"""Cue placement rules (build list C5), from an optional TOML file:
+
+    # settings.toml
+    [hot_cues]
+    labels = ["Build", "Drop", "Break", "Outro"]   # strong points allowed on pads (the default);
+                                                   # the first beat (mix-in) always qualifies
+    max = 6                                        # Pad Four pads per track (default 6)
+    keep_free = 2                                  # pads always left empty for you (default 2)
+
+    [memory_cues]
+    max = 10                                       # rekordbox's limit, your own memory cues included
+
+    [priority]          # higher = more likely to get a pad; repeats lose 15 per occurrence
+    Drop = 90           # defaults: Drop 90, Build 80, Outro 70, Break 40
+
+    [colors]            # RGB for hot + memory cues
+    Drop = [255, 0, 0]
+
+    [library]
+    folders = ["~/DJ Songs"]       # the only folders Pad Four ever writes cues for
+
+    genre_playlists = true         # playlists in PadFour.xml that follow your subfolders
+    fill_tags = true               # fill EMPTY Genre / Artist fields (never replaces one)
+
+    [sort]                         # the Sort button
+    folders = ["House", "Tech House", "Trance"]
+    [sort.merges]
+    "Electro Tech House" = "Tech House"
+
+    [presets."My set"]             # written by "Save as preset"
+    pads = 4
+    labels = ["Build", "Drop", "Vocal in"]   # in order of importance
+    every = ["Build"]                        # all Builds before any second Drop
+
+    [names]
+    marker = ""                    # optional text after every cue name (default none; out/ledger.json
+                                   # is how Pad Four knows its own cues)
+
+Loaded from --config, else ./settings.toml next to the project, else defaults.
+"""
+from __future__ import annotations
+
+import os
+import re
+import tomllib
+
+from . import analysis, rekordbox
+
+from .brand import DATA  # noqa: E402
+
+DEFAULT = os.path.join(DATA, "settings.toml")
+
+
+_DEFAULTS = None
+
+
+def _snapshot():
+    global _DEFAULTS
+    if _DEFAULTS is None:
+        _DEFAULTS = (dict(analysis._PRIORITY), dict(rekordbox.COLORS), analysis.HOT_LABELS, analysis.HOT_MAX,
+                     analysis.PADS_FREE, analysis.MEMORY_MAX, rekordbox.MARKER)
+
+
+def reset() -> None:
+    """Back to the built-in rules (so loading a second config never mixes with the first)."""
+    _snapshot()
+    pr, co, hl, hm, pf, mm, mk = _DEFAULTS
+    analysis._PRIORITY.clear(); analysis._PRIORITY.update(pr)
+    rekordbox.COLORS.clear(); rekordbox.COLORS.update(co)
+    analysis.HOT_LABELS, analysis.HOT_MAX, analysis.PADS_FREE, analysis.MEMORY_MAX = hl, hm, pf, mm
+    rekordbox.MARKER = mk
+
+
+def resolve(path: str | None = None) -> str | None:
+    return path or (DEFAULT if os.path.exists(DEFAULT) else None)
+
+
+NOT_RULES = ("presets", "sort", "library")      # changing these never redoes a finished track
+
+
+def read(path: str | None = None) -> dict:
+    path = resolve(path)
+    if not path:
+        return {}
+    with open(path, "rb") as f:
+        return tomllib.load(f)
+
+
+def rules_hash(path: str | None = None) -> str:
+    """Changes when the global cue rules change (so those tracks are redone)."""
+    import hashlib
+    import json
+    cfg = {k: v for k, v in read(path).items() if k not in NOT_RULES}
+    data = json.dumps(cfg, sort_keys=True, ensure_ascii=False).encode() if cfg else b""
+    return hashlib.sha1(data).hexdigest()[:12]
+
+
+def dumps(cfg: dict) -> str:
+    """TOML text for the settings above (strings, numbers, booleans, lists, nested tables)."""
+    import json
+    key = lambda k: k if re.fullmatch(r"[A-Za-z0-9_-]+", k) else json.dumps(k, ensure_ascii=False)
+
+    def val(v):
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if isinstance(v, (int, float)):
+            return str(v)
+        if isinstance(v, (list, tuple)):
+            return "[" + ", ".join(val(x) for x in v) + "]"
+        return json.dumps(str(v), ensure_ascii=False).replace("\x7f", "\\u007f")
+    lines = []
+
+    def table(d, name):
+        flat = {k: v for k, v in d.items() if not isinstance(v, dict)}
+        if name and (flat or not d):
+            lines.append(f"[{name}]")
+        lines.extend(f"{key(k)} = {val(v)}" for k, v in flat.items())
+        if flat or (name and not d):
+            lines.append("")
+        for k, v in d.items():
+            if isinstance(v, dict):
+                table(v, f"{name}.{key(k)}" if name else key(k))
+    table(cfg, "")
+    return "\n".join(lines)
+
+
+def save(cfg: dict, path: str | None = None) -> None:
+    text = "# Pad Four settings (written by Pad Four; see padfour/config.py)\n\n" + dumps(cfg)
+    if tomllib.loads(text) != cfg:                # never write a file that doesn't read back the same
+        raise ValueError("these settings can't be saved")
+    path = path or DEFAULT
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
+
+
+def user_presets(cfg: dict) -> dict:
+    return cfg.get("presets", {})
+
+
+def sort_folders(cfg: dict) -> list[str]:
+    from .genre import FOLDERS
+    return [f for f in cfg.get("sort", {}).get("folders", FOLDERS) if f.strip()]
+
+
+def sort_merges(cfg: dict) -> dict:
+    from .genre import MERGES
+    return dict(cfg.get("sort", {}).get("merges", MERGES))
+
+
+def library_folders(cfg: dict) -> list[str]:
+    fs = [os.path.expanduser(f) for f in cfg.get("library", {}).get("folders", ["~/DJ Songs"])]
+    return fs or [os.path.expanduser("~/DJ Songs")]
+
+
+def load(path: str | None = None) -> dict:
+    reset()
+    path = resolve(path)
+    if not path:
+        return {}
+    with open(path, "rb") as f:
+        cfg = tomllib.load(f)
+    if "marker" in cfg.get("names", {}):
+        m = str(cfg["names"]["marker"])
+        rekordbox.MARKER = m
+    analysis._PRIORITY.update({k: int(v) for k, v in cfg.get("priority", {}).items()})
+    rekordbox.COLORS.update({k: tuple(int(c) for c in v) for k, v in cfg.get("colors", {}).items()})
+    hc = cfg.get("hot_cues", {})
+    if "labels" in hc:
+        analysis.HOT_LABELS = set(hc["labels"])
+    if "max" in hc or "max_pads" in hc:
+        analysis.HOT_MAX = max(0, min(8, int(hc.get("max", hc.get("max_pads")))))
+    if "keep_free" in hc:
+        analysis.PADS_FREE = max(0, min(8, int(hc["keep_free"])))
+    if "max" in cfg.get("memory_cues", {}):
+        analysis.MEMORY_MAX = max(0, int(cfg["memory_cues"]["max"]))
+    return cfg

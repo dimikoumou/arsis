@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<DJ_PLAYLISTS Version="1.0.0">
+  <PRODUCT Name="rekordbox" Version="7.2.8" Company="AlphaTheta" />
+  <COLLECTION Entries="1">
+    <TRACK TrackID="1001" Name="Title of Synth Vocal" Artist="Test Artist" Composer="" Album="Tests" Grouping="" Genre="House" Kind="MP3 File" Size="1" TotalTime="140" DiscNumber="0" TrackNumber="0" Year="2026" AverageBpm="126.00" DateAdded="2026-12-11" BitRate="320" SampleRate="44100" Comments="my comment" PlayCount="3" Rating="204" Location="file://localhost/home/claude/padfour/tests/data/DJ%20Songs/Synth%20Vocal.mp3" Remixer="" Tonality="Am" Label="Test Label" Mix="" Colour="0xFF007F">
+      <TEMPO Inizio="0.000" Bpm="126.00" Metro="4/4" Battito="1" />
+    </TRACK>
+  </COLLECTION>
+  <PLAYLISTS>
+    <NODE Type="0" Name="ROOT" Count="0" />
+  </PLAYLISTS>
+</DJ_PLAYLISTS>

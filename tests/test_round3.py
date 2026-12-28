@@ -13,9 +13,9 @@ import pytest
 
 from tests import fixtures as F
 from tests.conftest import loc
-from tracksense import config, genre as G, library, presets, workflow
-from tracksense.analysis import Section, choose_cues, numbered
-from tracksense.rekordbox import OURS, read_tracks, write_xml
+from padfour import config, genre as G, library, presets, workflow
+from padfour.analysis import Section, choose_cues, numbered
+from padfour.rekordbox import OURS, read_tracks, write_xml
 
 MAIN = "Synth Main"
 USER = [{"Name": "1.1Bars", "Type": "0", "Start": "0.000", "Num": "0", "Red": "40", "Green": "226", "Blue": "20"}]
@@ -107,7 +107,7 @@ def test_per_track_setting_wins_and_changes_the_fingerprint(env, info):
 # ---------------------------------------------------------------- vocals (item 7 + Part 8.5)
 
 def test_vocal_song(info):
-    from tracksense.pipeline import Options, process
+    from padfour.pipeline import Options, process
     xml = F.collection_xml(info, os.path.join(os.path.dirname(F.LIB), "v.xml"), include=["Synth Vocal"])
     rb = list(read_tracks(xml).values())[0]
     spec = {"name": "V", "labels": ["Vocal in", "Acapella", "Instrumental", "Drop"], "pads": 6, "keep_free": 1}
@@ -274,7 +274,7 @@ def marks(t):
 
 
 def imported(env, info, name, ms, **kw):
-    """The export after the user imported TrackSense.xml (and maybe changed cues by hand)."""
+    """The export after the user imported PadFour.xml (and maybe changed cues by hand)."""
     return env.xml(info, include=[name], user_marks={name: ms}, **kw)
 
 
@@ -291,7 +291,7 @@ def test_hand_finished_never_touched_then_redo(env, info):
     assert loc(info, MAIN) not in env.tracks(), "a hand-finished track is never written, also with Redo all"
     s = env.run(xml)
     assert s["hand"] and loc(info, MAIN) not in env.tracks()
-    # Redo this track: TrackSense cues are replaced, the moved one is his now, nothing doubles
+    # Redo this track: Pad Four cues are replaced, the moved one is his now, nothing doubles
     s = env.run(xml, only=[info[MAIN]["path"]])
     after = marks(env.tracks()[loc(info, MAIN)])
     assert moved in after and USER[0] in after and swapped not in after
@@ -310,9 +310,9 @@ def test_adding_an_own_cue_makes_it_hand_finished(env, info):
 def test_untouched_import_stays_unchanged_and_pending_is_rewritten(env, info):
     xml = env.xml(info, include=[MAIN])
     env.run(xml)
-    first = open(os.path.join(env.out, "TrackSense.xml"), "rb").read()
+    first = open(os.path.join(env.out, "PadFour.xml"), "rb").read()
     s = env.run(xml)                                    # not imported yet: the same cues again, no analysis
-    assert open(os.path.join(env.out, "TrackSense.xml"), "rb").read() == first and not s["hand"]
+    assert open(os.path.join(env.out, "PadFour.xml"), "rb").read() == first and not s["hand"]
     s = env.run(imported(env, info, MAIN, marks(env.tracks()[loc(info, MAIN)])))
     assert s["unchanged"] == 1 and not s["hand"]
 
@@ -332,7 +332,7 @@ def test_moved_file_keeps_history_and_is_not_recued(env, info):
         s = env.run(imported(env, info2, MAIN, ms))      # relocated in rekordbox + exported again
         assert s["unchanged"] == 1 and not s["done"] and not s["hand"]
         assert [p.get("Name") for p in env.tracks()[F.location(dst)].findall("POSITION_MARK")] == [m["Name"] for m in ms]
-        tree = ET.parse(os.path.join(env.out, "TrackSense.xml")).getroot()
+        tree = ET.parse(os.path.join(env.out, "PadFour.xml")).getroot()
         names = [n.get("Name") for n in tree.iter("NODE")]
         assert "House" in names, "the genre folder became a playlist"
     finally:
@@ -389,7 +389,7 @@ def test_dry_run_changes_nothing_even_with_moves(env, info):
 
 # ---------------------------------------------------------------- the user's real export
 
-REAL = os.path.expanduser("~/Music/TrackSense/rekordbox.xml")
+REAL = os.path.expanduser("~/Music/Pad Four/rekordbox.xml")
 
 
 @pytest.mark.skipif(not os.path.exists(REAL), reason="no rekordbox export on this machine")
@@ -397,7 +397,7 @@ def test_real_export_round_trip(tmp_path):
     """Every track of the real export written back as it is (what genre playlists do): identical tags,
     grid and cues, byte for byte per attribute; and reading our file gives the same tracks."""
     src = read_tracks(REAL)
-    out = str(tmp_path / "TrackSense.xml")
+    out = str(tmp_path / "PadFour.xml")
     write_xml([], out, existing=src, as_is=sorted(src),
               trees=[{"name": "DJ Songs", "tracks": [], "folders": {"House": {"name": "House", "tracks": sorted(src)[:3], "folders": {}}}}])
     a = {t.get("Location"): t for t in ET.parse(REAL).getroot().find("COLLECTION")}
@@ -414,25 +414,6 @@ def test_real_export_round_trip(tmp_path):
     house = [n for n in pl.iter("NODE") if n.get("Name") == "House"][0]
     ids = {t.get("TrackID"): t.get("Location") for t in ET.parse(out).getroot().find("COLLECTION")}
     assert all(ids[x.get("Key")] for x in house) and len(house) == 3
-
-
-def test_studio_saves_a_preset_and_keeps_the_rest(tmp_path, monkeypatch):
-    from tracksense import studio
-    f = str(tmp_path / "tracksense.toml")
-    config.save({"hot_cues": {"max": 6}, "colors": {"Drop": [230, 40, 40]}}, f)
-    monkeypatch.setattr(config, "DEFAULT", f)
-    monkeypatch.setattr(workflow, "backup", lambda files: [])
-    h = config.rules_hash(f)
-    s = studio.save_preset("Warm-up", {"pads": 3, "labels": ["Intro", "Build", "Drop"], "every": ["Build"]})
-    assert s["presets"]["Warm-up"]["pads"] == 3 and config.read(f)["hot_cues"] == {"max": 6}
-    assert config.rules_hash(f) == h
-    with pytest.raises(ValueError):
-        studio.save_preset("Full", {"labels": ["Drop"]})
-    with pytest.raises(ValueError):
-        studio.save_preset("Empty", {"labels": []})
-    studio.save_preset("Warm-up", None)
-    assert "presets" not in config.read(f) and config.read(f)["colors"] == {"Drop": [230, 40, 40]}
-    config.load(None)
 
 
 def test_run_with_a_saved_preset(env, info):

@@ -1,4 +1,4 @@
-"""Feedback round 4: fixed pad slots ("My layout", the default). Pad n = Num n-1.
+"""Feedback round 4: fixed pad slots ("Same pads", the default). Pad n = Num n-1.
 1 Intro · 2/3 Builds, Breaks, vocals (time order) · 4 Drop 1 · 5 Outro · 6/7 never · 8 Drop 2."""
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import pytest
 
 from tests import fixtures as F
 from tests.conftest import loc
-from tracksense import presets, workflow
-from tracksense.analysis import Section, choose_cues
+from padfour import presets, workflow
+from padfour.analysis import Section, choose_cues
 
 LAY = presets.resolve(None, None)
 
@@ -30,7 +30,7 @@ EDM = secs(("Intro", 16), ("Break", 16), ("Build", 8), ("Drop", 16), ("Groove", 
 
 
 def test_my_layout_is_the_default():
-    assert LAY["name"] == "My layout" and presets.DEFAULT == "My layout"
+    assert LAY["name"] == "Same pads" and presets.DEFAULT == "Same pads"
 
 
 def test_the_slots():
@@ -87,12 +87,12 @@ def test_user_cue_on_a_slot_pad_wins_and_ours_is_not_moved():
 
 
 def test_per_track_choice_for_2_and_3():
-    spec = presets.resolve(None, {"preset": "My layout", "fav": ["Break#2", "Break#1"]})
+    spec = presets.resolve(None, {"preset": "Same pads", "fav": ["Break#2", "Break#1"]})
     got = pads(EDM, spec=spec)
     assert (got[2], got[3]) == ("Break 1", "Break 2") and got[4] == "Drop 1"
 
 
-@pytest.mark.parametrize("name", [None, "My layout", "Minimal", "Standard", "Full", "Build-ups first"])
+@pytest.mark.parametrize("name", [None, "Same pads", "Minimal", "Standard", "Full", "Build-ups first"])
 def test_pads_6_and_7_always_empty(name):
     spec = presets.resolve(name, None) if name else None
     for free in (range(8), range(1, 8), [0, 1, 5, 6, 7]):
@@ -131,7 +131,7 @@ def test_existing_tracks_get_the_new_layout_same_times(env, info):
 def test_never_two_memory_cues_at_one_time():
     """rekordbox keeps one memory cue per position (21 Dec): ours are merged before writing."""
     v = presets.Candidate("Vocal in#1", "Vocal in", 64.0, "Vocal in (Build)", "Vocal")
-    from tracksense.analysis import Cue, cap_memory
+    from padfour.analysis import Cue, cap_memory
     cues = choose_cues(EDM, bar_period=2.0, spec=LAY, extra=[v])
     vm = Cue(time=64.0, name="Vocal in (Build)", label="Vocal", hot=None)
     vm.rank = 900

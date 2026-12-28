@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from tests import fixtures as F
-from tracksense.pipeline import Options, process
-from tracksense.rekordbox import norm_path, read_tracks
+from padfour.pipeline import Options, process
+from padfour.rekordbox import norm_path, read_tracks
 
 
 @pytest.fixture(scope="module")
@@ -68,5 +68,5 @@ def test_formats_and_names_same_cues(info, rb, name):
     _, ref, _ = run(info, rb, "Synth Main")
     a, pads, _ = run(info, rb, name)
     assert not a.refused, a.refused
-    # same cues as the original, or (if the labels came out different) flagged TS:check: never silently wrong
+    # same cues as the original, or (if the labels came out different) flagged Check cues: never silently wrong
     assert pads == ref or any("unsure" in f for f in a.flags), f"{name}: {pads} vs {ref}, flags {a.flags}"

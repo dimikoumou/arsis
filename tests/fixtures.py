@@ -23,7 +23,7 @@ BPM = 126.0
 BAR = int(round(240 * SR / BPM))          # 84000 samples: exactly one bar
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 LIB = os.path.join(DATA, "DJ Songs")       # the test "DJ Songs" folder
-OUTSIDE = os.path.join(DATA, "Elsewhere")  # a folder TrackSense must never write for
+OUTSIDE = os.path.join(DATA, "Elsewhere")  # a folder Pad Four must never write for
 SAMPLER = os.path.expanduser("~/Music/rekordbox/Sampler/GROOVE CIRCUIT/PRESET/4-Floor Breaks Kit/House1.wav")
 
 # Am - F - C - G, one chord per bar
@@ -42,7 +42,16 @@ def _env(n, a=0.005, r=0.2):
 def drum_bar(bar=BAR) -> np.ndarray:
     """House1 resampled to exactly `bar` samples + a synthetic kick on every beat (4-on-the-floor)."""
     import librosa
-    y, sr = sf.read(SAMPLER, always_2d=True)
+    if os.path.exists(SAMPLER):
+        y, sr = sf.read(SAMPLER, always_2d=True)
+    else:                                     # no rekordbox on this machine: hats and claps from noise
+        r, y = np.random.default_rng(1), np.zeros((bar, 1))
+        for b in range(4):
+            h = b * bar // 4 + bar // 8
+            y[h:h + 2000, 0] += .5 * r.standard_normal(2000) * np.exp(-np.arange(2000) / 600)
+            if b % 2:
+                c = b * bar // 4
+                y[c:c + 5000, 0] += .6 * r.standard_normal(5000) * np.exp(-np.arange(5000) / 1700)
     y = y.mean(1)
     y = librosa.resample(y, orig_sr=len(y), target_sr=bar)[:bar]     # length -> exactly one bar
     y = np.pad(y, (0, bar - len(y)))
