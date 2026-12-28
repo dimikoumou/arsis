@@ -143,15 +143,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         p.currentDirectoryURL = URL(fileURLWithPath: folder ?? engine + "/app")
         var env = ProcessInfo.processInfo.environment
         env["PYTHONUNBUFFERED"] = "1"
-        env["HF_HUB_OFFLINE"] = "1"
-        env["TRANSFORMERS_OFFLINE"] = "1"
         for k in ["PYTHONPATH", "PYTHONHOME"] { env.removeValue(forKey: k) }
         env["PYTHONNOUSERSITE"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"                 // never write inside the signed app
-        env["HF_HUB_CACHE"] = engine + "/models/huggingface"
         let work = NSHomeDirectory() + "/Library/Caches/Arsis"
         env["NUMBA_CACHE_DIR"] = work + "/numba"
-        env["MPLCONFIGDIR"] = work + "/matplotlib"
         env["PATH"] = engine + "/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         p.environment = env
         p.standardOutput = log

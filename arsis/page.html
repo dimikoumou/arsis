@@ -25,6 +25,14 @@ h1,h2,h3,p,ol{margin:0}
 .btn.sm{height:32px;padding:0 12px;border-radius:8px}.link{background:none;border:0;padding:0;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 /* hero */
 .hero{position:relative;padding:0 40px;height:clamp(432px,58vh,560px);display:grid;grid-template-rows:80px minmax(0,1fr) 112px}
+/* the record: comes up from behind the list while a song plays. Its rings are the song, outside to inside */
+.deck{position:absolute;inset:0;overflow:hidden;pointer-events:none}.hero>:not(.deck){position:relative;z-index:1}
+.disc{--d:clamp(640px,96vh,880px);position:absolute;left:50%;bottom:calc(var(--d)/-2);width:var(--d);height:var(--d);margin-left:calc(var(--d)/-2);border-radius:50%;transform:translateY(56%);opacity:0;transition:transform 1.1s cubic-bezier(.2,.8,.2,1),opacity .6s;box-shadow:0 -8px 80px rgba(8,2,6,.6)}
+.disc.up{transform:none;opacity:1}.disc canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.shine{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent 0 8%,rgba(255,246,238,.13) 13%,transparent 19% 40%,rgba(255,246,238,.05) 45%,transparent 51% 72%,rgba(255,246,238,.1) 78%,transparent 85%);-webkit-mask:radial-gradient(circle,transparent 18%,#000 18.4%);mask:radial-gradient(circle,transparent 18%,#000 18.4%)}
+.spin{position:absolute;inset:0}.lab{position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle,#140c12 0 3.4%,transparent 3.8%),radial-gradient(circle at 50% 50%,rgba(255,255,255,.16),transparent 70%),rgb(var(--lamp));transition:background 1s;color:#fff6ee;text-align:center;font-weight:800;font-stretch:112%}
+.lab b,.lab i{position:absolute;left:18%;right:18%;font-style:normal;overflow:hidden;line-height:1.15}.lab b{top:14%;font-size:20px;max-height:46px}.lab i{bottom:18%;font-size:14px;font-weight:600;max-height:34px}
+.dust{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 3%,rgba(255,246,238,.05) 3.4%,transparent 4% 31%,rgba(255,246,238,.04) 31.6%,transparent 32.4% 66%,rgba(255,246,238,.05) 66.5%,transparent 67%)}
 .bar{display:flex;align-items:center;gap:8px}.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-stretch:115%;font-size:16px;margin-right:auto}
 .brand svg{width:32px;height:32px}
 .stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,496px);gap:48px;align-items:center;min-height:0}
@@ -47,7 +55,7 @@ h1,h2,h3,p,ol{margin:0}
 .lib{margin:0 24px 24px;border-radius:24px;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;min-height:0}
 .libbar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
 .libbar h2{font-size:20px;line-height:24px;font-weight:750;margin-right:8px}.libbar .sp{margin-left:auto}
-select,input[type=search]{height:32px;border-radius:8px;border:1px solid var(--line);background:rgba(20,8,14,.4);padding:0 8px;max-width:200px}option{background:#2a1a22}
+select,input[type=search],.key{height:32px;border-radius:8px;border:1px solid var(--line);background:rgba(20,8,14,.4);padding:0 8px;max-width:200px}option{background:#2a1a22}
 input::placeholder{color:var(--dim)}
 .list{overflow:auto}
 .row{display:grid;grid-template-columns:minmax(200px,1.4fr) 56px 48px minmax(120px,1fr) 80px minmax(136px,184px) 96px;gap:16px;align-items:center;min-height:56px;padding:8px 16px;border-bottom:1px solid rgba(255,240,230,.07);cursor:default}
@@ -68,6 +76,7 @@ input::placeholder{color:var(--dim)}
 .nudge{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}.nudge input{height:32px;width:160px;border-radius:8px;border:1px solid var(--line);background:rgba(20,8,14,.4);padding:0 8px;user-select:text;-webkit-user-select:text}
 .moms{display:grid;gap:4px;max-height:clamp(120px,24vh,208px);overflow:auto;margin-top:8px}.moms button{display:grid;grid-template-columns:12px 1fr auto auto;gap:12px;align-items:center;min-height:36px;padding:0 12px;border:0;border-radius:8px;background:rgba(255,236,226,.07);text-align:left;font-weight:600}.moms button:hover{background:rgba(255,236,226,.18)}.moms button.on{background:var(--ink);color:#1c0e10}.moms button.on .num{color:inherit}.moms i{width:12px;height:12px;border-radius:4px;background:rgb(var(--c))}.moms small{color:var(--dim)}
 .ghost{position:fixed;z-index:20;pointer-events:none;padding:8px 16px;border-radius:12px;background:var(--ink);color:#1c0e10;font-weight:650;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 16px 40px rgba(10,2,8,.4)}.dragging,.dragging *{cursor:grabbing!important}
+.key{flex:1;height:40px;max-width:none;user-select:text;-webkit-user-select:text}
 /* running */
 .run{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);width:min(720px,calc(100vw - 64px));padding:16px;border-radius:24px;display:none;grid-template-columns:1fr auto;gap:8px 16px;align-items:center;background:rgba(62,36,44,.86)}
 .run.open{display:grid}.run b{font-size:16px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.run small{color:var(--ink2);font-size:14px}
@@ -96,8 +105,9 @@ dialog{border:0;padding:0;color:var(--ink);background:none;max-width:none;max-he
 <div class="light"><i></i><i></i><i></i></div>
 <div class="app">
  <section class="hero">
+  <div class="deck" aria-hidden="true"><div class="disc" id="disc"><canvas id="rings"></canvas><div class="spin" id="spin"><div class="dust"></div><div class="lab"><b id="lt"></b><i id="la"></i></div></div><div class="shine"></div></div></div>
   <div class="bar"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#fff6ee" opacity=".45"><rect y="4" width="6.5" height="11" rx="2"/><rect x="8.5" y="4" width="6.5" height="11" rx="2"/><rect x="17" y="4" width="6.5" height="11" rx="2"/><rect y="17" width="6.5" height="11" rx="2"/><rect x="8.5" y="17" width="6.5" height="11" rx="2"/><rect x="17" y="17" width="6.5" height="11" rx="2"/><rect x="25.5" y="17" width="6.5" height="11" rx="2"/></g><rect x="25.5" y="4" width="6.5" height="11" rx="2" fill="#ff3b45"/></svg><span id="brand">Arsis</span></div>
-   <button class="btn" id="export"></button><button class="btn" id="layout">Pad layout</button><button class="btn" id="settings">Settings</button><button class="btn main" id="go">Set my pads</button></div>
+   <button class="btn" id="unlock" hidden></button><button class="btn" id="export"></button><button class="btn" id="layout">Pad layout</button><button class="btn" id="settings">Settings</button><button class="btn main" id="go">Set my pads</button></div>
   <div class="stage"><div class="now" id="now"></div><div class="padbox glass" id="padbox"><div class="pads" id="pads" role="group" aria-label="Pads"></div><div class="padcap" id="padcap"></div></div></div>
   <div class="wave"><canvas id="wave"></canvas></div>
  </section>
@@ -128,7 +138,7 @@ function scoped(){let r=S.tracks;const p=$('scope').value,f=$('show').value,q=$(
 function draw(){
  const p=$('scope').value;$('scope').innerHTML='<option value="">Every track</option>'+S.playlists.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');$('scope').value=S.playlists.includes(p)?p:'';
  $('export').textContent=S.xml?(S.xml.age_h<1?'Export: just now':S.xml.age_h<48?`Export: ${Math.round(S.xml.age_h)} h old`:`Export: ${Math.round(S.xml.age_h/24)} days old`):'Choose rekordbox export';
- const w=waiting();$('imp').hidden=!w;$('imp').textContent=`Import ${w} into rekordbox`;list()}
+ const f=S.shop;$('unlock').hidden=f.licensed&&!f.update;$('unlock').textContent=f.update?`Update to ${f.update}`:f.used<f.free?`${f.free-f.used} free song${f.free-f.used===1?'':'s'} left`:'Unlock';const w=waiting();$('imp').hidden=!w;$('imp').textContent=`Import ${w} into rekordbox`;list()}
 const waiting=()=>S.xml?S.tracks.filter(t=>['done','flagged'].includes(t.status)&&!t.imported&&t.pads.length).length:0;
 function list(){const R=scoped(),n=R.filter(todo).length;
  $('count').textContent=R.length===1?'1 track':R.length+' tracks';$('go').textContent=n?`Set pads on ${n} track${n>1?'s':''}`:'Set my pads';$('go').disabled=S.running;
@@ -185,7 +195,13 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName)||e.metaK
 const at=t=>P&&(P.sections.find(s=>t<s.end)||P.sections.at(-1));
 let lit='';function light(t){const s=at(t);if(!s||s.label+s.start===lit)return;lit=s.label+s.start;lamp(s.label)}
 let base=null;
-function wave(){base=draw_wave($('wave'),true);paint();if(E)E.wave()}
+/* rings of the record: one per moment of the song, drops brightest */
+function rings(){const c=$('rings'),r=Math.min(2,devicePixelRatio||1),w=c.width=c.height=c.clientWidth*r,g=c.getContext('2d'),m=w/2,R=m*.985,I=m*.38;g.fillStyle='#0d070b';g.beginPath();g.arc(m,m,m,0,7);g.fill();if(!P)return;
+ for(let x=R;x>I;x-=2.6*r){const u=(R-x)/(R-I),s=at(u*P.duration)||{},n=W.amp.length,k=Math.floor(u*n),a=(W.amp[k]||0)/255,l=(W.low[k]||0)/255;g.strokeStyle=`rgba(${C[s.label]||C.Break},${(s.label==='Drop'?.26:.07)+.34*a*l})`;g.lineWidth=1.1*r;g.beginPath();g.arc(m,m,x,0,7);g.stroke()}
+ g.strokeStyle='#0d070b';g.lineWidth=5*r;P.sections.slice(1).forEach(s=>{g.beginPath();g.arc(m,m,R-(R-I)*s.start/P.duration,0,7);g.stroke()});
+ $('lt').textContent=cur.title;$('la').textContent=cur.artist||''}
+let turn=0,rpm=0,then=0;
+function wave(){rings();base=draw_wave($('wave'),true);paint();if(E)E.wave()}
 function draw_wave(c,ticks){const r=devicePixelRatio||1,w=c.width=c.clientWidth*r,h=c.height=c.clientHeight*r,base=document.createElement('canvas');base.width=w;base.height=h;const g=base.getContext('2d');
  const step=3*r,bw=2*r,mid=h*.62;
  for(let x=0;x<w;x+=step){let a,l,col;if(P){const n=W.amp.length,i=Math.floor(x/w*n),j=Math.max(i+1,Math.floor((x+step)/w*n));a=l=0;for(let k=i;k<j&&k<n;k++){a=Math.max(a,W.amp[k]);l=Math.max(l,W.low[k])}a/=255;l/=255;col=C[(at(x/w*P.duration)||{}).label]||C.Break}
@@ -197,7 +213,7 @@ function blit(c,base){const g=c.getContext('2d');g.clearRect(0,0,c.width,c.heigh
  const x=au.currentTime/P.duration*c.width;g.globalAlpha=.45;g.drawImage(base,0,0);g.globalAlpha=1;g.save();g.beginPath();g.rect(0,0,x,c.height);g.clip();g.drawImage(base,0,0);g.restore();g.fillStyle='#fff';g.fillRect(x-1,0,2*(devicePixelRatio||1),c.height)}
 $('wave').onpointerdown=e=>{if(!P)return;const go=v=>{au.currentTime=Math.max(0,Math.min(P.duration-.1,v.offsetX/$('wave').clientWidth*P.duration));light(au.currentTime);paint()};go(e);$('wave').setPointerCapture(e.pointerId);$('wave').onpointermove=go;$('wave').onpointerup=()=>$('wave').onpointermove=null};
 addEventListener('resize',wave);document.fonts.ready.then(wave);
-(function loop(){requestAnimationFrame(loop);if(Math.abs(goal-lvl)>.004){lvl+=(goal-lvl)*(still?1:.06);document.documentElement.style.setProperty('--lvl',lvl.toFixed(3))}if(!P||au.paused)return;light(au.currentTime);paint();if(!still&&P.bpm){const b=((au.currentTime-P.first)*P.bpm/60)%1;document.documentElement.style.setProperty('--beat',Math.max(0,1-(b<0?b+1:b)*2.2).toFixed(2))}})();
+(function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,((now||0)-then)/1000);then=now||0;const go=P&&!au.paused;$('disc').classList.toggle('up',!!go);rpm+=((go?200:0)-rpm)*Math.min(1,dt*(go?3:2));if(rpm>.5&&!still){turn=(turn+rpm*dt)%360;$('spin').style.transform=`rotate(${turn}deg)`}if(Math.abs(goal-lvl)>.004){lvl+=(goal-lvl)*(still?1:.06);document.documentElement.style.setProperty('--lvl',lvl.toFixed(3))}if(!P||au.paused)return;light(au.currentTime);paint();if(!still&&P.bpm){const b=((au.currentTime-P.first)*P.bpm/60)%1;document.documentElement.style.setProperty('--beat',Math.max(0,1-(b<0?b+1:b)*2.2).toFixed(2))}})();
 au.onseeked=paint;
 
 /* sheets */
@@ -258,11 +274,19 @@ const tick=async()=>{const p=await api('/api/progress?since='+since);since=p.n;f
  if(job.total){$('runt').textContent=job.name.replace(/\.\w+$/,'');const left=job.total-job.done,per=job.done?(Date.now()-job.t0)/1000/job.done:4;$('runs').textContent=`${Math.min(job.done+1,job.total)} of ${job.total}, ${job.quick?'moving pads':`about ${eta(left*per)} left`}`;$('runb').style.width=100*job.done/job.total+'%'}
  if(p.running)return false;S.running=false;$('run').classList.remove('open');await load();if(cur){const c=cur.path;cur=null;pick(c)}$('dlg').open?$('dlg').addEventListener('close',()=>finish(p),{once:true}):finish(p);return true};
 $('stop').onclick=safe(async()=>{await api('/api/stop',{});$('stop').disabled=true;$('stop').textContent='Finishing this track'});
-function finish(p){const a=after;after=null;if(!p.error&&a&&row(a.path)?.playable&&!p.summary.skipped.some(x=>x[0]===a.path&&/^failed/.test(x[1]))){if(a.then==='open')return song(a.path);return toast('Saved. Import it into rekordbox when you’re ready')}if(p.error)return sheet(`<h2>It stopped</h2><p>${esc(p.error)}</p><div class="foot"><button class="btn" onclick="api('/api/open',{what:'logs'})">Open the log</button><button class="btn main" onclick="shut()">Close</button></div>`);
- const s=p.summary,n=s.done.length+s.flagged.length;if(!n&&!s.refused.length)return sheet(`<h2>Nothing to import</h2><p>${s.skipped.length?s.skipped.length+' tracks were skipped. The list says why.':'Everything here was already done.'}</p><div class="foot"><button class="btn main" onclick="shut()">Close</button></div>`);
- imports(n,`${s.stopped?`You stopped with ${s.stopped} to go. They’re waiting for next time. `:''}${s.flagged.length?`${s.flagged.length} worth a listen before you play ${s.flagged.length===1?'it':'them'} out. `:''}${s.refused.length?`${s.refused.length} had no steady beat, so they got no pads. `:''}`,s.out)}
+function finish(p){const a=after;after=null;if(!p.error&&a&&(p.summary.locked||[]).includes(a.path))return unlock();if(!p.error&&a&&row(a.path)?.playable&&!p.summary.skipped.some(x=>x[0]===a.path&&/^failed/.test(x[1]))){if(a.then==='open')return song(a.path);return toast('Saved. Import it into rekordbox when you’re ready')}if(p.error)return sheet(`<h2>It stopped</h2><p>${esc(p.error)}</p><div class="foot"><button class="btn" onclick="api('/api/open',{what:'logs'})">Open the log</button><button class="btn main" onclick="shut()">Close</button></div>`);
+ const s=p.summary,n=s.done.length+s.flagged.length,k=(s.locked||[]).length;if(k&&!n&&!s.refused.length)return unlock();if(!n&&!s.refused.length)return sheet(`<h2>Nothing to import</h2><p>${s.skipped.length?s.skipped.length+' tracks were skipped. The list says why.':'Everything here was already done.'}</p><div class="foot"><button class="btn main" onclick="shut()">Close</button></div>`);
+ imports(n,`${s.stopped?`You stopped with ${s.stopped} to go. They’re waiting for next time. `:''}${s.flagged.length?`${s.flagged.length} worth a listen before you play ${s.flagged.length===1?'it':'them'} out. `:''}${k?`${k} more are waiting: your ${S.shop.free} free songs are used up. `:''}${s.refused.length?`${s.refused.length} had no steady beat, so they got no pads. `:''}`,s.out)}
 function imports(n,note,out){sheet(`<h2>${n} track${n===1?'':'s'} ready</h2><p>${note}Back up first in rekordbox (File, Library, Backup Library), then:</p>
  <ol class="steps"><li><b>1</b><div><strong>First time only: tell rekordbox where to look</strong><small>Preferences, Advanced, Database, rekordbox xml, Imported Library. Browse to Music, then Arsis, and pick ${esc(out.split('/').pop())}.</small></div><button class="btn sm" onclick="copy(this)" data-t="${esc(out)}">Copy path</button></li><li><b>2</b><div><strong>Open “rekordbox xml” in the left column</strong><small>Press its refresh arrow, then open the ${esc($('brand').textContent)} playlist.</small></div></li><li><b>3</b><div><strong>Select every track, right-click, Import To Collection</strong><small>Say yes when it asks. Your own cues, ratings and grids are in the file, so they stay.</small></div></li></ol><div class="foot"><button class="btn l" onclick="api('/api/open-rekordbox',{})">Open rekordbox</button><button class="btn main" onclick="shut()">Got it</button></div>`)}
+/* the shop */
+const shop=w=>api('/api/shop',{what:w});
+function unlock(note){const f=S.shop,left=f.free-f.used;sheet(`<h2>${left>0?'Unlock every song':'Your free songs are used up'}</h2><p>${note||(left>0?`You have ${left} of ${f.free} free songs left. The songs you’ve done stay yours to edit.`:`All ${f.free} have their pads, and they stay yours to edit. Unlock the rest of your library whenever you like.`)}</p>
+ <div class="item" style="grid-template-columns:1fr auto;margin-top:24px"><div><strong style="font-size:20px;line-height:24px">${esc(f.price)}, once</strong><br><small style="font-size:14px;color:var(--ink2)">Every song, on up to ${f.macs} Macs. No subscription.</small></div><button class="btn main" id="buy" ${f.buy?'':'disabled'}>${f.buy?'Buy a licence':'Opening soon'}</button></div>
+ <h3>Already bought it?</h3><form id="kf" style="display:flex;gap:8px;margin-top:8px"><input id="key" class="key" placeholder="Paste your licence key" aria-label="Licence key" autocomplete="off" spellcheck="false"><button class="btn" id="act">Unlock</button></form><p class="hint" id="kerr" role="alert"></p>
+ <div class="foot"><button class="btn" onclick="shut()">Not now</button></div>`);
+ $('buy').onclick=()=>shop('buy');$('kf').onsubmit=async e=>{e.preventDefault();const b=$('act');b.disabled=true;b.textContent='Checking';$('kerr').textContent='';try{S.shop=await api('/api/unlock',{key:$('key').value});await load();sheet('<h2>Unlocked</h2><p>Thank you. Every song is yours to set now, and it keeps working offline.</p><div class="foot"><button class="btn main" onclick="shut()">Back to my music</button></div>')}catch(x){$('kerr').textContent=x.message;b.disabled=false;b.textContent='Unlock'}}}
+$('unlock').onclick=()=>S.shop.update&&S.shop.licensed?shop('site'):S.shop.update?sheet(`<h2>Version ${esc(S.shop.update)} is out</h2><p>Download it from the website and replace this copy. Your songs and settings stay.</p><div class="foot"><button class="btn l" onclick="unlock()">Licence</button><button class="btn" onclick="shut()">Later</button><button class="btn main" onclick="shop('site')">Open the website</button></div>`):unlock();
 $('imp').onclick=()=>imports(waiting(),'',S.out);
 /* one song. Tap a pad to hear it, then choose a moment, drag its marker, or drag it onto another pad */
 function unheard(r){const why={absent:'This song isn’t in your rekordbox export. Add it to rekordbox, let rekordbox analyse it, then export again.',inbox:'This song isn’t in your rekordbox export. Add it to rekordbox, let rekordbox analyse it, then export again.',moved:'This file was moved, and rekordbox still looks in the old place. In rekordbox: File, Display All Missing Files, Relocate. Then export again.',refused:'This song got no pads: '+(r.why||'it has no steady beat')+'.',hand:'You set the cues of this song yourself in rekordbox, so it is left alone. You can still let the app do it.'}[r.status],go=!['absent','inbox','moved','refused'].includes(r.status);
@@ -310,10 +334,13 @@ const song=safe(async(path,at)=>{const r=row(path);if(!r)return;getSelection().r
  $('ss').onclick=safe(async()=>{if(S.running)return toast('Wait for the run to finish, then save');const place={},take={};L.forEach((x,i)=>{if(own[i]&&!kept(i))take[i]=[own[i].t,own[i].name]});const all=Object.keys(take).length;L.forEach((x,i)=>{if(!kept(i)&&(all||!same(x,auto[i])))place[i]=x&&plain(x)});
   await api('/api/track',{path,setting:all||Object.keys(place).length?{preset:'Same pads',place,take}:{}});was=JSON.stringify(L);await load();await one(path,'saved')})});
 
+const s0=()=>S.shop;
 $('settings').onclick=()=>{const s=S.settings;sheet(`<h2>Settings</h2><div class="field"><div><strong>Music folders</strong><small>${s.folders.map(f=>esc(short(f))+(s.folders.length>1?` <button class="link" data-rm="${esc(f)}">Remove</button>`:'')).join('<br>')}</small></div><button class="btn sm" id="addf">Add folder</button></div>
  <div class="field"><div><strong>rekordbox export</strong><small>${S.xml?esc(short(S.xml.path)):'Not chosen yet'}</small></div><button class="btn sm" id="chx">Change</button></div>
  <div class="field"><div><strong>Memory cues per track</strong><small>Marks each section on the waveform. rekordbox keeps 10, including yours.</small></div><select id="mem" aria-label="Memory cues per track">${[0,2,4,6,8,10].map(n=>`<option ${n===s.memory_max?'selected':''}>${n}</option>`).join('')}</select></div>
  <div class="field"><div><strong>Backups</strong><small>The app copies your export before every run and keeps the last 20.</small></div><button class="btn sm" onclick="api('/api/open',{what:'backups'})">Open</button></div>
+ <div class="field"><div><strong>Licence</strong><small>${s0().developer?'Your own copy: everything is unlocked.':s0().licensed?`Unlocked, key ending in ${esc(s0().key)}.`:`Free version: ${s0().used} of ${s0().free} songs used.`}</small></div>${s0().licensed?'<span></span>':'<button class="btn sm" onclick="unlock()">Unlock</button>'}</div>
+ ${s0().support?`<div class="field"><div><strong>Help</strong><small>${esc(s0().support)}</small></div><button class="btn sm" onclick="shop('mail')">Write to us</button></div>`:''}
  <div class="foot"><span class="l dim">Version ${esc(S.version)}. Works offline.</span><button class="btn main" onclick="shut()">Done</button></div>`);
  const again=()=>$('settings').onclick();$('addf').onclick=()=>folder().then(again);$('chx').onclick=()=>setup();$('mem').onchange=safe(async e=>{await api('/api/settings',{memory_max:+e.target.value});load()});
  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=safe(async()=>{await api('/api/settings',{folders:s.folders.filter(f=>f!==b.dataset.rm)});await load();again()}))};

@@ -1,0 +1,183 @@
+"""Free songs, licence keys and the update notice.
+
+Free: the first N songs that get pads (they stay free to edit for good). After that a key from the shop
+(Gumroad) unlocks everything. The key is checked online once, on activation, and again about once a month when
+there is a connection; without one nothing changes. Only the key is sent, never anything about your music."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import ssl
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from .brand import DATA, VERSION
+
+VERIFY = "https://api.gumroad.com/v2/licenses/verify"
+RECHECK = 30 * 86400
+LOCK = threading.Lock()
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shop.json"), encoding="utf-8") as _f:
+    SHOP = json.load(_f)
+FREE = int(SHOP["free_songs"])
+MACS = int(SHOP["macs"])
+
+
+class Refused(Exception):
+    """A reason the user should read."""
+
+
+def developer() -> bool:
+    """The code runs from the project folder, not from inside an app: the maker's own Mac."""
+    return ".app/Contents/" not in os.path.abspath(__file__) and "ARSIS_CUSTOMER" not in os.environ
+
+
+def _file(name: str) -> str:
+    return os.path.join(DATA, name)
+
+
+def _read(name: str, default):
+    try:
+        with open(_file(name), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _write(name: str, obj) -> None:
+    p = _file(name)
+    with open(p + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(obj, f, indent=1)
+    os.replace(p + ".tmp", p)
+
+
+def _machine() -> str:
+    try:
+        out = subprocess.run(["/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True,
+                             text=True, timeout=5).stdout
+        return out.split('"IOPlatformUUID" = "')[1].split('"')[0]
+    except (OSError, IndexError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def _seal(key: str) -> str:
+    return hashlib.sha256(f"arsis|{key}|{_machine()}".encode()).hexdigest()
+
+
+def licensed() -> bool:
+    if developer():
+        return True
+    d = _read("licence.json", {})
+    return bool(d.get("key")) and d.get("seal") == _seal(d["key"])
+
+
+# --- the free songs. Counted by content id where there is one, so a renamed file is not a new song
+
+def used() -> list[str]:
+    return list(_read("free.json", {}).get("songs", []))
+
+
+def may(song: str) -> bool:
+    """May this song get pads? The ones that already did always may."""
+    if licensed():
+        return True
+    have = used()
+    return song in have or len(have) < FREE
+
+
+def count(song: str) -> None:
+    if licensed():
+        return
+    with LOCK:
+        have = used()
+        if song not in have:
+            _write("free.json", {"songs": have + [song]})
+
+
+def status() -> dict:
+    on = licensed()
+    up = _read("update.json", {})
+    return {"licensed": on, "developer": developer(), "free": FREE, "used": min(len(used()), FREE), "macs": MACS,
+            "price": SHOP["price"], "buy": bool(SHOP["buy_url"]), "support": SHOP["support_email"],
+            "key": ("…" + _read("licence.json", {}).get("key", "")[-4:]) if on and not developer() else "",
+            "update": up.get("version", "") if _newer(up.get("version", "")) else ""}
+
+
+# --- talking to the shop
+
+def _post(data: dict) -> dict:
+    import certifi
+    req = urllib.request.Request(VERIFY, urllib.parse.urlencode(data).encode(),
+                                 {"Accept": "application/json", "User-Agent": f"Arsis/{VERSION}"})
+    try:
+        with urllib.request.urlopen(req, timeout=15, context=ssl.create_default_context(cafile=certifi.where())) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:                         # the shop's answer for a key it doesn't know
+            return {"success": False}
+        raise Refused("The shop didn’t answer properly. Try again in a few minutes.") from e
+    except (OSError, ValueError) as e:
+        raise Refused("Couldn’t reach the shop. Check your internet connection and try again.") from e
+
+
+def _check(key: str, use: bool) -> dict:
+    d = _post({"product_id": SHOP["gumroad_product_id"], "license_key": key,
+               "increment_uses_count": "true" if use else "false"})
+    if not d.get("success"):
+        raise Refused("That key isn’t right. Copy it again from your receipt email.")
+    p = d.get("purchase") or {}
+    if p.get("refunded") or p.get("chargebacked") or (p.get("disputed") and not p.get("dispute_won")):
+        raise Refused("This purchase was refunded, so its key no longer works.")
+    return d
+
+
+def activate(key: str) -> dict:
+    key = "".join(key.split()).upper()
+    if not key:
+        raise Refused("Paste your licence key first.")
+    if not SHOP["gumroad_product_id"]:
+        raise Refused("The shop isn’t open yet.")
+    if _read("licence.json", {}).get("key") == key and licensed():
+        return status()
+    if int(_check(key, False).get("uses") or 0) >= MACS:
+        raise Refused(f"This key is already used on {MACS} Macs. " +
+                      (f"Write to {SHOP['support_email']} and we’ll sort it out." if SHOP["support_email"] else ""))
+    _check(key, True)
+    _write("licence.json", {"key": key, "seal": _seal(key), "checked": time.time()})
+    return status()
+
+
+def _newer(v: str) -> bool:
+    n = lambda x: [int(p) for p in x.split(".")]
+    try:
+        return n(v) > n(VERSION)
+    except ValueError:
+        return False
+
+
+def background() -> None:
+    """Quietly, after the start: is the key still good, is there a new version? Being offline is fine."""
+    def go():
+        d = _read("licence.json", {})
+        if not developer() and d.get("key") and time.time() - d.get("checked", 0) > RECHECK:
+            try:
+                _check(d["key"], False)
+                _write("licence.json", dict(d, checked=time.time()))
+            except Refused as e:
+                if "refunded" in str(e):          # only a clear no; a hiccup never locks anybody out
+                    os.replace(_file("licence.json"), _file("licence-refunded.json"))
+        if SHOP["site"] and time.time() - _read("update.json", {}).get("looked", 0) > 86400:
+            try:
+                import certifi
+                with urllib.request.urlopen(urllib.request.Request(SHOP["site"].rstrip("/") + "/version.json",
+                                            headers={"User-Agent": f"Arsis/{VERSION}"}), timeout=10,
+                                            context=ssl.create_default_context(cafile=certifi.where())) as r:
+                    v = str(json.load(r).get("version", ""))
+                _write("update.json", {"version": v, "looked": time.time()})
+            except (OSError, ValueError, AttributeError):
+                pass
+    threading.Thread(target=go, daemon=True).start()

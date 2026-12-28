@@ -25,7 +25,7 @@ import shutil
 import sys
 import time
 
-from . import __version__, config, library, presets
+from . import __version__, config, library, licence, presets
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, Skip, again, process
@@ -343,7 +343,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     lg = log()
     summary = {"done": [], "flagged": [], "refused": [], "skipped": [], "unchanged": 0, "warnings": [],
                "hand": [], "moved": [], "tags": [], "playlists": [], "presets": {}, "drops3": [],
-               "xml": None, "dry_run": dry_run, "out": os.path.join(out_dir, "Arsis.xml")}
+               "xml": None, "dry_run": dry_run, "locked": [], "out": os.path.join(out_dir, "Arsis.xml")}
     own = config.user_presets(cfg)
     if preset and preset not in presets.all_presets(own):
         raise KeyError(f'no preset "{preset}"')
@@ -485,6 +485,10 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
                 and js["fp"] == fingerprint(p, rb, rules, (settings.get(p) or {}).get("cues")):
             ready.append((p, js))
             continue
+        song = hist.ids.get(p, {}).get("id") or p
+        if not dry_run and not licence.may(song):          # the free songs are used up
+            summary["locked"].append(p)
+            continue
         old = _load(os.path.join(out_dir, hist.page(p) + ".json"), None) or {}
         known = old.get("heard") == audio_print(p, rb) and old.get("memory_all") and not old.get("refused") \
             and norm_path(old.get("path") or "/") == p
@@ -501,6 +505,8 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
             say({"type": "track", "i": i, "name": name, "path": p, "state": "failed", "why": str(e)})
             continue
         results.append(a)
+        if not dry_run and not a.refused:
+            licence.count(song)
         specs[p] = spec
         summary["presets"][p] = spec["name"]
         line = f"[{spec['name']}] " + describe(a, rb)

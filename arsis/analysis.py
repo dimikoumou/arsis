@@ -844,9 +844,9 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
     # nothing before the first real downbeat can be a phrase boundary
     nov[:first_db_bar + 1] = 0
     from . import edm
-    from .mixbars import bar_mix, impacts, lead_novelty
+    from .mixbars import bar_mix, exits, impacts, lead_novelty
     B = bar_mix(y, sr, bar_times, bar)          # is the kick in, is the bass in, ... per bar
-    nov = lead_novelty(nov, {k: v for k, v in impacts(B).items() if k > first_db_bar})
+    nov = lead_novelty(nov, {k: v for k, v in {**exits(B), **impacts(B)}.items() if k > first_db_bar})
     if external is None:
         bounds, phi = segment(nov, w=w, beta=beta)
     else:

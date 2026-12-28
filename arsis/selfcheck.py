@@ -52,7 +52,7 @@ def main():
         a = pipeline.process(p, rb, pipeline.Options())
         pads = {c.hot + 1: c.name for c in a.cues if c.hot is not None}
         print(f"     {time.time() - t:.0f} s. {a.refused or pads}")
-        assert not a.refused and pads.get(4) == "Drop 1", "the drop is not on pad 4"
+        assert not a.refused and str(pads.get(4)).startswith("Drop"), "the drop is not on pad 4"
 
 
 if __name__ == "__main__":

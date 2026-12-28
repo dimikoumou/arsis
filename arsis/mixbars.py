@@ -95,6 +95,16 @@ def impacts(B: dict) -> dict[int, float]:
     return out
 
 
+def exits(B: dict) -> dict[int, float]:
+    """{bar: strength}: near the end, bars where melody and voice step back while the beat goes on: the outro."""
+    m, out = B["mid"], {}
+    step = np.array([m[max(0, k - 4):k].mean() - m[k:k + 4].mean() if 4 <= k <= len(m) - 4 else 0.0 for k in range(len(m))])
+    for k in range(4, len(m) - 4):
+        if len(m) - k <= 40 and step[k] >= 2 and step[k] == step[max(0, k - 3):k + 4].max() and B["kick_beats"][k:k + 4].mean() >= 3:
+            out[k] = min(.8, .3 + step[k] / 10)
+    return out
+
+
 def lead_novelty(nov: np.ndarray, hits: dict[int, float]) -> np.ndarray:
     """The change curve with the impacts on top, and nothing right beside them."""
     nov = nov.copy()

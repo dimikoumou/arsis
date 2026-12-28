@@ -14,25 +14,23 @@ VER="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' arsis/brand.py)"
 # Everything is made in a new, empty folder. Old builds are never deleted, only left in build/.
 B="$DIR/build"; WORK="$B/$(date +%Y%m%d-%H%M%S)"; mkdir -p "$B" "$DIR/dist" "$WORK"
 APP="$WORK/$APP_NAME.app"; R="$APP/Contents/Resources"; E="$R/engine"
-mkdir -p "$APP/Contents/MacOS" "$E/bin" "$E/app" "$E/models/huggingface"
+mkdir -p "$APP/Contents/MacOS" "$E/bin" "$E/app"
 
-echo "1/6  Python"
+echo "1/5  Python"
 uv python install 3.12 --install-dir "$B/python" >/dev/null
 cp -R "$(ls -d "$B"/python/cpython-3.12*-macos-aarch64-none | head -1)/" "$E/python"
 PY="$E/python/bin/python3"
 find "$E/python/lib" -name EXTERNALLY-MANAGED -type f -delete
 
-echo "2/6  Libraries (a few minutes the first time)"
+echo "2/5  Libraries"
 uv pip install -q --python "$PY" --no-deps -r requirements.lock
-uv pip install -q --python "$PY" cython==3.3.2
-uv pip install -q --python "$PY" --no-deps --no-build-isolation "git+https://github.com/CPJKU/madmom@27f032e8947204902c675e5e341a3faf5dc86dae"
 SP="$E/python/lib/python3.12/site-packages"
-# madmom's model files are for non-commercial use only. The app does not use them: they must not ship.
-find "${SP:?}/madmom/models" -type f ! -name '*.py' -delete
-if find "${SP:?}/madmom" -name '*.pkl' | grep -q .; then echo "madmom models still there: stopping"; exit 1; fi
-uv pip uninstall -q --python "$PY" cython
+# parts of Python the app never uses
+find "${E:?}/python/lib" -maxdepth 1 \( -name 'tcl*' -o -name 'tk*' -o -name 'itcl*' -o -name 'thread2*' \) -prune -exec find {} -delete \;
+for d in idlelib tkinter turtledemo ensurepip; do if [[ -d "${E:?}/python/lib/python3.12/$d" ]]; then find "${E:?}/python/lib/python3.12/$d" -delete; fi; done
+"$PY" credits.py "$SP" "$E/CREDITS.txt"
 
-echo "3/6  Audio converter"
+echo "3/5  Audio converter"
 FF="$B/ffmpeg-n7.1"
 if [[ ! -x "$FF/ffprobe" ]]; then
   [[ -d "$FF" ]] || git clone -q --depth 1 -b n7.1 https://github.com/FFmpeg/FFmpeg "$FF"
@@ -44,30 +42,10 @@ if [[ ! -x "$FF/ffprobe" ]]; then
 fi
 cp "$FF/ffmpeg" "$FF/ffprobe" "$E/bin/"
 
-echo "4/6  Models"
-HF="${HF_HUB_CACHE:-$HOME/.cache/huggingface/hub}"
-( cd "$DIR" && HF_HUB_CACHE="$E/models/huggingface" PYTHONPATH="$DIR" ARSIS_DATA="$WORK/check" ARSIS_LOGS="$WORK/check" "$PY" - "$HF" <<'PYEOF'
-import os, shutil, sys
-from arsis.natten_shim import install
-install()
-from allin1.models import load_pretrained_model
-from demucs.hf import DEFAULT_NAMESPACE, hf_repo_name
-from demucs.pretrained import get_model
-have, dest = sys.argv[1], os.environ["HF_HUB_CACHE"]
-for repo in ("taejunkim/allinone", f"{DEFAULT_NAMESPACE}/{hf_repo_name('htdemucs')}"):
-    d = "models--" + repo.replace("/", "--")
-    if os.path.isdir(os.path.join(have, d)):          # already on this Mac: no download
-        shutil.copytree(os.path.join(have, d), os.path.join(dest, d), symlinks=True, dirs_exist_ok=True)
-load_pretrained_model("harmonix-all", device="cpu")
-get_model("htdemucs")
-print("     models load")
-PYEOF
-)
-
-echo "5/6  App"
+echo "4/5  App"
 cp -R arsis LICENSES.md "$E/app/"
 find "${E:?}" -name '*.pyc' -type f -delete
-cp mac/AppIcon.icns "$R/"
+cp mac/AppIcon.icns "$E/CREDITS.txt" "$R/"
 swiftc -O mac/main.swift -o "$APP/Contents/MacOS/$APP_NAME" -target arm64-apple-macos14.0 -framework Cocoa -framework WebKit
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -88,11 +66,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 # On this Mac the app runs the code of this folder, so updates need no new build. Never in a copy for customers.
 if [[ "${ARSIS_RELEASE:-}" != 1 ]]; then plutil -insert ArsisProject -string "$DIR" "$APP/Contents/Info.plist"; fi
-codesign --force --deep -s - "$APP" 2>/dev/null
+sign() { codesign --force --timestamp --options runtime --entitlements mac/entitlements.plist -s "$ARSIS_SIGN" "$@" 2>&1 | grep -v "replacing existing signature" || true; }
+if [[ -n "${ARSIS_SIGN:-}" ]]; then                # for customers: every program inside is signed, then the app
+  while IFS= read -r f; do if file -b "$f" | grep -q Mach-O; then sign "$f"; fi; done < <(find "$E" -type f \( -name '*.so' -o -name '*.dylib' -o -perm +111 \))
+  sign "$APP"; codesign --verify --deep --strict "$APP"
+else
+  codesign --force --deep -s - "$APP" 2>/dev/null
+fi
 
-echo "6/6  Checking it runs with nothing but itself"
-( cd "$E/app" && env -i HOME="$HOME" PATH="$E/bin:/usr/bin:/bin" HF_HUB_OFFLINE=1 HF_HUB_CACHE="$E/models/huggingface" \
-  PYTHONDONTWRITEBYTECODE=1 NUMBA_CACHE_DIR="$WORK/check/numba" MPLCONFIGDIR="$WORK/check/mpl" \
+echo "5/5  Checking it runs with nothing but itself"
+( cd "$E/app" && env -i HOME="$HOME" PATH="$E/bin:/usr/bin:/bin" \
+  PYTHONDONTWRITEBYTECODE=1 NUMBA_CACHE_DIR="$WORK/check/numba" \
   ARSIS_DATA="$WORK/check" ARSIS_LOGS="$WORK/check" "$PY" -m arsis.selfcheck )
 
 OUT="$DIR/dist/$APP_NAME.app"
@@ -102,4 +86,4 @@ mv "$APP" "$OUT"
 if [[ -e "$DIR/dist/Pad Four.app" ]] && ! pgrep -f "Pad Four.app/Contents/MacOS" >/dev/null; then mv "$DIR/dist/Pad Four.app" "$WORK/"; fi
 echo ""
 echo "Done: $OUT ($(du -sh "$OUT" | cut -f1))"
-open -R "$OUT"
+if [[ -z "${ARSIS_QUIET:-}" ]]; then open -R "$OUT"; fi

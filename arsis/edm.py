@@ -218,12 +218,19 @@ def label(bounds: list[int], B: dict, first: int = 0, lim: Limits = Limits()) ->
         def thinner(c):
             return float(B["mid"][max(0, c - 8):c].mean() - B["mid"][c:max(c + 8, n - 2)].mean())
         last = next((k for k in range(m - 1, 0, -1) if labels[k] in ("Drop", "Build", "Break")), 0)
-        cand = [k for k in range(last + 1, m) if 8 <= n - bs[k] <= EDGE_MAX and labels[k] in ("Groove", "Outro")]
+        # where a section starts; if none fits, a 4-bar line after the last Drop with a clear step down
+        fits = lambda c, least: 8 <= n - c <= EDGE_MAX and B["kick_beats"][c:c + 4].mean() >= 2 and thinner(c) >= least
+        cand = [c for c in bs[last + 1:m] if fits(c, THINNER)] or \
+            [c for c in range(bs[last] + 8, n - 7, 4) if fits(c, 2 * THINNER)]
         if cand:
-            best = max(cand, key=lambda k: thinner(bs[k]))
-            if thinner(bs[best]) >= THINNER:
-                for k in range(last + 1, m):
-                    labels[k] = "Outro" if k >= best else "Groove"
+            c = max(cand, key=lambda c: (thinner(c), -c))
+            if c not in bs:
+                k = max(i for i in range(m) if bs[i] < c)
+                bs.insert(k + 1, c)
+                labels.insert(k + 1, "Outro")
+                m += 1
+            for k in range(last + 1, m):
+                labels[k] = "Outro" if bs[k] >= c else "Groove"
 
     guess = False
     if "Drop" not in labels:                # the beat never leaves: the biggest arrangement step up

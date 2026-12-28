@@ -19,7 +19,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import __version__, analysis, config, finder, library, presets, rekordbox, viewer, workflow
+from . import __version__, analysis, config, finder, library, licence, presets, rekordbox, viewer, workflow
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, again
@@ -331,7 +331,7 @@ def state_json():
         for name in playlists:
             ps = rekordbox.playlist_paths(xml, name) or []
             in_pl[name] = [norm_path(p) for p in ps]
-    return {"version": __version__, "xml": xml_info, "warnings": warnings, "playlists": playlists,
+    return {"version": __version__, "shop": licence.status(), "xml": xml_info, "warnings": warnings, "playlists": playlists,
             "playlist_tracks": in_pl, "roots": roots, "tracks": rows, "running": RUN.running,
             "last": workflow._load(LAST(), None),
             "out": next((f for f in (os.path.join(SHARED, "Arsis.xml"),) if os.path.exists(f)), os.path.join(workflow.OUT, "Arsis.xml")),
@@ -526,7 +526,15 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n) or b"{}")
 
+    def _ours(self) -> bool:
+        """Only this app's own window may talk to us: not a web page in a browser that guessed the port."""
+        me = {f"{h}:{self.server.server_address[1]}" for h in ("127.0.0.1", "localhost")}
+        o = self.headers.get("Origin")
+        return self.headers.get("Host") in me and (o is None or urllib.parse.urlparse(o).netloc in me)
+
     def do_GET(self):
+        if not self._ours():
+            return self._send(403, "no", "text/plain")
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
         try:
@@ -596,6 +604,8 @@ class Handler(BaseHTTPRequestHandler):
                 left -= len(chunk)
 
     def do_POST(self):
+        if not self._ours() or not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            return self._send(403, {"error": "no"})
         u = urllib.parse.urlparse(self.path)
         try:
             d = self._body()
@@ -617,6 +627,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, connect(d.get("xml", ""), d.get("folders")))
             if u.path == "/api/layout":
                 return self._send(200, save_layout(d.get("pads")))
+            if u.path == "/api/unlock":
+                try:
+                    return self._send(200, licence.activate(str(d.get("key", ""))))
+                except licence.Refused as e:
+                    return self._send(200, {"error": str(e)})
+            if u.path == "/api/shop":                     # the browser, but only our own pages
+                url = {"buy": licence.SHOP["buy_url"], "site": licence.SHOP["site"],
+                       "mail": "mailto:" + licence.SHOP["support_email"] if licence.SHOP["support_email"] else ""}.get(d.get("what"))
+                if url:
+                    subprocess.run(["open", url])
+                return self._send(200, {"ok": bool(url)})
             if u.path == "/api/open-rekordbox":
                 app = finder.rekordbox_app()
                 if app:
@@ -660,6 +681,7 @@ def main(argv=None):
             f.write(str(port))
     if not args.keep_alive:
         threading.Thread(target=_watch_parent, args=(os.getppid(),), daemon=True).start()
+    licence.background()
     log().info("studio %s on 127.0.0.1:%d", __version__, port)
     print(f"Arsis on http://127.0.0.1:{port}/", flush=True)
     srv.serve_forever()
