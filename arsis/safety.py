@@ -16,7 +16,6 @@ MIN_SECONDS = 60.0        # shorter = a loop / jingle / sample: refused
 MIN_BARS = 32             # at the track's tempo
 MIN_CLARITY = 1.45        # beat_clarity below this: no steady beat (speech, ambient, noise): refused
 LOW_CLARITY = 1.8         # below this: flagged (weak beat; cues may be off)
-KICK_MEDIAN_MS = 20.0     # rekordbox's grid vs the kick attacks: median offset beyond this -> flag
 DRIFT_MS = 30.0           # the beat moves this far against rekordbox's grid over the track -> flag
 WEAK_CUE = 0.35           # a Drop / Build / Break pad whose boundary strength is below this -> flag
 
@@ -59,11 +58,9 @@ def assess(a, rb=None) -> tuple[str | None, list[str]]:
                      "(cues drift off the beat; fix the grid in rekordbox)")
     if a.beat_clarity < LOW_CLARITY:
         flags.append(f"weak beat (clarity {a.beat_clarity:.2f})")
-    k = a.grid.kick_error_ms
-    if k:
-        conf["kick_median_ms"] = k["median"]
-        if abs(k["median"]) > KICK_MEDIAN_MS:
-            flags.append(f"rekordbox grid sits {k['median']:+.0f} ms off the kicks")
+    k = conf.get("grid_moved")
+    if k and not k["done"]:
+        flags.append(f"rekordbox grid sits {k['ms']:+d} ms off the kicks")
     if conf.get("other_tempo"):
         flags.append(f"part of the track runs at ~{conf['other_tempo']:.0f} BPM, rekordbox's grid says "
                      f"{a.grid.bpm:.2f}: tempo change? (cues after it may be off the beat)")

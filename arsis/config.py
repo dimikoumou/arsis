@@ -13,6 +13,9 @@
     [comments]
     write = false                                  # true: a structure line and "Check cues" in Comments
 
+    [grid]
+    fix = true                                     # move a beat grid that is clearly off the kicks
+
     [priority]          # higher = more likely to get a pad; repeats lose 15 per occurrence
     Drop = 90           # defaults: Drop 90, Build 80, Outro 70, Break 40
 
@@ -47,7 +50,7 @@ import os
 import re
 import tomllib
 
-from . import analysis, presets, rekordbox
+from . import analysis, gridfix, presets, rekordbox
 
 from .brand import DATA  # noqa: E402
 
@@ -72,7 +75,7 @@ def reset() -> None:
     rekordbox.COLORS.clear(); rekordbox.COLORS.update(co)
     analysis.HOT_LABELS, analysis.HOT_MAX, analysis.PADS_FREE, analysis.MEMORY_MAX = hl, hm, pf, mm
     rekordbox.MARKER = mk
-    rekordbox.WRITE_COMMENTS = False
+    rekordbox.WRITE_COMMENTS, gridfix.FIX = False, True
     presets.PADS[:] = presets.DEFAULT_PADS
 
 
@@ -171,6 +174,7 @@ def load(path: str | None = None) -> dict:
     analysis._PRIORITY.update({k: int(v) for k, v in cfg.get("priority", {}).items()})
     rekordbox.COLORS.update({k: tuple(int(c) for c in v) for k, v in cfg.get("colors", {}).items()})
     presets.PADS[:] = presets.clean_pads(cfg.get("layout", {}).get("pads")) or presets.DEFAULT_PADS
+    gridfix.FIX = bool(cfg.get("grid", {}).get("fix", True))
     rekordbox.WRITE_COMMENTS = bool(cfg.get("comments", {}).get("write", False))
     hc = cfg.get("hot_cues", {})
     if "labels" in hc:

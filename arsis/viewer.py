@@ -45,7 +45,7 @@ def user_cues(rb) -> list[dict]:
 
 
 def viewer_data(a: Analysis, wave: dict | None = None) -> dict:
-    return {"path": a.path, "bpm": a.grid.bpm, "duration": a.duration, "first": a.grid.downbeat,
+    return {"path": a.path, "bpm": a.grid.bpm, "duration": a.duration, "first": a.grid.downbeat, "moved": a.confidence.get("grid_moved"),
             "sections": [{"start": s.start, "end": s.end, "label": s.label, "bars": s.end_bar - s.start_bar}
                          for s in a.sections],
             "cues": [{"t": c.time, "name": c.name, "label": c.label, "pad": c.hot} for c in a.cues

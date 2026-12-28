@@ -112,7 +112,7 @@ for f in ("style.css", "font.woff2", "demo.mp3", "app.webp", "icon.png", "og.png
         shutil.copyfile(os.path.join(SRC, f), os.path.join(OUT, f))
 # the app's own engine, for the worker (engine.js)
 APP, ENG = os.path.join(HERE, "../arsis"), os.path.join(HERE, "engine")
-eng = {f"arsis/{f}.py": read(os.path.join(APP, f + ".py")) for f in ("__init__", "brand", "analysis", "mixbars", "edm", "presets", "pipeline", "safety", "rekordbox", "key")}
+eng = {f"arsis/{f}.py": read(os.path.join(APP, f + ".py")) for f in ("__init__", "brand", "gridfix", "analysis", "mixbars", "edm", "presets", "pipeline", "safety", "rekordbox", "key")}
 eng.update({f: read(os.path.join(ENG, f)) for f in ("web.py", "librosa.py", "scipy/__init__.py", "scipy/ndimage.py", "scipy/signal.py")})
 json.dump(eng, open(os.path.join(OUT, "engine.json"), "w", encoding="utf-8"))
 json.dump({"version": VERSION, "url": shop["download_url"]}, open(os.path.join(OUT, "version.json"), "w"))

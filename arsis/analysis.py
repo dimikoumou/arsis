@@ -12,6 +12,7 @@ import librosa
 import numpy as np
 import scipy.ndimage
 
+from . import gridfix
 from .presets import NEVER, Candidate, pick, slot_pick, vocal_style
 
 SR = 22050
@@ -267,26 +268,6 @@ def _fit_grid_to_kicks(y, sr, bpm, offset, win=0.06):
                                         round(float(np.median(res_ms[-n3:])), 1)],
              "kicks_used": int(keep.sum())}
     return float(bpm_fit), float(off_fit % p_fit), stats
-
-
-def grid_kick_error(y: np.ndarray, sr: int, grid: Grid, win: float = 0.06) -> dict | None:
-    """How far the kick attacks sit from a GIVEN grid (no refit): median / |p90| in ms, plus drift."""
-    t, rise = kick_onsets(y, sr)
-    beats = np.arange(grid.first_beat % grid.beat_period, t[-1] - win, grid.beat_period)
-    thr = np.percentile(rise, 90)
-    res = []
-    for b in beats:
-        m = (t > b - win) & (t < b + win)
-        if m.any() and rise[m].max() > thr:
-            res.append((t[m][np.argmax(rise[m])] - b) * 1000)
-    if len(res) < 32:
-        return None
-    res = np.array(res)
-    n3 = max(1, len(res) // 3)
-    return {"median": round(float(np.median(res)), 1),
-            "abs_p90": round(float(np.percentile(np.abs(res), 90)), 1),
-            "drift_first_last_third": [round(float(np.median(res[:n3])), 1), round(float(np.median(res[-n3:])), 1)],
-            "kicks_used": int(len(res))}
 
 
 # --------------------------------------------------------------------------- 2. bar features
@@ -829,8 +810,14 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
 
     if grid is None:
         grid = estimate_grid(y, sr, S_pow, oenv)
-    elif grid.kick_error_ms is None:           # external grid: report how it sits on the kicks
-        grid.kick_error_ms = grid_kick_error(y, sr, grid)
+        grid = gridfix.look(y, sr, grid)[1] or grid
+        grid.source = "estimated"
+        moved = None
+    else:                                      # rekordbox's grid: is it on the kicks?
+        off, better = gridfix.look(y, sr, grid)
+        moved = {"ms": round(off), "bpm": [grid.bpm, better.bpm], "done": gridfix.FIX} if better else None
+        if better and gridfix.FIX:
+            grid = better
     bar = grid.bar_period
     # step back from the downbeat to the earliest bar line still inside the track
     # (a bar line a few ms before 0:00 counts as 0:00, else the whole first bar would be lost)
@@ -957,7 +944,7 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
                     phrase_phase=phi, novelty=nov, ssm=ssm, bar_feats=F, vocals=vocal_runs,
                     candidates=cands + extra, memory_all=memory_all, vocal_style=vocal_style(cue_secs, vocal_runs),
                     key=key_name, camelot=cam, key_margin=round(float(margin), 3), beat_clarity=clarity,
-                    confidence={"grid_drift_ms": drift, "other_tempo": other_tempo,
+                    confidence={**({"grid_moved": moved} if moved else {}), "grid_drift_ms": drift, "other_tempo": other_tempo,
                                 "near_bpm": near_bpm, "near_clarity": near_clarity,
                                 "first_bar": first_db_bar, "drop_guess": drop_guess, "shaky_drops": shaky, "labels_stable": label_stable if (external is None or external.labels == "rules") else True, **({"rules_agreement": boundary_agreement(
                         bounds[1:-1], rules_bounds[1:-1])} if external is not None else {})},

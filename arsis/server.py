@@ -19,7 +19,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import __version__, analysis, config, finder, library, licence, presets, rekordbox, viewer, workflow
+from . import __version__, analysis, config, finder, gridfix, library, licence, presets, rekordbox, viewer, workflow
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, again
@@ -379,7 +379,7 @@ def settings_json():
     config.load(None)
     cfg = config.read(None)
     lib = cfg.get("library", {})
-    return {"hot_max": analysis.HOT_MAX, "keep_free": analysis.PADS_FREE, "memory_max": analysis.MEMORY_MAX, "comments": rekordbox.WRITE_COMMENTS,
+    return {"hot_max": analysis.HOT_MAX, "keep_free": analysis.PADS_FREE, "memory_max": analysis.MEMORY_MAX, "comments": rekordbox.WRITE_COMMENTS, "grid": gridfix.FIX,
             "presets": presets.all_presets(config.user_presets(cfg)), "builtin": list(presets.BUILTIN),
             "types": presets.TYPES, "last_preset": workflow._load(workflow.PREFS, {}).get("run_preset") or presets.DEFAULT,
             "pads": list(presets.PADS), "default_pads": presets.DEFAULT_PADS,
@@ -544,6 +544,8 @@ def update(d: dict) -> dict:
         cfg.setdefault("library", {})["folders"] = [str(f) for f in d["folders"] if str(f).strip()]
     if "comments" in d:
         cfg["comments"] = {"write": bool(d["comments"])}
+    if "grid" in d:
+        cfg["grid"] = {"fix": bool(d["grid"])}
     if "memory_max" in d:
         cfg["memory_cues"] = {"max": max(0, min(10, int(d["memory_max"])))}
     _write(cfg)

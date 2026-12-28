@@ -7,6 +7,7 @@ In:  read BPM + beatgrid (TEMPO) from a collection XML exported by rekordbox, so
 """
 from __future__ import annotations
 
+import math
 import os
 import re
 import sys
@@ -332,6 +333,13 @@ def write_xml(analyses: list[Analysis], out_path: str, write_grid: bool = False,
         if write_grid and a.grid is not None and rb is None:
             ET.SubElement(tr, "TEMPO", Inizio=f"{a.grid.downbeat:.3f}", Bpm=f"{a.grid.bpm:.2f}",
                           Metro="4/4", Battito="1")
+        elif rb is not None and a.grid is not None and a.grid.source == "fixed" and not refused:
+            p, n = a.grid.beat_period, 1            # it was off the kicks: the same beats, on the kicks
+            at = a.grid.downbeat - math.floor(a.grid.downbeat / (4 * p)) * 4 * p
+            while at - p >= 0:
+                at, n = at - p, (n - 2) % 4 + 1
+            ET.SubElement(tr, "TEMPO", Inizio=f"{at:.3f}", Bpm=f"{a.grid.bpm:.2f}", Metro="4/4", Battito=str(n))
+            tr.set("AverageBpm", f"{a.grid.bpm:.2f}")
         elif rb is not None:                  # rekordbox's own grid goes back unchanged
             for t in rb.tempos:
                 ET.SubElement(tr, "TEMPO", **t)

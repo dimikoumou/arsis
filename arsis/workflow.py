@@ -25,7 +25,7 @@ import shutil
 import sys
 import time
 
-from . import __version__, config, library, licence, presets, rekordbox
+from . import gridfix, __version__, config, library, licence, presets, rekordbox
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, Skip, again, process
@@ -40,7 +40,7 @@ KEEP_BACKUPS = 20
 PAD = "ABCDEFGH"
 # Part of every track's fingerprint: raise it ONLY when finished tracks should be cued again because the
 # default cues got better. 0.7 added choices, the default cues are those of 0.6 (user: "it did it").
-RULES_VERSION = "1.3"           # 0.8: fixed pad slots (Feedback round 4): every track gets the new layout
+RULES_VERSION = "1.4"           # 0.8: fixed pad slots (Feedback round 4): every track gets the new layout
 
 
 def _load(path, default):
@@ -127,7 +127,7 @@ def audio_print(path: str, rb) -> str:
     """Changes only when the track has to be listened to again: other audio, another grid, better analysis."""
     st, g = os.stat(path), rb.grid
     grid = [g.bpm, round(g.first_beat, 4), round(g.downbeat, 4)] if g else [rb.grid_problem]
-    return hashlib.sha1(json.dumps([RULES_VERSION, st.st_size, int(st.st_mtime), grid]).encode()).hexdigest()[:16]
+    return hashlib.sha1(json.dumps([RULES_VERSION, gridfix.FIX, st.st_size, int(st.st_mtime), grid]).encode()).hexdigest()[:16]
 
 
 # --- hand-finished tracks (Feedback round 2, item 11)
