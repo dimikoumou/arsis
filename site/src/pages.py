@@ -1,51 +1,51 @@
 """The words of the website. {name}, {price} and so on come from arsis/shop.json and arsis/brand.py."""
 
 HOME = """
-<header class="stage" id="stage"><canvas id="deck" aria-hidden="true"></canvas>
-<div class="in">{nav}
-<div class="first"><h1>The drop is always on pad&nbsp;4.</h1>
-<p class="lead">{name} listens to your tracks and sets the same rekordbox hot cues on every one. No clear drop? It tells you.</p>
-<div class="cta"><button class="btn main" id="own">Try your own song</button>{second}<button class="btn main" id="send" hidden>Send this to my computer</button></div>
-<input type="file" id="fo" accept="audio/*,.aiff,.aif,.flac,.m4a" hidden>
-<div class="unit"><div class="pads" id="pads" role="group" aria-label="Pads of the song"></div>
-<div class="play"><button id="go" aria-label="Play the demo song"></button><p><b id="songname">First Pressing</b><span id="hint" role="status"></span></p></div></div></div></div>
-<div class="strip"><canvas id="wave" tabindex="0" role="slider" aria-label="Position in the song" aria-valuemin="0" aria-valuemax="122" aria-valuenow="0"></canvas></div>
-</header>
+<div class="in">{nav}</div>
+<header class="in top"><h1>Hot cues for your whole rekordbox library</h1>
+<div><p>Intro on pad 1, builds on 2 and 3, first drop on 4, outro on 5, second drop on 8. The same on every track. If a track has no clear drop, it says so.</p>
+<div class="cta"><button class="btn main" id="own">Try it with a song</button>{second}<button class="btn main" id="send" hidden>Send this to my computer</button></div></div>
+<input type="file" id="fo" accept="audio/*,.aiff,.aif,.flac,.m4a" hidden></header>
+<section class="deck" id="stage" aria-label="Demo deck">
+<div class="info"><button id="go" aria-label="Play the demo song"></button><b id="songname">Demo track</b><span id="hint" role="status"></span><span class="n" id="bpm"></span><span class="n" id="time"></span></div>
+<canvas id="zoom" aria-hidden="true"></canvas>
+<canvas id="wave" tabindex="0" role="slider" aria-label="Position in the song" aria-valuemin="0" aria-valuemax="122" aria-valuenow="0"></canvas>
+<div class="pads" id="pads" role="group" aria-label="Hot cues"></div></section>
 <main>
-<section class="b light"><div class="in"><h2>Every song is different. Your pads aren’t.</h2>
-<div class="songs">{songs}</div></div></section>
+<section class="in b"><h2>Drop 1 is on pad 4 in all three</h2>
+<div class="songs">{songs}</div></section>
 
-<section class="b" id="try"><div class="in split"><div><h2>Five songs into rekordbox, free.</h2>
-<p class="lead">In this browser, on Mac or Windows. Your songs never leave your computer.</p></div>
+<section class="in b two" id="try"><div><h2>Try it on {web} of your own tracks</h2>
+<p>Works in this browser on Mac and Windows. The tracks are read on your computer and don’t get uploaded.</p></div>
 <div><ol class="do">
-<li><div><h3>Your rekordbox export</h3><p>File, Export Collection in xml format. Make a fresh one each time.</p><p id="xs" role="status"></p></div><button class="btn" id="b1">Choose the xml</button></li>
-<li><div><h3>Songs from that collection</h3><p id="free"></p><p id="ys" role="status"></p></div><button class="btn" id="b2" disabled>Choose songs</button></li>
-<li><div><h3>The file for rekordbox</h3><p>These songs with their pads, and every cue you set yourself.</p></div><button class="btn main" id="b3" disabled>Get the file</button></li></ol>
+<li><div><h3>Export your collection</h3><p>In rekordbox: File, Export Collection in xml format. Make a new export each time, or cues you set since then get lost.</p><p id="xs" role="status"></p></div><button class="btn" id="b1">Choose the xml</button></li>
+<li><div><h3>Add the tracks</h3><p id="free"></p><p id="ys" role="status"></p></div><button class="btn" id="b2" disabled>Choose tracks</button></li>
+<li><div><h3>Get the file and import it</h3><p>Cues you set yourself are kept.</p></div><button class="btn main" id="b3" disabled>Get the file</button></li></ol>
 <input type="file" id="fx" accept=".xml" hidden><input type="file" id="fs" accept="audio/*,.aiff,.aif,.flac,.m4a" multiple hidden>
 <div class="songs" id="mine" aria-live="polite"></div>
-<div class="note" id="imp" hidden><h3>Now bring it into rekordbox</h3><ol><li>Back up first: File, Library, Backup Library. An import replaces the cues of the songs you select.</li><li>Preferences, Advanced, Database, rekordbox xml, Imported Library: choose the file you just got.</li><li>Open “rekordbox xml” in the left column, then the {name} playlist. Select the songs, right-click, Import To Collection.</li></ol></div>
-<div class="note" id="more" hidden><h3>That was your five.</h3><p>The app does your whole library, for {price} once.</p><a class="btn main" href="#price">See the app</a></div></div></div></section>
+<div class="note" id="imp" hidden><h3>Importing it into rekordbox</h3><ol><li>Back up first: File, Library, Backup Library. An import replaces the cues of the tracks you select.</li><li>Preferences, Advanced, Database, rekordbox xml, Imported Library: choose the file you just got.</li><li>Open “rekordbox xml” in the left column, then the {name} playlist. Select the tracks, right-click, Import To Collection.</li></ol></div>
+<div class="note" id="more" hidden><h3>That’s all {web} free tracks</h3><p>The Mac app does the rest of your library for {price}.</p><a class="btn main" href="#price">See the app</a></div></div></section>
 
-<section class="b app" id="how"><div class="in"><h2>Your whole library, done for you.</h2>
-<img class="shot" src="app.webp" width="1360" height="832" loading="lazy" alt="{name} with a song playing: its pads, its waveform and a list of tracks">
-<dl><div><dt>Any layout</dt><dd>Choose what goes on each pad, once, for every song.</dd></div>
-<div><dt>Your cues stay</dt><dd>Pads you set yourself are never replaced unless you change them here.</dd></div>
-<div><dt>Nothing uploaded</dt><dd>The songs are analysed on your Mac.</dd></div></dl></div></section>
+<section class="in b" id="how"><h2>The Mac app</h2>
+<p>Pick a playlist or your whole collection and press Set my pads. It takes a few seconds per track. You can change what goes on each pad, or fix a single track by hand.</p>
+<img class="shot" src="app.webp" width="1360" height="832" loading="lazy" alt="{name} with a song playing: its pads, its waveform and a list of tracks"></section>
 
-<section class="b light" id="price"><div class="in split"><div><h2>{price}, once.</h2>
-<p class="lead">Every song you own, on up to {macs} Macs. No subscription, all updates to version {major}, 14 days to change your mind.</p></div>
-<div class="buy">{soon}{download}{buy_main}</div></div></section>
+<section class="in b two" id="why"><h2>Why I made it</h2>
+<div><p>I play on a DDJ-FLX4 and wanted every track to have the same pads, so I don’t have to look at the screen. Setting them by hand on every track is boring, so I made something that does it.</p>
+<p>It’s best on house, tech house and trance. It gets some tracks wrong, mostly ones where the kick never really stops. If you find one, send it to me.</p></div></section>
 
-<section class="b" id="questions"><div class="in split"><h2>Questions</h2><div class="ask">
-<details><summary>What does the app need?</summary><p>A Mac with an Apple chip (M1 or newer), macOS 14 or later, and rekordbox. It reads mp3, wav, aiff, flac and m4a files.</p></details>
-<details><summary>Does it work on Windows?</summary><p>The {web} free songs on this page do. The app for your whole library is only for Macs so far.</p></details>
-<details><summary>How good is it?</summary><p>Best on dance music with a clear kick: house, tech house, trance, and remixes built for clubs. It gets some songs wrong, mostly ones where the beat never really leaves. Try the tracks you know best.</p></details>
-<details><summary>Do streaming tracks work?</summary><p>No. It has to listen to the file, so it works with tracks you own or downloaded, not with Spotify, TIDAL or Beatport streaming.</p></details>
-<details><summary>Doesn’t rekordbox do this already?</summary><p>rekordbox 7 can suggest cues by learning from ones you’ve set. {name} needs no examples and keeps one fixed layout.</p></details>
-<details><summary>What does it change in rekordbox?</summary><p>The hot cues, and memory cues where each section starts. In the app you can turn the memory cues off, and it can fill in a missing key. Everything else about the track stays.</p></details>
-<details><summary>Can it damage my library?</summary><p>It never touches the rekordbox database. It writes a separate file, and you import that yourself. An import does replace the cues of the tracks you select, so back up in rekordbox first.</p></details>
-<details><summary>Is anything uploaded here?</summary><p>No. The page downloads the analysis and runs it on your computer. The first time that’s about 15 MB.</p></details>
-</div></div></section></main>
+<section class="in b two" id="price"><div><h2>{price}</h2>
+<p>One payment. Works on {macs} Macs, with all updates to version {major}. If you don’t like it, you get your money back within 14 days.</p></div>
+<div class="buy">{soon}{download}{buy_main}</div></section>
+
+<section class="in b two" id="questions"><h2>Questions</h2><div class="ask">
+<details><summary>What do I need for the app?</summary><p>A Mac with an M1 or newer, macOS 14 or later, and rekordbox. It reads mp3, wav, aiff, flac and m4a.</p></details>
+<details><summary>Is there a Windows app?</summary><p>No, but the {web} free tracks on this page work on Windows.</p></details>
+<details><summary>Does it work with Spotify, TIDAL or Beatport streaming?</summary><p>No. It needs the audio file.</p></details>
+<details><summary>rekordbox 7 already sets cues. Why this?</summary><p>rekordbox learns from cues you’ve already set. This doesn’t need any, and it always uses the same layout.</p></details>
+<details><summary>What does it change in rekordbox?</summary><p>Hot cues, and memory cues where each part starts. The app can also fill in a missing key. You can turn the memory cues off in the app.</p></details>
+<details><summary>Can it mess up my library?</summary><p>It doesn’t touch the rekordbox database. It makes a separate file that you import yourself. The import replaces the cues of the tracks you select, so back up first.</p></details>
+</div></section></main>
 """
 
 HELP = """

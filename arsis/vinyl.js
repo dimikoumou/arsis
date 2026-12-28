@@ -4,7 +4,7 @@ const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'hi
 const VS=`#version 300 es
 in vec2 p;void main(){gl_Position=vec4(p,0,1);}`,HEAD=`#version 300 es
 precision highp float;precision highp int;
-uniform vec2 res,shift;uniform vec3 cam,look,tip,piv,key,acc;uniform float fov,turn,lvl,beat,seed,fade;uniform int ss;uniform sampler2D song,lab,armT,shT;
+uniform vec2 res,shift;uniform vec3 cam,look,tip,piv,key,acc;uniform float fov,turn,lvl,beat,seed,fade;uniform int ss;uniform sampler2D song,lab,armT,shT,colT;uniform float colA;
 const float PI=3.14159265;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
@@ -17,20 +17,20 @@ void ray(vec2 fc,out vec3 d){vec2 uv=(fc-.5*res)/res.y-shift;vec3 f=normalize(lo
 vec2 jit(int i,int n){float k=float(i)+.5;return fract(vec2(k*.7548776662,k*.5698402910)+.25)-.5;}
 `,FS=HEAD+`out vec4 O;
 vec3 LP(int i){return i==0?vec3(-1.5,2.3,-3.1):i==1?vec3(-.7,2.3,-3.4):i==2?vec3(.1,2.3,-3.4):i==3?vec3(3.6,1.7,-1.6):i==4?vec3(3.7,1.7,.3):vec3(-1.2,2.4,3.2);}
-vec3 LC(int i){return i<3?key*.95:i<5?acc*(.9+1.5*lvl+1.1*beat*lvl):vec3(.10);}
+vec3 LC(int i){return i<3?key*.42:i<5?acc*(.9+1.5*lvl+1.1*beat*lvl):vec3(.10);}
 // lines of the groove at one size, gone before they are finer than a pixel (no shimmer, no moire)
 float line(float r,float f,float w,float o){return mix(.5,n1(r*f+o),1.-smoothstep(.22,.62,w*f));}
 vec3 disc(vec3 p,vec3 V,float along,float across,float sh){float r=length(p.xz),a=atan(p.z,p.x);vec3 B=vec3(p.x,0,p.z)/max(r,1e-4),T=vec3(-B.z,0,B.x);float ta=a+turn;
  vec2 vh=normalize(V.xz);float w=length(vec2(dot(B.xz,vh)*along,dot(T.xz,vh)*across));                // how much radius one sample covers
  float wob=.0011*sin(ta+.7)+.0004*sin(ta*2.+2.);float rr=r+wob;
  vec3 c=vec3(0);float u=clamp((.955-r)/(.955-.385),0.,1.);vec4 s=textureLod(song,vec2(u,.5),max(0.,log2(w/(.57/1024.))));float groove=smoothstep(.385-w,.385+w,r)*(1.-smoothstep(.955-w,.955+w,r));
- float ln=line(rr,900.,w,0.)*.30+line(rr,430.,w,3.)*.30+line(rr,190.,w,9.)*.24+line(rr,64.,w,17.)*.16;ln=clamp((ln-.5)*1.9+.5,0.,1.);
+ vec3 cl=textureLod(colT,vec2(u,.5),max(0.,log2(w/(.57/1024.)))).rgb;cl*=cl;float ln=line(rr,900.,w,0.)*.30+line(rr,430.,w,3.)*.30+line(rr,190.,w,9.)*.24+line(rr,64.,w,17.)*.16;ln=clamp((ln-.5)*1.9+.5,0.,1.);
  float amp=mix(.10,1.,s.r)*groove,gap=s.a*groove;
- float aT=mix(.016,.050,amp*amp)*(1.+.5*(line(rr,120.,w,31.)-.5)),aB=mix(.10,.44,amp);aT=mix(.05,aT,groove);aB=mix(.05,aB,groove);aT=mix(aT,.03,gap);aB=mix(aB,.07,gap);
+ float aT=mix(.016,.050,amp*amp)*(1.+.5*(line(rr,120.,w,31.)-.5)),aB=mix(.08,.30,amp);aT=mix(.05,aT,groove);aB=mix(.05,aB,groove);aT=mix(aT,.03,gap);aB=mix(aB,.07,gap);
  float sheen=mix(.42,(.22+1.25*ln)*mix(.55,1.2,amp),groove);sheen*=1.+.16*(n1(ta*61.+r*90.)-.5)*groove;
  for(int i=0;i<6;i++){vec3 L=normalize(LP(i)-p),H=normalize(L+V);float hn=max(H.y,.05),ht=dot(H,T)/(aT*hn),hb=dot(H,B)/(aB*hn);
-  float e=exp(-(ht*ht+hb*hb))+.20*exp(-(ht*ht*.16+hb*hb*.6))+.014*exp(-(ht*ht*.03+hb*hb*.2));vec3 lc=LC(i);if(i<3)lc=mix(lc,lc*.9+acc*.07,s.b*groove*(.2+.6*lvl));c+=lc*e*sheen*max(L.y,0.)*mix(1.,.44,amp)*(i<3?mix(.22,1.,sh):1.);}
- c+=vec3(.0014)*(.4+1.2*ln)*groove+vec3(.0012);
+  float e=exp(-(ht*ht+hb*hb))+.10*exp(-(ht*ht*.16+hb*hb*.6))+.014*exp(-(ht*ht*.03+hb*hb*.2));vec3 lc=LC(i);if(i<3)lc=mix(lc,lc*.9+acc*.07,s.b*groove*(.2+.6*lvl));if(i!=3&&i!=4)lc*=mix(vec3(1),cl*1.7,groove*colA);c+=lc*e*sheen*max(L.y,0.)*mix(1.,.44,amp)*(i<3?mix(.22,1.,sh):1.);}
+ c+=vec3(.0014)*(.4+1.2*ln)*groove+vec3(.0012)+cl*colA*groove*.05*(.25+1.3*ln)*(.35+amp);
  vec3 R=reflect(-V,vec3(0,1,0));float F=.04+.55*pow(1.-max(V.y,0.),5.);c+=room(R)*F*mix(.42,.09+.5*gap,groove);
  float lip=smoothstep(.962-w,.962+w,r);c*=mix(1.,.55,lip);c+=key*(.10+.55*max(0.,-B.z))*exp(-pow((r-.991)/max(.0035,w),2.))*.55;c+=key*.10*exp(-pow((r-.9615)/max(.0018,w),2.))*(.3+max(0.,-B.z));
  // the paper label, pressed into the vinyl
@@ -86,11 +86,13 @@ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShade
 const link=fs=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);const u={};return{p,u:n=>n in u?u[n]:u[n]=gl.getUniformLocation(p,n)}};
 let A,M,fb,tex,half,aniso;const smooth=(min,mag)=>{for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,min);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,mag)};
 const init=()=>{half=gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float');aniso=gl.getExtension('EXT_texture_filter_anisotropic');M=link(FS);A=link(AS);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
- tex=[0,1,2,3].map(i=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);i<2?smooth(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR):smooth(gl.NEAREST,gl.NEAREST);return t});if(aniso){gl.activeTexture(gl.TEXTURE1);gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(16,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}fb=gl.createFramebuffer();size=''};let size='';init();
+ tex=[0,1,2,3,4].map(i=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);i<2||i>3?smooth(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR):smooth(gl.NEAREST,gl.NEAREST);return t});if(aniso){gl.activeTexture(gl.TEXTURE1);gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(16,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}fb=gl.createFramebuffer();size=''};let size='';init();
 const V={cam:[-.35,1.75,2.35],look:[0,-.05,0],shift:[.32,.06],fov:.62,...opt};
 /* the song: loudness, lows, is it a drop, gap between parts */
 V.song=(D,title,info,side='A')=>{const W=1024,d=new Uint8Array(W*4),avg=(a,k)=>{let v=0,n=0;for(let j=Math.max(0,k-5);j<Math.min(a.length,k+6);j++){v+=a[j];n++}return v/n},at=t=>D.sections.find(s=>t<s.end)||D.sections[D.sections.length-1];for(let i=0;i<W;i++){const t=i/W*D.duration,s=at(t),k=Math.min(D.amp.length-1,Math.floor(i/W*D.amp.length)),e=Math.min(...D.sections.slice(1).map(q=>Math.abs(q.start-t)),99)/D.duration*W;d.set([Math.min(255,avg(D.amp,k)*.45+avg(D.low,k)*.75),D.low[k],s.label==='Drop'?255:0,e<2.2?255:0],i*4)}
  gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,1,0,gl.RGBA,gl.UNSIGNED_BYTE,d);gl.generateMipmap(gl.TEXTURE_2D);V.label(title,info,side)};
+/* optional: the colour of every moment, [r,g,b] 0..255 */
+V.paint=a=>{const W=1024,d=new Uint8Array(W*4),n=a.length;for(let i=0;i<W;i++)d.set([...a[Math.min(n-1,Math.floor(i/W*n))],255],i*4);gl.activeTexture(gl.TEXTURE4);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,1,0,gl.RGBA,gl.UNSIGNED_BYTE,d);gl.generateMipmap(gl.TEXTURE_2D);V.colour=true};
 V.label=(title,info,side)=>{const n=1024,c=document.createElement('canvas');c.width=c.height=n*2;const g=c.getContext('2d');g.scale(2,2);const F=opt.font||'sans-serif',m=n/2;old={};g.fillStyle='#efeeec';g.fillRect(0,0,n,n);g.fillStyle='#17130f';g.textAlign='center';
  let z=92;const words=title.split(' ');const wrap=()=>{g.font=`600 ${z}px ${F}`;const L=[''];for(const w of words){const x=(L.at(-1)+' '+w).trim();if(g.measureText(x).width>620&&L.at(-1))L.push(w);else L[L.length-1]=x}return L};let L=wrap();while((L.length>2||Math.max(...L.map(l=>g.measureText(l).width))>640)&&z>34){z-=6;L=wrap()}L=L.slice(0,2);g.letterSpacing=`${-z*.03}px`;L.forEach((l,i)=>g.fillText(l,m,m-150-(L.length-1-i)*z*1.02));g.letterSpacing='0px';
  g.font=`500 32px ${F}`;g.fillText(info,m,m+222);g.font=`500 26px ${F}`;g.fillText('33⅓ rpm',m,m+268);g.textAlign='left';g.font=`600 132px ${F}`;g.fillText(side,m-400,m+48);g.textAlign='right';g.font=`500 26px ${F}`;g.fillText('Stereo',m+396,m+10);
@@ -105,7 +107,7 @@ V.draw=s=>{if(lost)return;const dp=devicePixelRatio||1,[lim,ns]=s.best?[2,opt.be
  const set=(X,n)=>{const U=X.u;gl.useProgram(X.p);gl.viewport(0,0,w,h);gl.uniform1i(U('song'),0);gl.uniform1i(U('lab'),1);gl.uniform2f(U('res'),w,h);gl.uniform2f(U('shift'),...V.shift);gl.uniform1f(U('fov'),V.fov);gl.uniform3f(U('cam'),...V.cam);gl.uniform3f(U('look'),...V.look);gl.uniform3f(U('tip'),...tp);gl.uniform3f(U('piv'),...P);gl.uniform3f(U('key'),...(s.key||[1,.965,.925]));gl.uniform3f(U('acc'),...acc);gl.uniform1f(U('turn'),(s.turn||0)*Math.PI/180);gl.uniform1f(U('lvl'),lv);gl.uniform1f(U('beat'),s.beat||0);gl.uniform1f(U('seed'),0);gl.uniform1f(U('fade'),s.fade??1);gl.uniform1i(U('ss'),n)};
  const moved=Math.hypot(tp[0]-(old.t?.[0]??9),tp[2]-(old.t?.[2]??9))*h*.7,look=V.shift+V.fov+acc.map(v=>v.toFixed(2));
  if(moved>.3||Math.abs(lv-(old.l??9))>.06||old.k!==look||(s.best&&!old.best)){old={t:tp,l:lv,k:look,best:s.best};gl.bindFramebuffer(gl.FRAMEBUFFER,fb);[2,3].forEach((i,j)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,null);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+j,gl.TEXTURE_2D,tex[i],0)});gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);set(A,s.best?12:5);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindFramebuffer(gl.FRAMEBUFFER,null);[2,3].forEach(i=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[i])})}
- set(M,ns);gl.uniform1i(M.u('armT'),2);gl.uniform1i(M.u('shT'),3);gl.drawArrays(gl.TRIANGLES,0,3)};
+ set(M,ns);gl.uniform1i(M.u('armT'),2);gl.uniform1i(M.u('shT'),3);gl.uniform1i(M.u('colT'),4);gl.uniform1f(M.u('colA'),V.colour?1:0);gl.drawArrays(gl.TRIANGLES,0,3)};
 /* Called for every frame while it spins. One step down if frames come late; back up for good if that didn't help (a screen capped at 30, say) */
 V.pace=dt=>{if(fixed||dt>.25)return;gauge.push(dt);if(gauge.length<45)return;const m=gauge.sort((a,b)=>a-b)[22];gauge=[];if(before&&m>before*.88){at=Math.max(0,at-1);fixed=true;return}before=0;if(m>.024&&at<STEPS.length-1){before=m;at++}};
 return V}

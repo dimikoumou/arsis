@@ -19,12 +19,11 @@ brand = read(os.path.join(HERE, "../arsis/brand.py"))
 NAME = re.search(r'^NAME = "(.*)"', brand, re.M)[1]
 VERSION = re.search(r'^VERSION = "(.*)"', brand, re.M)[1]
 esc = html.escape
-C = {"Intro": "166,118,255", "Groove": "32,196,168", "Break": "168,170,190", "Build": "255,132,40", "Drop": "255,48,62",
-     "Outro": "72,116,255"}
+C = {"Intro": "170,114,255", "Groove": "16,177,150", "Break": "150,150,160", "Build": "224,100,27", "Drop": "230,40,40", "Outro": "20,40,160"}      # as in rekordbox.py
 LOGO = ('<svg viewBox="0 0 34 16" aria-hidden="true"><g fill="currentColor" opacity=".38">' + "".join(
     f'<rect x="{x}" y="{y}" width="7" height="7" rx="1.5"/>' for x, y in
     [(0, 0), (9, 0), (18, 0), (0, 9), (9, 9), (18, 9), (27, 9)]) +
-    '</g><rect x="27" y="0" width="7" height="7" rx="1.5" fill="#ff3b28"/></svg>')
+    '</g><rect x="27" y="0" width="7" height="7" rx="1.5" fill="#e62828"/></svg>')
 
 
 def button(url, text, soon, main):
@@ -36,7 +35,7 @@ def songs():
     out = []
     for s in json.loads(read(os.path.join(SRC, "songs.json"))):
         first = next(i for i, x in enumerate(s["sections"]) if x["l"] == "Drop")
-        bar = "".join(f'<i class="{"d" if i == first else ""}" style="flex:{x["b"]}"></i>'
+        bar = "".join(f'<i class="{"d" if i == first else ""}" style="flex:{x["b"]};--c:rgb({C[x["l"]]})"></i>'
                       for i, x in enumerate(s["sections"]))
         t = int(s["drop"])
         out.append(f'<div class="song"><div><h3>{esc(re.sub(" [(].*", "", s["title"]))}</h3><p>{esc(s["artist"])}</p></div><div class="bar" '
@@ -55,17 +54,17 @@ def signup(place):
 <p hidden><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
 <div class="two"><label>Your email<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
 <label>You DJ with<select name="setup" required><option value="" selected disabled>Choose one</option><option>rekordbox on a Mac</option><option>rekordbox on Windows</option><option>Serato</option><option>djay or Traktor</option><option>Something else</option></select></label></div>
-<button class="btn main">{"Tell me when I can buy it" if place == "price" else "Tell me when it’s out"}</button>
-<p class="small" role="status">One email when it’s ready, nothing else.</p></form>"""
+<button class="btn main">{"Email me" if place == "price" else "Email me"}</button>
+<p role="status"></p></form>"""
 
 
 mail = shop["support_email"]
 contact = f'Write to <a href="mailto:{esc(mail)}">{esc(mail)}</a>.' if mail else "The address for help will be here when the app is out."
 V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["macs"], major=VERSION.split(".")[0],
          seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), songs=songs(),
-         web=WEB, second=button("#price", f"Whole library, {shop['price']} once", "", False) if early else button(shop["download_url"], "Download for Mac", "", False),
+         web=WEB, second=button("#price", f"Mac app, {shop['price']}", "", False) if early else button(shop["download_url"], "Download for Mac", "", False),
          note="It runs in your browser and nothing is uploaded.",
-         soon='<p>Not on sale yet. Leave your email and we’ll tell you when it is.</p>' if early else "",
+         soon='<p>It’s not on sale yet. I’ll email you once when it is.</p>' if early else "",
          download="" if early else button(shop["download_url"], "Download for Mac", "", True),
          list_note="<p>If you ask to hear when the app is out, we keep your email address, what you DJ with and where on the page you asked. Netlify, which hosts this site, stores it for us. We use it to send you one email when the app is ready and to count how many people want it, then we delete it. Write to us and we delete it sooner.</p>" if early else "",
          buy_main=signup("price") if early else button(shop["buy_url"], "Buy a licence", "Opening soon", True))
@@ -84,7 +83,7 @@ def page(title, desc, body, script="", home=False):
             f'<a href="privacy.html">Privacy</a></nav><p>{NAME} {VERSION}. An independent app, not connected with AlphaTheta or rekordbox.</p></div></footer>')
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><meta name="theme-color" content="#050505">
+<title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><meta name="theme-color" content="#111214">
 <meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:type" content="website">{og}<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css"></head><body>
 {body}
@@ -100,15 +99,15 @@ def fill(s, **kw):
 
 
 count = '<form name="count" data-netlify="true" hidden><input name="what"></form>'
-js = (read(os.path.join(HERE, "../arsis/vinyl.js")) + read(os.path.join(SRC, "demo.js")) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
+js = (read(os.path.join(SRC, "demo.js")) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
 DESC = f"{NAME} finds the intro, builds and drops in your tracks and sets the same rekordbox hot cues on every one. Try it in your browser, free."
-P = {"index.html": page(f"{NAME}: the drop is always on pad 4", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js.replace("__AUDIO__", "demo.mp3") + "</script>", True)}
+P = {"index.html": page(f"{NAME}: hot cues for your whole rekordbox library", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js.replace("__AUDIO__", "demo.mp3") + "</script>", True)}
 for f, t, b in (("help.html", "Help", pages.HELP), ("terms.html", "Terms and refunds", pages.TERMS), ("privacy.html", "Privacy", pages.PRIVACY)):
     P[f] = page(f"{t}, {NAME}", DESC, f'<div class="in">{nav(False)}</div>' + fill(b))
 os.makedirs(OUT, exist_ok=True)
 for f, h in P.items():
     open(os.path.join(OUT, f), "w", encoding="utf-8").write(h)
-for f in ("style.css", "font.woff2", "demo.mp3", "app.webp", "icon.png", "og.png", "record.webp", "engine.js"):
+for f in ("style.css", "font.woff2", "demo.mp3", "app.webp", "icon.png", "og.png", "bands.bin", "engine.js"):
     if os.path.exists(os.path.join(SRC, f)):
         shutil.copyfile(os.path.join(SRC, f), os.path.join(OUT, f))
 # the app's own engine, for the worker (engine.js)
