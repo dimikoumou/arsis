@@ -46,6 +46,7 @@ def songs():
 
 # Before the app is out there is nothing to download: the site takes email addresses instead, and says what for.
 early = not shop["download_url"]
+WEB = 5                                      # songs a visitor can take into rekordbox from the page
 
 
 def signup(place):
@@ -62,8 +63,8 @@ mail = shop["support_email"]
 contact = f'Write to <a href="mailto:{esc(mail)}">{esc(mail)}</a>.' if mail else "The address for help will be here when the app is out."
 V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["macs"], major=VERSION.split(".")[0],
          seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), songs=songs(),
-         hero=signup("top") if early else f'<div class="cta">{button(shop["download_url"], "Download for Mac", "", True)}{button("#price", shop["price"] + " for every song", "", False)}<button class="btn" id="send" hidden>Send the link to my Mac</button></div>',
-         note=f"{shop['free_songs']} songs free, then {shop['price']} once. For Macs with an Apple chip." if early else f"{shop['free_songs']} songs free, no account needed. For Macs with an Apple chip.",
+         web=WEB, second=button("#price", f"{shop['price']} for every song", "", False) if early else button(shop["download_url"], "Download for Mac", "", False),
+         note="It runs in your browser and nothing is uploaded.",
          download="" if early else button(shop["download_url"], "Download for Mac", "", True),
          list_note="<p>If you ask to hear when the app is out, we keep your email address, what you DJ with and where on the page you asked. Netlify, which hosts this site, stores it for us. We use it to send you one email when the app is ready and to count how many people want it, then we delete it. Write to us and we delete it sooner.</p>" if early else "",
          buy_main=signup("price") if early else button(shop["buy_url"], "Buy a licence", "Opening soon", True))
@@ -97,17 +98,23 @@ def fill(s, **kw):
     return s
 
 
-js = read(os.path.join(SRC, "demo.js")).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
+count = '<form name="count" data-netlify="true" hidden><input name="what"></form>'
+js = (read(os.path.join(SRC, "demo.js")) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
 DESC = f"{NAME} finds the intro, builds and drops in your tracks and sets the same rekordbox hot cues on every one. {shop['free_songs']} songs free."
-P = {"index.html": page(f"{NAME}: the drop is always on pad 4", DESC, fill(pages.HOME, nav=nav(True)), "<script>" + js.replace("__AUDIO__", "demo.mp3") + "</script>", True)}
+P = {"index.html": page(f"{NAME}: the drop is always on pad 4", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js.replace("__AUDIO__", "demo.mp3") + "</script>", True)}
 for f, t, b in (("help.html", "Help", pages.HELP), ("terms.html", "Terms and refunds", pages.TERMS), ("privacy.html", "Privacy", pages.PRIVACY)):
     P[f] = page(f"{t}, {NAME}", DESC, f'<div class="in">{nav(False)}</div>' + fill(b))
 os.makedirs(OUT, exist_ok=True)
 for f, h in P.items():
     open(os.path.join(OUT, f), "w", encoding="utf-8").write(h)
-for f in ("style.css", "font.woff2", "demo.mp3", "app.webp", "song.webp", "icon.png", "og.png"):
+for f in ("style.css", "font.woff2", "demo.mp3", "app.webp", "song.webp", "icon.png", "og.png", "engine.js"):
     if os.path.exists(os.path.join(SRC, f)):
         shutil.copyfile(os.path.join(SRC, f), os.path.join(OUT, f))
+# the app's own engine, for the worker (engine.js)
+APP, ENG = os.path.join(HERE, "../arsis"), os.path.join(HERE, "engine")
+eng = {f"arsis/{f}.py": read(os.path.join(APP, f + ".py")) for f in ("__init__", "brand", "analysis", "mixbars", "edm", "presets", "pipeline", "safety", "rekordbox", "key")}
+eng.update({f: read(os.path.join(ENG, f)) for f in ("web.py", "librosa.py", "scipy/__init__.py", "scipy/ndimage.py", "scipy/signal.py")})
+json.dump(eng, open(os.path.join(OUT, "engine.json"), "w", encoding="utf-8"))
 json.dump({"version": VERSION, "url": shop["download_url"]}, open(os.path.join(OUT, "version.json"), "w"))
 # everything in one file, to look at without a server
 b64 = lambda f: base64.b64encode(open(os.path.join(SRC, f), "rb").read()).decode()

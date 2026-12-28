@@ -1,5 +1,5 @@
 /* The demo: an original song, and the pads the app really found in it. */
-const D=__DEMO__,C={Intro:'166,118,255',Groove:'32,196,168',Break:'168,170,190',Build:'255,132,40',Drop:'255,48,62',Outro:'72,116,255'},LV={Intro:.4,Groove:.6,Break:.28,Build:.75,Drop:1,Outro:.35};
+let D=__DEMO__;const C={Intro:'166,118,255',Groove:'32,196,168',Break:'168,170,190',Build:'255,132,40',Drop:'255,48,62',Outro:'72,116,255'},LV={Intro:.4,Groove:.6,Break:.28,Build:.75,Drop:1,Outro:.35};
 const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion:reduce)').matches,root=document.documentElement.style,mm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const HEAT=[[36,92,255],[128,72,255],[226,48,176],[255,52,64],[255,138,28]],heat=x=>{x=Math.max(0,Math.min(1,x))*4;const i=Math.min(3,Math.floor(x));return HEAT[i].map((a,k)=>Math.round(a+(HEAT[i+1][k]-a)*(x-i))).join()};
 let ctx=null,buf=null,src=null,t0=0,pos=0,on=false,turn=0,rpm=0,lvl=.55,goal=.55,held=null,loading=null;
@@ -12,8 +12,8 @@ function pause(){pos=now();stopSrc();on=false;icon()}
 const hint=t=>$('hint').textContent=t||(matchMedia('(pointer:coarse)').matches?'Tap a pad, or spin the record.':'Press a pad, then use the keys 1 to 8. Drag the record to scrub.');
 const icon=()=>{$('go').innerHTML=on?'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h3.5v13H3zM9.5 1.5H13v13H9.5z" fill="currentColor"/></svg>':'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z" fill="currentColor"/></svg>';$('go').setAttribute('aria-label',on?'Pause the demo song':'Play the demo song')};
 $('go').onclick=()=>on?pause():start(pos);
-const by={};D.cues.forEach(c=>by[c.pad]=c);
-$('pads').innerHTML=[...Array(8).keys()].map(i=>{const c=by[i];return c?`<button class="pad" data-i="${i}" style="--c:${C[c.label]}"><b>${i+1}</b><span>${c.name}</span><small>${mm(c.t)}</small></button>`:`<div class="pad off"><b>${i+1}</b><span>Yours</span></div>`}).join('');
+let by={};function fillPads(){by={};D.cues.forEach(c=>by[c.pad]=c);
+$('pads').innerHTML=[...Array(8).keys()].map(i=>{const c=by[i];return c?`<button class="pad" data-i="${i}" style="--c:${C[c.label]}"><b>${i+1}</b><span>${c.name.replace(/[<&]/g,'')}</span><small>${mm(c.t)}</small></button>`:`<div class="pad off"><b>${i+1}</b><span>Yours</span></div>`}).join('')}fillPads();
 function hit(i){const e=document.querySelector(`.pad[data-i="${i}"]`);if(!e)return;e.classList.add('hit');setTimeout(()=>e.classList.remove('hit'),160);start(by[i].t)}
 $('pads').onpointerdown=e=>{const b=e.target.closest('button');if(b)hit(+b.dataset.i)};$('pads').onclick=e=>{const b=e.target.closest('button');if(b&&e.detail===0)hit(+b.dataset.i)};
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;if(buf&&e.key>='1'&&e.key<='8'&&scrollY<innerHeight)hit(e.key-1)});

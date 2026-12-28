@@ -2,38 +2,48 @@
 
 ## Now: find out if anyone wants it ($0)
 
-1. **Name first.** ARSIS is a live trademark (checked 28 December 2026, renewed in March 2024). Rename before anyone gets a copy.
-2. **Test it yourself.** `Build Arsis.command`, 10 songs by ear, one real import into rekordbox.
-3. **Make the free copy.** Double-click `Make early copy.command`. It ends with `dist/Arsis-1.3.2-early.dmg`. Every song is unlocked.
-4. **Try that file on another Mac.** Yours trusts it already, so your own Mac proves nothing. Send it to a friend and watch.
-5. **Upload it** to a public GitHub repository, under Releases. Free, and GitHub counts the downloads.
-6. **Post the video.** The last line, spoken and on screen:
-   > Comment PADS and I'll send it to you. Free for the first 50. Mac and rekordbox.
-7. **Answer by hand.** Ask before you send, so you don't waste a free copy on a Windows user.
+People try it in the browser: no download, no Apple warning, and it works on Windows. The Mac app only goes to people who pay.
 
-**First DM**
-> Hey, thanks for the comment! Quick check: are you on a Mac with an M1 or newer, and do you use rekordbox?
+1. **Name first.** ARSIS is a live trademark (checked 28 December 2026, renewed in March 2024). Pick the new name before you make the
+   Instagram page, because the handle comes from it.
+2. **Put the website online.** Free account at netlify.com, then drag the folder `site/public` onto the page. In the project, open Forms
+   and press "Enable form detection", then drag the folder in once more. Send yourself a test sign-up. If it doesn't
+   arrive under Forms, tell me before you post anything.
+3. **Test it as a stranger.** 10 songs you know, one real import into rekordbox. This is your quality check too.
+4. **Make the Instagram page.** Name and picture below. Post three videos before you judge anything.
 
-**If yes**
-> Here it is: [link]. It's free for you, for good. macOS will warn you the first time, because I haven't paid for Apple's check
-> yet. The steps are in "Read me first". Back up rekordbox before you import. Tell me one song it gets wrong?
+**Bio**
+> Same pads on every song.
+> Hot cues for rekordbox, set for you.
+> Try it in your browser, free. [link]
 
-**If no**
-> It's only for Mac and rekordbox right now. What do you use? If enough people ask, I'll look at it.
+**Last line of every video**
+> Comment PADS and I'll send you the link. It's free to try.
 
-**Three days later**
-> Did you get it running? Be honest: if it wasn't free, would you have paid $29?
+**DM (you send it by hand, only to people who commented)**
+> Hey, here it is: [link]. Open it on the computer with your music, drop in a song and press 4. Tell me one it gets wrong?
 
-Keep a list: name, what they use, sent, got it running, used it again, would pay.
+**A few days later, to people who answered**
+> Would you pay $29 once to have it do your whole library? What would it need first?
 
 ### What counts as demand
 
-Comments are cheap, because the thing is free. Look at these instead (the numbers are my guesses):
+Views and comments are cheap. Netlify counts these for you, without names:
 
-- **Good:** 25 of 50 get it running and 10 use it a second time without being asked.
-- **The real test:** when the 50 are gone, the next video says "$29". You can sell it on Gumroad without Apple's check, as long as
-  the page says so. Four sales are $97.84, five are $122.30. **Pay Apple the $99 after the fifth sale.**
-- **Stop or change it:** three different videos and fewer than 50 people with a Mac and rekordbox ask for it.
+| Signal | Where | Good sign (my guess) |
+|---|---|---|
+| Tried a song | Forms, count, "song" | 1 in 4 people you sent the link |
+| Took a file to rekordbox | Forms, count, "file" | 1 in 10 |
+| Left an email at $29 | Forms, early, place "price" | 1 in 20 |
+| Paid | Gumroad | 5 people |
+
+- **When 10 people have left an email at $29:** open Gumroad and send them the link to buy. Tell them before they pay that it's for Macs
+  with an Apple chip and that macOS warns once, because Apple hasn't checked it yet.
+- **After five sales** you've kept about $122. Then pay Apple the $99.
+- **If most of them use Windows,** don't pay Apple. Then the thing to sell is the browser version.
+- **Stop or change it:** three different videos, 50 links sent, and nobody leaves an email at $29.
+
+The copy for people who paid, or for a DJ you want to give it to: `Make early copy.command`. Test that file on a Mac that isn't yours.
 
 The rest of this page is for after that.
 

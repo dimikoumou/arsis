@@ -5,11 +5,12 @@ HOME = """
 <div class="in">{nav}
 <div class="first"><div><h1>The drop is always on pad 4.</h1>
 <p class="lead">{name} listens to your tracks and sets the same rekordbox hot cues on every one. Your hands learn the pads once. If a song has no clear drop, it tells you.</p>
-{hero}
+<div class="cta"><button class="btn main" id="own">Try your own song</button>{second}</div>
+<input type="file" id="fo" accept="audio/*,.aiff,.aif,.flac,.m4a" hidden>
 <p class="small">{note}</p></div>
 <div><div class="box"><div class="pads" id="pads" role="group" aria-label="Pads of the demo song"></div>
 <div class="play"><button id="go" aria-label="Play the demo song"></button><p id="hint" role="status"></p></div></div></div></div></div>
-<div class="deck"><div class="disc" id="disc" aria-hidden="true"><canvas id="rings"></canvas><div class="spin" id="spin"><div class="dust"></div><div class="lab"><b>First Pressing</b><i>126 BPM, made for this page</i></div></div><div class="shine"></div></div></div>
+<div class="deck"><div class="disc" id="disc" aria-hidden="true"><canvas id="rings"></canvas><div class="spin" id="spin"><div class="dust"></div><div class="lab"><b id="songname">First Pressing</b><i id="songinfo">126 BPM, made for this page</i></div></div><div class="shine"></div></div></div>
 <div class="strip"><canvas id="wave" tabindex="0" role="slider" aria-label="Position in the demo song" aria-valuemin="0" aria-valuemax="122" aria-valuenow="0"></canvas></div>
 </header>
 <main>
@@ -17,7 +18,18 @@ HOME = """
 <p class="lead" style="margin-top:24px">Every song is built differently, so its drop comes at a different time. {name} finds it and puts it under the same finger.</p>
 <div class="songs">{songs}</div></div></section>
 
-<section class="b" id="how" style="padding-top:0"><div class="in"><h2>Fits the way you already prep</h2>
+<section class="b" id="try" style="padding-top:0"><div class="in"><h2>Take {web} songs into rekordbox, free</h2>
+<p class="lead" style="margin-top:24px">Right here, on a Mac or a Windows computer. There’s nothing to install, and your songs never leave it.</p>
+<ol class="do">
+<li><div><h3>Open your rekordbox export</h3><p>In rekordbox: File, Export Collection in xml format. Make a new one each time, so your latest cues are in it.</p><p id="xs" role="status"></p></div><button class="btn" id="b1">Choose the xml</button></li>
+<li><div><h3>Add songs from that collection</h3><p id="free"></p><p id="ys" role="status"></p></div><button class="btn" id="b2" disabled>Choose songs</button></li>
+<li><div><h3>Get the file for rekordbox</h3><p>It holds these songs with their pads, and every cue you set yourself.</p></div><button class="btn main" id="b3" disabled>Get the file</button></li></ol>
+<input type="file" id="fx" accept=".xml" hidden><input type="file" id="fs" accept="audio/*,.aiff,.aif,.flac,.m4a" multiple hidden>
+<div class="songs" id="mine" aria-live="polite"></div>
+<div class="note" id="imp" hidden><h3>Now bring it into rekordbox</h3><ol><li>Back up first: File, Library, Backup Library. An import replaces the cues of the songs you select.</li><li>Preferences, Advanced, Database, rekordbox xml, Imported Library: choose the file you just got.</li><li>Open “rekordbox xml” in the left column, then the {name} playlist. Select the songs, right-click, Import To Collection.</li></ol></div>
+<div class="note" id="more" hidden><h3>Want the rest of your library?</h3><p>Every song you own, for {price} once.</p><a class="btn main" href="#price">See what you get</a></div></div></section>
+
+<section class="b" id="how" style="padding-top:0"><div class="in"><h2>The app does your whole library</h2>
 <div class="how"><ol class="steps">
 <li><div><h3>Export from rekordbox</h3><p>File, Export Collection in xml format. {name} finds the file by itself. Do it again when you add tracks.</p></div></li>
 <li><div><h3>Set your pads</h3><p>It takes a few seconds a song. When it isn’t sure about one, it says so, and you give that one a listen.</p></div></li>
@@ -32,17 +44,18 @@ HOME = """
 <div><dt>Your music stays on your Mac</dt><dd><p>The songs are analysed right there. No audio is uploaded, ever.</p></dd></div></dl></div></div></section>
 
 <section class="b" id="price"><div class="in"><h2>Pay once, when you’re convinced</h2>
-<div class="price"><div class="plan"><h3>Try it</h3><strong>Free</strong><ul><li>{free} songs from your own library</li><li>Everything works, nothing is held back</li><li>Those songs stay yours to edit</li></ul>{download}</div>
+<div class="price"><div class="plan"><h3>Try it</h3><strong>Free</strong><ul><li>{web} songs into rekordbox</li><li>In this browser, on Mac or Windows</li><li>Nothing to install, no account</li></ul><a class="btn" href="#try">Try it now</a></div>
 <div class="plan go"><h3>Every song you own</h3><strong>{price}</strong><ul><li>One payment, no subscription</li><li>On up to {macs} Macs</li><li>All updates to version {major}</li><li>14 days to change your mind</li></ul>{buy_main}</div></div></div></section>
 
 <section class="b" id="questions" style="padding-top:0"><div class="in"><h2>Good to know</h2><div class="ask">
 <details><summary>What does it work with?</summary><p>A Mac with an Apple chip (M1 or newer) on macOS 14 or later, and rekordbox. It’s tested with rekordbox 7. It reads mp3, wav, aiff, flac and m4a files.</p></details>
 <details><summary>Can it do my Spotify, TIDAL or Beatport streaming tracks?</summary><p>No. It has to listen to the file, and streaming tracks aren’t files on your Mac. Tracks you own or downloaded work.</p></details>
-<details><summary>How good is it?</summary><p>Best on dance music with a clear kick: house, tech house, trance, and remixes built for clubs. It gets some songs wrong, mostly ones where the beat never really leaves. That’s why the first {free} are free: try it on the tracks you know best.</p></details>
+<details><summary>How good is it?</summary><p>Best on dance music with a clear kick: house, tech house, trance, and remixes built for clubs. It gets some songs wrong, mostly ones where the beat never really leaves. That’s why you can try it first, on the tracks you know best.</p></details>
 <details><summary>Doesn’t rekordbox do this already?</summary><p>rekordbox 7 can suggest cues by learning from ones you’ve set. {name} needs no examples and keeps one fixed layout.</p></details>
 <details><summary>What does it change in rekordbox?</summary><p>The hot cues, and memory cues where each section starts. You can turn the memory cues off. If a song has no key in rekordbox yet, it can add that too. Everything else about the track stays.</p></details>
 <details><summary>Can it damage my library?</summary><p>It never touches the rekordbox database. It writes a separate file, and you import that yourself. An import does replace the cues of the tracks you select, so make a backup in rekordbox first. The app reminds you.</p></details>
-<details><summary>Is there a Windows version?</summary><p>Not yet.</p></details>
+<details><summary>Does it work on Windows?</summary><p>The {web} free songs on this page do. The app for your whole library is only for Macs so far.</p></details>
+<details><summary>Do my songs get uploaded here?</summary><p>No. The page downloads the analysis and runs it on your computer. The first time that’s about 15 MB.</p></details>
 </div></div></section></main>
 """
 
@@ -73,7 +86,7 @@ PRIVACY = """
 <h2>In the app</h2><p>Your music, your rekordbox export and your cues stay on your Mac. The app sends nothing about them to anyone. There’s no account and no usage tracking.</p>
 <p>It goes online for two things only:</p><ul><li>Your licence key is checked with Gumroad when you unlock the app, and about once a month after that. Gumroad sees the key, the app’s version and your internet address.</li><li>About once a day it asks this website which version is the newest. That request carries the app’s version and your internet address, like any visit to a website.</li></ul>
 <h2>When you buy</h2><p>Gumroad handles the payment and keeps your order. We see your email address, country and what you bought, so we can help you and give refunds. We don’t see your card.</p>
-<h2>On this website</h2>{list_note}<p>No cookies and no trackers. The company that hosts the site may keep ordinary access logs for a short time.</p>
+<h2>On this website</h2>{list_note}<p>The songs and the rekordbox export you open here are read by your browser and never sent to us. Which songs you’ve done is remembered in your browser only. We count how often a song is analysed and a file is made, without names or anything about you. The analysis itself is loaded from jsDelivr, which sees your internet address like any website.</p><p>No cookies and no trackers. The company that hosts the site may keep ordinary access logs for a short time.</p>
 <h2>When you write to us</h2><p>We keep your email for as long as it takes to help you. Ask, and we delete it.</p>
 <h2>Who we are</h2><p>{seller}. {contact}</p></main>
 """

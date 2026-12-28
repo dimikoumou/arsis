@@ -56,3 +56,12 @@ footer{border-top:1px solid var(--line);padding:40px 0 64px;color:var(--dim);fon
 .first .join{pointer-events:auto;max-width:520px}.join{display:grid;gap:16px;justify-items:start}.join p{margin:0}.join .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}.join label{display:grid;gap:8px;font-size:14px;line-height:20px;font-weight:650;min-width:0}
 .join input,.join select{width:100%;height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:rgba(18,8,14,.72);color:var(--ink);font:500 16px/24px inherit;font-family:inherit}.join input::placeholder{color:var(--dim)}.join button{cursor:pointer;font-family:inherit;font-size:16px}.join button:disabled{opacity:.6}.plan .join{margin-top:auto;width:100%}.plan .join .btn{margin-top:0}
 @media(max-width:560px){.join .two{grid-template-columns:1fr}.join .btn{width:100%}}
+
+/* your own songs */
+.do{list-style:none;padding:0;margin:48px 0 0;counter-reset:d;max-width:960px}.do li{counter-increment:d;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:16px;align-items:center;padding:24px 0;border-top:1px solid var(--line)}.do li::before{content:counter(d);font-size:32px;line-height:32px;font-weight:800;font-stretch:115%;align-self:start}.do p{color:var(--ink2)}.do p:empty{display:none}.do p[role=status]{color:var(--ink);font-weight:650}.btn:disabled{opacity:.45;cursor:default}
+#mine{margin-top:0;max-width:960px}#mine .song p{color:var(--ink2);overflow-wrap:anywhere}#mine h3{overflow-wrap:anywhere;font-size:16px;line-height:24px}
+.note{max-width:960px;margin-top:24px;padding:32px;border-radius:28px;border:1px solid var(--line);background:var(--glass);display:grid;gap:12px;justify-items:start}.note ol{padding-left:20px;display:grid;gap:8px}.note p,.note ol{color:var(--ink2)}
+body.drop::after{content:"Drop your song";position:fixed;inset:16px;z-index:9;border-radius:28px;border:2px dashed var(--ink);background:rgba(20,8,14,.82);display:grid;place-items:center;font-size:48px;line-height:56px;font-weight:800;font-stretch:112%;pointer-events:none}
+body.wait #pads{opacity:.4}body.wait #go{animation:beat 1s infinite alternate}@keyframes beat{to{opacity:.35}}
+@media(prefers-reduced-motion:reduce){body.wait #go{animation:none}}
+@media(max-width:640px){.do li{grid-template-columns:32px minmax(0,1fr)}.do .btn{grid-column:2}}
