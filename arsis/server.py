@@ -582,9 +582,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"folders": finder.music_folders(p) if finder.look_at(p) else []})
             if u.path == "/api/player":
                 return self._send(200, player(q.get("path", [""])[0]))
-            if u.path == "/font.woff2":
-                with open(os.path.join(HERE, "archivo.woff2"), "rb") as f:
-                    return self._send(200, f.read(), "font/woff2")
+            if u.path in ("/font.woff2", "/vinyl.js"):
+                name, kind = ("mona.woff2", "font/woff2") if u.path == "/font.woff2" else ("vinyl.js", "text/javascript; charset=utf-8")
+                with open(os.path.join(HERE, name), "rb") as f:
+                    return self._send(200, f.read(), kind)
             if u.path.startswith("/audio/"):
                 return self._audio(_untoken(u.path[7:]))
             return self._send(404, "not found", "text/plain")

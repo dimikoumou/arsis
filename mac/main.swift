@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.appearance = NSAppearance(named: .darkAqua)
-        window.backgroundColor = NSColor(red: 0.078, green: 0.047, blue: 0.071, alpha: 1)
+        window.backgroundColor = NSColor(red: 0.02, green: 0.02, blue: 0.02, alpha: 1)
         window.minSize = NSSize(width: 1040, height: 680)
         window.setFrameAutosaveName("ArsisMain")
         let box = NSView()
@@ -107,10 +107,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     func showMessage(_ title: String, sub: String) {
         let html = """
-        <html><body style="margin:0;height:100vh;display:grid;place-items:center;background:#140c12;color:#fff6ee;
+        <html><body style="margin:0;height:100vh;display:grid;place-items:center;background:#050505;color:#f4f4f3;
         font:14px -apple-system;-webkit-user-select:none"><div style="text-align:center">
         <div style="font-weight:700;font-size:20px">\(title)</div>
-        <div style="color:#a5948f;margin-top:8px;font-size:14px">\(sub)</div></div></body></html>
+        <div style="color:#a3a3a1;margin-top:8px;font-size:14px">\(sub)</div></div></body></html>
         """
         web.loadHTMLString(html, baseURL: nil)
     }
