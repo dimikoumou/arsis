@@ -79,6 +79,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleShortVersionString</key><string>$VER</string><key>CFBundleVersion</key><string>$VER</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+<key>NSDesktopFolderUsageDescription</key><string>To find your rekordbox export and your tracks.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>To find your rekordbox export and your tracks.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>To find your rekordbox export and your tracks.</string>
+<key>NSRemovableVolumesUsageDescription</key><string>To read tracks on your external drives.</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST

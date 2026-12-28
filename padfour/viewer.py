@@ -39,15 +39,23 @@ def user_cues(rb) -> list[dict]:
     return out
 
 
-def viewer_data(a: Analysis) -> dict:
+def viewer_data(a: Analysis, wave: dict | None = None) -> dict:
     return {"path": a.path, "bpm": a.grid.bpm, "duration": a.duration, "first": a.grid.downbeat,
             "sections": [{"start": s.start, "end": s.end, "label": s.label, "bars": s.end_bar - s.start_bar}
                          for s in a.sections],
             "cues": [{"t": c.time, "name": c.name, "label": c.label, "pad": c.hot} for c in a.cues
                      if c.hot is not None],
-            "wave": _peaks(a.path)}
+            "wave": wave or _peaks(a.path)}
 
 
 def write_viewer(a: Analysis, out: str) -> None:
+    wave = None
+    if not a.bar_times:                        # cued again from saved points: the waveform is the same
+        try:
+            with open(out) as f:
+                wave = json.load(f)["wave"]
+        except (OSError, ValueError, KeyError):
+            pass
+    data = viewer_data(a, wave)
     with open(out, "w") as f:
-        json.dump(viewer_data(a), f, separators=(",", ":"))
+        json.dump(data, f, separators=(",", ":"))

@@ -28,7 +28,7 @@ import time
 from . import __version__, config, library, presets
 from . import genre as G
 from .files import AUDIO, _collect
-from .pipeline import Options, Skip, process
+from .pipeline import Options, Skip, again, process
 from .rekordbox import (CHECK, STRUCT, apply_ledger, marked, structure_string, norm_path, playlist_paths,
                         read_tracks, write_xml)
 
@@ -106,6 +106,13 @@ def fingerprint(path: str, rb, rules: str, setting: dict | None = None) -> str:
     if setting:                          # this track's own pad choice
         blob.append(setting)
     return hashlib.sha1(json.dumps(blob, sort_keys=bool(setting)).encode()).hexdigest()[:16]
+
+
+def audio_print(path: str, rb) -> str:
+    """Changes only when the track has to be listened to again: other audio, another grid, better analysis."""
+    st, g = os.stat(path), rb.grid
+    grid = [g.bpm, round(g.first_beat, 4), round(g.downbeat, 4)] if g else [rb.grid_problem]
+    return hashlib.sha1(json.dumps([RULES_VERSION, st.st_size, int(st.st_mtime), grid]).encode()).hexdigest()[:16]
 
 
 # --- hand-finished tracks (Feedback round 2, item 11)
@@ -208,7 +215,9 @@ def _from_json(js: dict):
     a = Analysis(path=js["path"], duration=js["duration"], grid=Grid(**js["grid"]) if js.get("grid") else None,
                  n_bars=js["n_bars"], bar_times=[], sections=[Section(**x) for x in js["sections"]],
                  cues=[Cue(**x) for x in js["cues"]])
-    for k in ("key", "camelot", "key_margin", "flags", "refused", "vocals"):
+    a.candidates = [presets.Candidate(**x) for x in js.get("candidates", [])]
+    for k in ("key", "camelot", "key_margin", "flags", "refused", "vocals", "confidence", "backend", "vocal_style",
+              "beat_clarity", "phrase_phase", "memory_all"):
         setattr(a, k, js.get(k, getattr(a, k)))
     return a
 
@@ -434,9 +443,12 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
                 and js["fp"] == fingerprint(p, rb, rules, (settings.get(p) or {}).get("cues")):
             ready.append((p, js))
             continue
-        say({"type": "track", "i": i, "name": name, "path": p, "state": "analysing"})
+        old = _load(os.path.join(out_dir, hist.page(p) + ".json"), None) or {}
+        known = old.get("heard") == audio_print(p, rb) and old.get("memory_all") and not old.get("refused") \
+            and norm_path(old.get("path") or "/") == p
+        say({"type": "track", "i": i, "name": name, "path": p, "state": "analysing", "quick": bool(known)})
         try:
-            a = process(p, rb, opt, spec)
+            a = again(_from_json(old), rb, spec) if known else process(p, rb, opt, spec)
         except Skip as e:
             summary["skipped"].append((p, str(e)))
             say({"type": "track", "i": i, "name": name, "path": p, "state": "skipped", "why": str(e)})
@@ -596,7 +608,7 @@ def _write_track_pages(a, out_dir, rb=None, page=None, fp=None, spec=None):
     from .viewer import write_viewer
     stem = page or os.path.splitext(os.path.basename(a.path))[0]
     with open(os.path.join(out_dir, stem + ".json"), "w") as f:
-        json.dump({**a.to_dict(), "fp": fp, "spec": spec}, f, indent=2, ensure_ascii=False)
+        json.dump({**a.to_dict(), "fp": fp, "spec": spec, "heard": audio_print(a.path, rb) if rb else None}, f, indent=2, ensure_ascii=False)
     if a.refused:
         return
     try:

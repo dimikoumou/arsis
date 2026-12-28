@@ -31,7 +31,11 @@ LAYOUT = "Same pads"
 DEFAULT = LAYOUT              # the run preset when none was chosen (Feedback round 4)
 NEVER = (5, 6)                # pads 6 and 7 (F, G): never written by Pad Four, in any preset
 # Feedback round 4: fixed pad slots (pad n = Num n-1). top row 1 2 3 4, bottom row 5 6 7 8 on the FLX4
-SLOTS = {"Intro": (0,), "Fav": (1, 2), "Drop": (3, 7), "Outro": (4,)}
+# What a pad can hold in the layout editor. "Best" = the app picks a build, a break or a vocal entry.
+ROLES = ["Intro", "Drop 1", "Drop 2", "Drop 3", "Build 1", "Build 2", "Break 1", "Break 2", "Vocal", "Mix out",
+         "Outro", "Best", "Free"]
+DEFAULT_PADS = ["Intro", "Best", "Best", "Drop 1", "Outro", "Free", "Free", "Drop 2"]
+PADS = list(DEFAULT_PADS)     # the user's layout; config.load sets it
 FAV = ("Build", "Break", "Vocal in", "Vocal section")     # what may go on pads 2 / 3, best first
 BUILTIN = {
     LAYOUT: {"layout": True, "note": "Same pads on every track: 1 Intro, 2-3 Builds/Breaks, 4 Drop 1, "
@@ -62,6 +66,12 @@ class Candidate:
     first: bool = False       # the track's first section
 
 
+def clean_pads(pads) -> list[str] | None:
+    """Eight valid roles, or None."""
+    pads = list(pads or [])
+    return pads if len(pads) == 8 and all(p in ROLES for p in pads) else None
+
+
 def clean(spec: dict | None) -> dict:
     """A spec with only valid content (from the page, a TOML file or an old settings file)."""
     s = dict(spec or {})
@@ -77,7 +87,7 @@ def clean(spec: dict | None) -> dict:
     if s.get("layout"):
         out["layout"] = True
     if s.get("fav") is not None:
-        out["fav"] = [str(c) for c in s["fav"] if str(c).split("#")[0] in FAV][:2]
+        out["fav"] = [str(c) for c in s["fav"] if str(c).split("#")[0] in FAV][:8]
     for k in ("pads", "keep_free"):
         if s.get(k) is not None:
             out[k] = max(0, min(8, int(s[k])))
@@ -108,6 +118,8 @@ def resolve(run_preset: str | None, track: dict | None, user: dict | None = None
     else:
         s = dict(ps.get(run_preset or DEFAULT, ps[DEFAULT]))
     s.pop("note", None)
+    if s.get("layout") and PADS != DEFAULT_PADS:
+        s["slots"] = list(PADS)
     return s
 
 
@@ -163,33 +175,38 @@ def pick(cands: list[Candidate], spec: dict | None, n_pads: int, taken, bar: flo
 
 
 def slot_pick(cands: list[Candidate], spec: dict, free, taken, bar: float) -> list[tuple[int, Candidate]]:
-    """Feedback round 4: [(pad, candidate)] on the fixed slots. free: the pads the user has not used.
-    An empty slot stays empty; a slot pad holding the user's own cue is his (ours is not moved elsewhere)."""
-    free = set(free) - set(NEVER)
+    """[(pad, candidate)] for a layout: every pad has a role (ROLES). free: the pads the user has not used.
+    An empty slot stays empty; a pad holding the user's own cue is his (ours is not moved elsewhere)."""
+    slots = clean_pads(spec.get("slots")) or DEFAULT_PADS
+    free = set(free)
     by_t = lambda xs: sorted(xs, key=lambda c: c.time)
     mine = lambda c: any(abs(c.time - t) <= SAME + (bar if c.first else 0.0) for t in taken)
     real = [c for c in cands if c.ok and c.end is None]
     ok = [c for c in real if not mine(c)]
+    of = lambda t: by_t(c for c in real if c.type == t)
+    nth = lambda xs, n: xs[n - 1] if len(xs) >= n else None
+    drops = of("Drop")                     # Drop 2 stays Drop 2 even if Drop 1 is his
+
+    def before(d, lo):
+        return max((c for c in real if c.type == "Build" and lo < c.time < d.time - SAME), key=lambda c: c.time,
+                   default=None)
+    lead = [before(d, drops[i - 1].time if i else -1.0) for i, d in enumerate(drops[:2])]
+    point = {"Intro": next((c for c in real if c.type == "Intro" and c.first), None),
+             "Outro": next((c for c in reversed(real) if c.type == "Outro"), None),
+             "Drop 1": nth(drops, 1), "Drop 2": nth(drops, 2), "Drop 3": nth(drops, 3),
+             "Build 1": nth(lead, 1), "Build 2": nth(lead, 2), "Break 1": nth(of("Break"), 1),
+             "Break 2": nth(of("Break"), 2), "Vocal": nth(of("Vocal in"), 1), "Mix out": nth(of("Mix out"), 1)}
     out: list[tuple[int, Candidate]] = []
 
     def put(pad, c):                       # the slot of a point the user already marked stays empty
         if c is not None and pad in free and not mine(c):
             out.append((pad, c))
-
-    intro = next((c for c in real if c.type == "Intro" and c.first), None)
-    put(SLOTS["Intro"][0], intro)
-    outro = next((c for c in reversed(real) if c.type == "Outro"), None)
-    put(SLOTS["Outro"][0], outro)
-    drops = by_t(c for c in real if c.type == "Drop")     # Drop 2 stays Drop 2 even if Drop 1 is his
-    for pad, c in zip(SLOTS["Drop"], drops):
-        put(pad, c)
+    for pad, role in enumerate(slots):
+        put(pad, point.get(role))
     fixed = [c for pad, c in out]
 
-    # pads 2 / 3: Builds (the one right before Drop 1, then before Drop 2), Breaks, vocal entries
-    def before(d, lo):
-        return max((c for c in real if c.type == "Build" and lo < c.time < d.time - SAME), key=lambda c: c.time,
-                   default=None)
-    lead = [before(d, drops[i - 1].time if i else -1.0) for i, d in enumerate(drops[:2])]
+    # "Best" pads: Builds (the one right before Drop 1, then before Drop 2), Breaks, vocal entries
+    best = [pad for pad, role in enumerate(slots) if role == "Best"]
     if spec.get("fav") is not None:
         ids = spec["fav"]
         pool = sorted((c for c in cands if c.id in ids and c.end is None and not mine(c)), key=lambda c: ids.index(c.id))
@@ -197,23 +214,23 @@ def slot_pick(cands: list[Candidate], spec: dict, free, taken, bar: float) -> li
         rank = lambda c: (0 if c in lead and c is not None else 1, FAV.index(c.type), c.order, c.time)
         pool = sorted((c for c in ok if c.type in FAV), key=rank)
     favs: list[Candidate] = []
-    for c in pool:
+    for c in pool if best else []:
         twin = next((x for x in fixed + favs if abs(x.time - c.time) <= SAME), None)
         if twin is not None:
             if c.type in VOCAL and "+ Vocal in" not in twin.name and twin.type not in VOCAL:
                 twin.name = f"{twin.name} + Vocal in"       # one cue, both names
             continue
-        if len(favs) < 2:
+        if len(favs) < len(best):
             favs.append(c)
-    for pad, c in zip(SLOTS["Fav"], by_t(favs)):
+    for pad, c in zip(best, by_t(favs)):
         put(pad, c)
-    # a vocal entry exactly at a chosen point still joins its name, also when it was not needed for 2/3
+    # a vocal entry exactly at a chosen point still joins its name, also when it got no pad of its own
     for c in ok:
         if c.type in ("Vocal in",):
             twin = next((x for _, x in out if abs(x.time - c.time) <= SAME and x.type not in VOCAL), None)
             if twin is not None and "+ Vocal in" not in twin.name:
                 twin.name = f"{twin.name} + Vocal in"
-    return sorted(out)
+    return sorted(out, key=lambda x: x[0])
 
 
 def numbered(label: str, k: int, total: int) -> str:

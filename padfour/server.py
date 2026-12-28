@@ -18,7 +18,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import __version__, analysis, config, library, presets, rekordbox, viewer, workflow
+from . import __version__, analysis, config, finder, library, presets, rekordbox, viewer, workflow
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options
@@ -78,6 +78,7 @@ class Runner:
         s["preset"] = preset or presets.DEFAULT
         self.summary = s
         if not dry_run:
+            s["out"] = share_result(s["out"])
             workflow._dump(s, LAST())
 
     def _event(self, e):
@@ -203,6 +204,8 @@ def track_rows(cfg, xml, rb_tracks):
                                      "c": "rgb(%s,%s,%s)" % (m.get("Red", "120"), m.get("Green", "120"), m.get("Blue", "120"))}
                                     for m in (rb.user_marks if rb else []) if 0 <= int(m.get("Num", "-1")) < 8],
                          imported=cs == "imported",
+                         quick=bool(js and rb is not None and js.get("memory_all") and
+                                    js.get("heard") == workflow.audio_print(p, rb)),
                          playable=bool(js) and not js.get("refused") and
                          os.path.exists(os.path.join(workflow.OUT, page + ".wave"))))
     return rows
@@ -293,7 +296,7 @@ def state_json():
             playlists = _RB_CACHE["playlists"]
             t = os.path.getmtime(xml)
             xml_info = {"path": xml, "date": time.strftime("%a %d %b %Y, %H:%M", time.localtime(t)),
-                        "age_h": round((time.time() - t) / 3600, 1)}
+                        "t": t, "age_h": round((time.time() - t) / 3600, 1)}
         except Exception as e:
             warnings.append(f"could not read the XML: {e}")
     rows = track_rows(cfg, xml, rb_tracks)
@@ -321,7 +324,7 @@ def settings_json():
     return {"hot_max": analysis.HOT_MAX, "keep_free": analysis.PADS_FREE, "memory_max": analysis.MEMORY_MAX,
             "presets": presets.all_presets(config.user_presets(cfg)), "builtin": list(presets.BUILTIN),
             "types": presets.TYPES, "last_preset": workflow._load(workflow.PREFS, {}).get("run_preset") or presets.DEFAULT,
-            "slots": presets.SLOTS, "never": presets.NEVER,
+            "pads": list(presets.PADS), "default_pads": presets.DEFAULT_PADS,
             "sort_folders": config.sort_folders(cfg), "merges": config.sort_merges(cfg),
             "genre_playlists": lib.get("genre_playlists", True), "fill_tags": lib.get("fill_tags", True),
             "genre_model": G.available(),
@@ -391,6 +394,64 @@ def choose_folder():
     return p
 
 
+def connect(xml: str, folders: list[str] | None = None) -> dict:
+    """Use this export, and these music folders (None: keep the ones there are)."""
+    p = norm_path(xml)
+    if not finder.look_at(p):
+        raise ValueError("that file is not a rekordbox export")
+    if folders is not None:
+        ok = [f for f in folders if os.path.isdir(f) and norm_path(f) not in ("/", norm_path(finder.HOME))]
+        if not ok:
+            raise ValueError("choose at least one music folder")
+        cfg = config.read(None)
+        cfg.setdefault("library", {})["folders"] = ok
+        _write(cfg)
+    prefs = workflow._load(workflow.PREFS, {})
+    prefs["xml"] = p
+    workflow._dump(prefs, workflow.PREFS)
+    return {"ok": True}
+
+
+def find() -> dict:
+    now = _xml()
+    out = []
+    for x in finder.exports([os.path.dirname(now)] if now else []):
+        out.append(dict(x, when=finder.when(x["mtime"]), now=norm_path(x["path"]) == now))
+    return {"exports": out, "app": bool(finder.rekordbox_app())}
+
+
+def save_layout(pads: list) -> dict:
+    good = presets.clean_pads(pads)
+    if not good:
+        raise ValueError("a layout needs eight pads")
+    if all(p == "Free" for p in good):
+        raise ValueError("every pad is free: give at least one something to do")
+    cfg = config.read(None)
+    if good == presets.DEFAULT_PADS:
+        cfg.pop("layout", None)
+    else:
+        cfg["layout"] = {"pads": good}
+    _write(cfg)
+    return settings_json()
+
+
+SHARED = os.path.join(finder.HOME, "Music", "Pad Four")
+
+
+def share_result(src: str) -> str:
+    """rekordbox can't easily be pointed at a file in the hidden Library folder: keep a copy in Music."""
+    import shutil
+    try:
+        os.makedirs(SHARED, exist_ok=True)
+        dst = os.path.join(SHARED, os.path.basename(src))
+        shutil.copyfile(src, dst + ".tmp")
+        os.replace(dst + ".tmp", dst)
+        return dst
+    except OSError:
+        log().exception("no copy in Music")
+        return src
+
+
 def update(d: dict) -> dict:
     """The few settings the app shows."""
     cfg = config.read(None)
@@ -403,17 +464,15 @@ def update(d: dict) -> dict:
 
 
 def choose_xml():
-    """Native file dialog (AppleScript), offline."""
-    r = subprocess.run(["osascript", "-e", 'POSIX path of (choose file with prompt "Choose your exported '
-                        'rekordbox collection XML" of type {"public.xml", "xml"} default location '
-                        '(path to music folder))'], capture_output=True, text=True)
+    """Native file dialog. Only looks: connect() makes the choice stick."""
+    r = subprocess.run(["osascript", "-e", 'POSIX path of (choose file with prompt "Choose your rekordbox '
+                        'export" of type {"public.xml", "xml"})'], capture_output=True, text=True)
     p = r.stdout.strip()
-    if p and os.path.exists(p):
-        prefs = workflow._load(workflow.PREFS, {})
-        prefs["xml"] = norm_path(p)
-        workflow._dump(prefs, workflow.PREFS)
-        return p
-    return None
+    if not p:
+        return None
+    if not finder.look_at(p):
+        raise ValueError("that file is not a rekordbox export")
+    return norm_path(p)
 
 
 # --------------------------------------------------------------------------- HTTP
@@ -458,6 +517,11 @@ class Handler(BaseHTTPRequestHandler):
                                         "summary": RUN.summary, "error": RUN.error, "kind": RUN.kind})
             if u.path == "/api/track":
                 return self._send(200, track_detail(q.get("path", [""])[0]))
+            if u.path == "/api/find":
+                return self._send(200, find())
+            if u.path == "/api/folders":
+                p = norm_path(q.get("xml", [""])[0])
+                return self._send(200, {"folders": finder.music_folders(p) if finder.look_at(p) else []})
             if u.path == "/api/player":
                 return self._send(200, player(q.get("path", [""])[0]))
             if u.path == "/font.woff2":
@@ -525,12 +589,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, save_track(d.get("path", ""), d.get("setting"), d.get("genre")))
             if u.path == "/api/choose-xml":
                 return self._send(200, {"path": choose_xml()})
+            if u.path == "/api/connect":
+                return self._send(200, connect(d.get("xml", ""), d.get("folders")))
+            if u.path == "/api/layout":
+                return self._send(200, save_layout(d.get("pads")))
+            if u.path == "/api/open-rekordbox":
+                app = finder.rekordbox_app()
+                if app:
+                    subprocess.run(["open", app])
+                return self._send(200, {"ok": bool(app)})
             if u.path == "/api/choose-folder":
                 return self._send(200, {"path": choose_folder()})
             if u.path == "/api/open":
                 cfg = config.load(None)
                 target = {"dj": config.library_folders(cfg)[0],
-                          "out": workflow.OUT,
+                          "out": SHARED if os.path.isdir(SHARED) else workflow.OUT,
                           "backups": workflow.BACKUPS, "logs": workflow.LOG_DIR}.get(d.get("what"))
                 if target:
                     os.makedirs(target, exist_ok=True)

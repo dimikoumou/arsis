@@ -78,6 +78,17 @@ def process(path: str, rb, opt: Options, spec: dict | None = None) -> Analysis:
             clean_working(opt.cache, path)
 
 
+def again(a: Analysis, rb, spec: dict | None) -> Analysis:
+    """Cue an analysed track again from its saved points (another layout, other picks, new cues of yours)."""
+    from .analysis import cue_again
+    from .key import camelot_of
+    cue_again(a, [p for p in range(8) if p not in rb.user_pads], rb.user_hot_times, rb.user_memory, spec)
+    if rb.tonality:
+        a.key, a.camelot = rb.tonality, camelot_of(rb.tonality)
+    a.flags = [f for f in a.flags if not f.startswith(safety.PAD_FLAGS)] + safety.pad_flags(a)
+    return a
+
+
 def _process(path: str, rb, opt: Options, spec: dict | None = None) -> Analysis:
     """Raises Skip when the track must not be written at all. spec: which points get pads (presets.py)."""
     dur = duration_of(path)

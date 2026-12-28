@@ -91,6 +91,7 @@ class Analysis:
     refused: str | None = None        # why Pad Four wrote no cues for this track
     confidence: dict = field(default_factory=dict)  # per-aspect numbers behind the flags
     candidates: list = field(default_factory=list)  # every point that can get a pad (presets.Candidate)
+    memory_all: list = field(default_factory=list)  # every memory cue before the limit, to cue again without listening
     vocal_style: str = ""             # "festival" (vocals in breaks/builds) | "vocal" (in the drops) | ""
     novelty: np.ndarray | None = None
     ssm: np.ndarray | None = None
@@ -111,6 +112,7 @@ class Analysis:
             "beat_clarity": self.beat_clarity, "flags": self.flags, "refused": self.refused,
             "confidence": self.confidence,
             "candidates": [asdict(c) for c in self.candidates], "vocal_style": self.vocal_style,
+            "memory_all": self.memory_all,
         }
 
 
@@ -603,6 +605,23 @@ MIX_OUT_BARS = 16    # the mix-out phrase length
 SHORT_OUTRO = 16     # an Outro shorter than this gets a "Mix out" cue
 
 
+def cue_again(a: Analysis, pads, taken, user_memory: int, spec) -> None:
+    """Other pads, a new layout or new cues of the user's own on a track that was analysed before: the
+    points are all saved, so nothing has to be listened to again."""
+    bar = a.grid.bar_period
+    mem = []
+    for m in a.memory_all:
+        c = Cue(time=m["time"], name=m["name"], label=m["label"], hot=None, conf=m["conf"], end=m["end"])
+        c.rank = m["rank"]
+        if "section" in m:
+            c.section, c.title = m["section"], m["title"]
+        mem.append(c)
+    a.cues = cap_memory(hot_cues(a.candidates, pads, taken, bar, spec) + mem, a.sections, MEMORY_MAX - user_memory)
+    shaky = a.confidence.get("shaky_drops", [])
+    if "shaky_drops" in a.confidence and a.backend.endswith("rules-labels"):
+        a.confidence["labels_stable"] = not any(c.time in shaky for c in a.cues if c.hot is not None and c.label == "Drop")
+
+
 def mix_out_bar(sections: list[Section], bar_db: np.ndarray, first_bar: int = 0):
     """Start bar of the last full MIX_OUT_BARS phrase before the volume drop, or None.
 
@@ -932,22 +951,27 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
         mem_cue(t_of(mo[0]), "Mix out", "Outro", 1065)   # with the strong points: Outro 70 > it > Break 60
         extra.append(Candidate("Mix out#1", "Mix out", t_of(mo[0]), "Mix out", "Outro", bars=MIX_OUT_BARS))
     cands = section_candidates(cue_secs, bar, strength, soft)
-    cues = hot_cues(cands + extra, pads, taken, bar, spec) + memory_cues(cue_secs, cands, strength) + extra_mem
+    mem = memory_cues(cue_secs, cands, strength) + extra_mem
+    first_sec = len(sections) - len(cue_secs)
+    memory_all = [dict(asdict(c), rank=c.rank, **({"section": c.section + first_sec, "title": c.title}
+                                                  if hasattr(c, "section") else {})) for c in mem]
+    cues = hot_cues(cands + extra, pads, taken, bar, spec) + mem
+    shaky = []
     if stems is not None:    # only a doubt that would move a Drop PAD counts (Feedback round 2, item 3)
         at = {round(t_of(b_), 3): b_ for b_ in bounds}
-        doubt = [c.name for c in cues if c.hot is not None and c.label == "Drop"
-                 and not all(any(abs(at.get(c.time, -9) - x) <= 1 for x in o) for o in others)]
-        label_stable = not doubt
+        shaky = [round(c.time, 3) for c in cands if c.type == "Drop"
+                 and not all(any(abs(at.get(round(c.time, 3), -9) - x) <= 1 for x in o) for o in others)]
+        label_stable = not any(c.time in shaky for c in cues if c.hot is not None and c.label == "Drop")
 
     cues = cap_memory(cues, cue_secs, MEMORY_MAX - user_memory)
 
     return Analysis(path=path, duration=round(duration, 3), grid=grid, n_bars=len(bar_times),
                     bar_times=[round(float(t), 3) for t in bar_times], sections=sections, cues=cues,
                     phrase_phase=phi, novelty=nov, ssm=ssm, bar_feats=F, vocals=vocal_runs,
-                    candidates=cands + extra, vocal_style=vocal_style(cue_secs, vocal_runs),
+                    candidates=cands + extra, memory_all=memory_all, vocal_style=vocal_style(cue_secs, vocal_runs),
                     key=key_name, camelot=cam, key_margin=round(float(margin), 3), beat_clarity=clarity,
                     confidence={"grid_drift_ms": drift, "other_tempo": other_tempo,
                                 "near_bpm": near_bpm, "near_clarity": near_clarity,
-                                "drop_guess": drop_guess, "labels_stable": label_stable if (external is None or external.labels == "rules") else True, **({"rules_agreement": boundary_agreement(
+                                "drop_guess": drop_guess, "shaky_drops": shaky, "labels_stable": label_stable if (external is None or external.labels == "rules") else True, **({"rules_agreement": boundary_agreement(
                         bounds[1:-1], rules_bounds[1:-1])} if external is not None else {})},
                     backend="rules" if external is None else f"{external.source}+{external.labels}-labels")

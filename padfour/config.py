@@ -44,7 +44,7 @@ import os
 import re
 import tomllib
 
-from . import analysis, rekordbox
+from . import analysis, presets, rekordbox
 
 from .brand import DATA  # noqa: E402
 
@@ -69,6 +69,7 @@ def reset() -> None:
     rekordbox.COLORS.clear(); rekordbox.COLORS.update(co)
     analysis.HOT_LABELS, analysis.HOT_MAX, analysis.PADS_FREE, analysis.MEMORY_MAX = hl, hm, pf, mm
     rekordbox.MARKER = mk
+    presets.PADS[:] = presets.DEFAULT_PADS
 
 
 def resolve(path: str | None = None) -> str | None:
@@ -165,6 +166,7 @@ def load(path: str | None = None) -> dict:
         rekordbox.MARKER = m
     analysis._PRIORITY.update({k: int(v) for k, v in cfg.get("priority", {}).items()})
     rekordbox.COLORS.update({k: tuple(int(c) for c in v) for k, v in cfg.get("colors", {}).items()})
+    presets.PADS[:] = presets.clean_pads(cfg.get("layout", {}).get("pads")) or presets.DEFAULT_PADS
     hc = cfg.get("hot_cues", {})
     if "labels" in hc:
         analysis.HOT_LABELS = set(hc["labels"])

@@ -86,14 +86,23 @@ def assess(a, rb=None, ai_grid=None) -> tuple[str | None, list[str]]:
             if off_beats != 0 and abs(off - round(off)) < 0.25:
                 flags.append(f"downbeat: allin1 puts beat 1 {off_beats} beat(s) after rekordbox's "
                              f"(check the grid's bar lines in rekordbox)")
-    if conf.get("labels_stable") is False:
-        flags.append("unsure where the drop is: check the Drop pads")
     if conf.get("drop_guess"):
         flags.append("the beat never drops out: the Drop pad is a guess (biggest change in the arrangement)")
+    return None, flags + pad_flags(a)
+
+
+PAD_FLAGS = ("unsure where the drop is", "weak boundary under", "no hot cues found")
+
+
+def pad_flags(a) -> list[str]:
+    """The doubts that depend on which points got a pad."""
+    flags = []
+    if a.confidence.get("labels_stable") is False:
+        flags.append("unsure where the drop is: check the Drop pads")
     weak = [c for c in a.cues if c.hot is not None and c.label in ("Drop", "Build", "Break")
             and c.conf is not None and c.conf < WEAK_CUE]
     if weak:
         flags.append("weak boundary under " + ", ".join(c.name for c in weak))
     if not any(c.hot is not None for c in a.cues):
         flags.append("no hot cues found")
-    return None, flags
+    return flags
