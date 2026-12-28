@@ -183,7 +183,7 @@ const at=t=>P&&(P.sections.find(s=>t<s.end)||P.sections.at(-1));
 let lit='';function light(t){const s=at(t);if(!s||s.label+s.start===lit)return;lit=s.label+s.start;lamp(s.label)}
 let base=null,nowPad=-1;
 /* the record: the same one as on the website (vinyl.js) */
-const V=(()=>{try{return Vinyl($('disc'),{font:'Mona',dpr:2})}catch(e){console.warn(e);return null}})();
+const V=(()=>{try{return Vinyl($('disc'),{font:'Mona'})}catch(e){console.warn(e);return null}})();
 function rings(){if(!V)return;const c=$('disc');V.shift=[c.clientWidth/c.clientHeight*-.055,-.23];V.fov=.64;idle=0;if(P)V.song({duration:P.duration,sections:P.sections,amp:W.amp,low:W.low},cur.title,cur.bpm?Math.round(cur.bpm*10)/10+' BPM':'');else V.song({duration:1,sections:[{start:0,end:.5,label:'Groove'},{start:.5,end:1,label:'Groove'}],amp:[150],low:[150]},$('brand').textContent,'')}
 let idle=0;
 let turn=0,rpm=0,then=0;
@@ -202,7 +202,7 @@ $('wave').onpointerdown=e=>{if(!P)return;const go=v=>{au.currentTime=Math.max(0,
 addEventListener('resize',wave);document.fonts.load('600 90px Mona').then(wave);
 (function loop(now=0){requestAnimationFrame(loop);const dt=Math.min(.1,(now-then)/1000);then=now;const go=P&&!au.paused;rpm+=((go?200:0)-rpm)*Math.min(1,dt*(go?3:2));if(!still)turn=(turn+rpm*dt)%360;const was=lvl;lvl+=((go?goal:.42)-lvl)*(still?1:.06);let beat=0;
  if(go){light(au.currentTime);paint();if(!still&&P.bpm){const b=((au.currentTime-P.first)*P.bpm/60)%1;beat=Math.max(0,1-(b<0?b+1:b)*2.2)}}
- if(go||rpm>.4||Math.abs(lvl-was)>.0005)idle=0;else if(idle++>2)return;if(V&&!document.hidden){V.draw({turn:turn+18,pos:P?au.currentTime/P.duration:0,lvl,beat,acc:tint});go&&V.pace(dt)}})();
+ const busy=go||rpm>.4||Math.abs(lvl-was)>.0005;if(busy)idle=0;else if(idle++)return;if(V&&!document.hidden){V.draw({turn:turn+18,pos:P?au.currentTime/P.duration:0,lvl,beat,acc:tint,best:!busy});go&&V.pace(dt)}})();
 au.onseeked=paint;
 
 /* sheets */
