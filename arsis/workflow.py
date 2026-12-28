@@ -291,10 +291,25 @@ def backup(paths: list[str], dest: str | None = None, keep: int = KEEP_BACKUPS) 
     return out
 
 
-def xml_freshness(xml: str, tracks: list[str]) -> list[str]:
-    """Warnings if the exported XML is probably stale."""
+RB_DB = os.path.expanduser("~/Library/Pioneer/rekordbox/master.db")     # only its date is looked at
+
+
+def _rb_touched() -> float:
+    """When rekordbox last wrote to its database (0: not known)."""
+    return max((os.path.getmtime(p) for p in (RB_DB, RB_DB + "-wal") if os.path.exists(p)), default=0.0)
+
+
+def xml_freshness(xml: str, tracks: list[str], last_run: float = 0.0) -> list[str]:
+    """Warnings if the exported XML is probably stale. An import brings back the cues as they were in the
+    export: anything set in rekordbox after it would be lost. last_run: when Arsis.xml was last written."""
     w = []
     t = os.path.getmtime(xml)
+    rb = _rb_touched()
+    if rb > t + 120:
+        w.append("rekordbox has changed since this export: cues you set there since then would be lost on import. "
+                 "Export again (File > Export Collection in xml format)")
+    elif not rb and last_run > t:                # can't tell: an import may have happened in between
+        w.append("you already used this export: if you imported or changed cues since then, export again")
     newest = max((os.path.getmtime(p) for p in tracks if os.path.exists(p)), default=0)
     if newest > t:
         w.append("the XML is older than your newest track: export it again from rekordbox")
@@ -303,6 +318,13 @@ def xml_freshness(xml: str, tracks: list[str]) -> list[str]:
         w.append(f"the XML was exported {days:.0f} day(s) ago: cues you set in rekordbox since then "
                  f"would be lost on import. Export a fresh one (File > Export Collection in xml format)")
     return w
+
+
+def last_written(out_dir: str) -> float:
+    try:
+        return float(_load(os.path.join(out_dir, "written.json"), {}).get("at", 0))
+    except (TypeError, ValueError, AttributeError):
+        return 0.0
 
 
 def describe(a, rb) -> str:
@@ -413,7 +435,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
             if within(p, roots) and any(within(p, [norm_path(f)]) for f in folders) and not os.path.exists(p) \
                     and p not in moved_to.values():
                 summary["skipped"].append((p, "file not found (moved, renamed or deleted?)"))
-    summary["warnings"] += xml_freshness(xml, files)
+    summary["warnings"] += xml_freshness(xml, files, last_written(out_dir))
 
     todo, ready = [], []
     for p in files:
@@ -461,15 +483,6 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
                 todo.append((p, spec))
         else:
             summary["unchanged"] += 1
-    if only:                                       # keep what the last run wrote and nobody imported yet
-        for p, st in sorted(state.items()):
-            rb = rb_tracks.get(p)
-            if p in only or rb is None or not isinstance(st, dict) or not os.path.exists(p) or not within(p, roots):
-                continue
-            cs = cue_status(rb, st)
-            js = _load(os.path.join(out_dir, hist.page(p) + ".json"), None) or {}
-            if cs in ("", "old", "redo") and js.get("fp") and js["fp"] == st.get("fp") == _fp_as(p, rb, rules, settings, cs):
-                ready.append((p, js))
     say({"type": "start", "todo": [os.path.basename(p) for p, _ in todo], "total": len(todo)})
 
     results, specs = [], {}
@@ -485,6 +498,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
                 and js["fp"] == fingerprint(p, rb, rules, (settings.get(p) or {}).get("cues")):
             ready.append((p, js))
             continue
+        hist.identify([p])
         song = hist.ids.get(p, {}).get("id") or p
         if not dry_run and not licence.may(song):          # the free songs are used up
             summary["locked"].append(p)
@@ -524,6 +538,18 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
         if not dry_run:
             mine = (settings.get(p) or {}).get("cues")
             _write_track_pages(a, out_dir, rb, hist.page(p), fingerprint(p, rb, rules, mine), spec)
+    # the file is written new every time: songs finished earlier that nobody imported yet stay in it, whatever
+    # this run was about (one song, another playlist, or stopped half-way)
+    have = {norm_path(a.path) for a in results} | {p for p, _ in ready} | set(only or [])
+    for p, st in sorted(state.items()):
+        rb = rb_tracks.get(p)
+        if p in have or rb is None or not isinstance(st, dict) or st.get("wrote") != "cues" \
+                or not os.path.exists(p) or not within(p, roots):
+            continue
+        cs = cue_status(rb, st)
+        js = _load(os.path.join(out_dir, hist.page(p) + ".json"), None) or {}
+        if cs in ("", "old", "redo") and js.get("fp") and js["fp"] == st.get("fp") == _fp_as(p, rb, rules, settings, cs):
+            ready.append((p, js))
     for p, js in ready:
         a = _from_json(js)
         a.path = p
@@ -591,6 +617,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     # always rewritten, even with no tracks: an old Arsis.xml left in rekordbox's xml view could
     # otherwise be imported again and undo cues set since
     write_xml(results, out, existing=rb_tracks, fills=fills, as_is=as_is, trees=trees)
+    _dump({"at": time.time()}, os.path.join(out_dir, "written.json"))
     for a in results:
         p = norm_path(a.path)
         rb = rb_tracks[p]

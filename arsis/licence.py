@@ -56,23 +56,31 @@ def _write(name: str, obj) -> None:
 
 
 def _machine() -> str:
+    """This Mac's hardware id. Asked twice before giving up; "" when macOS doesn't say."""
+    return _hardware() or _hardware()
+
+
+def _hardware() -> str:
     try:
         out = subprocess.run(["/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True,
                              text=True, timeout=5).stdout
         return out.split('"IOPlatformUUID" = "')[1].split('"')[0]
     except (OSError, IndexError, subprocess.SubprocessError):
-        return "unknown"
+        return ""
 
 
-def _seal(key: str) -> str:
-    return hashlib.sha256(f"arsis|{key}|{_machine()}".encode()).hexdigest()
+def _seal(key: str, machine: str) -> str:
+    return hashlib.sha256(f"arsis|{key}|{machine}".encode()).hexdigest()
 
 
 def licensed() -> bool:
     if developer():
         return True
     d = _read("licence.json", {})
-    return bool(d.get("key")) and d.get("seal") == _seal(d["key"])
+    if not d.get("key"):
+        return False
+    here = _machine()
+    return not here or d.get("seal") == _seal(d["key"], here)        # never lock a buyer out over a hiccup
 
 
 # --- the free songs. Counted by content id where there is one, so a renamed file is not a new song
@@ -146,8 +154,14 @@ def activate(key: str) -> dict:
     if int(_check(key, False).get("uses") or 0) >= MACS:
         raise Refused(f"This key is already used on {MACS} Macs. " +
                       (f"Write to {SHOP['support_email']} and we’ll sort it out." if SHOP["support_email"] else ""))
-    _check(key, True)
-    _write("licence.json", {"key": key, "seal": _seal(key), "checked": time.time()})
+    here = _machine()
+    if not here:
+        raise Refused("macOS didn’t answer a question about this Mac. Restart it and try again.")
+    try:
+        _check(key, True)                        # counts this Mac
+    except Refused:                              # the key is good (see above): a lost answer must not cost a try
+        pass
+    _write("licence.json", {"key": key, "seal": _seal(key, here), "checked": time.time()})
     return status()
 
 

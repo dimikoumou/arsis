@@ -3,6 +3,7 @@
 # Needs once: Apple's command line tools (xcode-select --install) and uv. Internet for the libraries.
 set -euo pipefail
 cd "$(dirname "$0")"
+export MACOSX_DEPLOYMENT_TARGET=14.0               # everything inside must run on macOS 14, whatever this Mac has
 APP_NAME="Arsis"; BUNDLE_ID="app.arsis"; DIR="$PWD"
 [[ -f arsis/brand.py && -f requirements.lock ]] || { echo "Keep this file in the Arsis folder."; exit 1; }
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
@@ -23,7 +24,7 @@ PY="$E/python/bin/python3"
 find "$E/python/lib" -name EXTERNALLY-MANAGED -type f -delete
 
 echo "2/5  Libraries"
-uv pip install -q --python "$PY" --no-deps -r requirements.lock
+uv pip install -q --python "$PY" --python-platform aarch64-apple-darwin --only-binary :all: --no-deps -r requirements.lock
 SP="$E/python/lib/python3.12/site-packages"
 # parts of Python the app never uses
 find "${E:?}/python/lib" -maxdepth 1 \( -name 'tcl*' -o -name 'tk*' -o -name 'itcl*' -o -name 'thread2*' \) -prune -exec find {} -delete \;
@@ -31,7 +32,7 @@ for d in idlelib tkinter turtledemo ensurepip; do if [[ -d "${E:?}/python/lib/py
 "$PY" credits.py "$SP" "$E/CREDITS.txt"
 
 echo "3/5  Audio converter"
-FF="$B/ffmpeg-n7.1"
+FF="$B/ffmpeg-n7.1-macos14"
 if [[ ! -x "$FF/ffprobe" ]]; then
   [[ -d "$FF" ]] || git clone -q --depth 1 -b n7.1 https://github.com/FFmpeg/FFmpeg "$FF"
   ( cd "$FF" && ./configure --disable-everything --disable-autodetect --disable-doc --disable-network --disable-ffplay \
@@ -41,10 +42,13 @@ if [[ ! -x "$FF/ffprobe" ]]; then
     --enable-filter=aresample,aformat,anull,atrim > configure.log && make -j8 > make.log 2>&1 )
 fi
 cp "$FF/ffmpeg" "$FF/ffprobe" "$E/bin/"
+"$E/bin/ffmpeg" -hide_banner -version | head -1 | sed 's/^/     /'
+MIN="$(vtool -show-build "$E/bin/ffmpeg" 2>/dev/null | awk '/minos/{print $2; exit}')"
+case "$MIN" in 14*|13*|12*|11*|"") ;; *) echo "The audio converter needs macOS $MIN, but the app promises 14."; exit 1;; esac
 
 echo "4/5  App"
 cp -R arsis LICENSES.md "$E/app/"
-find "${E:?}" -name '*.pyc' -type f -delete
+"$PY" -m compileall -q -f --invalidation-mode unchecked-hash "$E/app" "$E/python/lib/python3.12" >/dev/null || true    # a quick start
 cp mac/AppIcon.icns "$E/CREDITS.txt" "$R/"
 swiftc -O mac/main.swift -o "$APP/Contents/MacOS/$APP_NAME" -target arm64-apple-macos14.0 -framework Cocoa -framework WebKit
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -66,7 +70,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 # On this Mac the app runs the code of this folder, so updates need no new build. Never in a copy for customers.
 if [[ "${ARSIS_RELEASE:-}" != 1 ]]; then plutil -insert ArsisProject -string "$DIR" "$APP/Contents/Info.plist"; fi
-sign() { codesign --force --timestamp --options runtime --entitlements mac/entitlements.plist -s "$ARSIS_SIGN" "$@" 2>&1 | grep -v "replacing existing signature" || true; }
+sign() { local out; if ! out="$(codesign --force --timestamp --options runtime --entitlements mac/entitlements.plist -s "$ARSIS_SIGN" "$@" 2>&1)"; then echo "$out"; echo "Signing failed: $1"; return 1; fi; }
 if [[ -n "${ARSIS_SIGN:-}" ]]; then                # for customers: every program inside is signed, then the app
   while IFS= read -r f; do if file -b "$f" | grep -q Mach-O; then sign "$f"; fi; done < <(find "$E" -type f \( -name '*.so' -o -name '*.dylib' -o -perm +111 \))
   sign "$APP"; codesign --verify --deep --strict "$APP"

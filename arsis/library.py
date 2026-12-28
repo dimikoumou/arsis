@@ -75,6 +75,18 @@ class History:
             if d or os.path.exists(f):
                 dump(d, f)
 
+    def unknown(self, files: list[str]) -> int:
+        """How many files have no up-to-date id yet."""
+        n = 0
+        for p in files:
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            k = self.ids.get(p)
+            n += not k or k["size"] != st.st_size or k["mtime"] != int(st.st_mtime)
+        return n
+
     def identify(self, files: list[str]) -> None:
         """Make sure every file has an up-to-date id (cached by size + mtime)."""
         todo = []
@@ -98,7 +110,10 @@ class History:
     def sync(self, files: list[str], sizes: dict | None = None) -> list[tuple[str, str]]:
         """files: the audio files that exist now. History of a file that is gone goes to the same audio at
         its new place. sizes: rekordbox's file size per (old) path, for files moved before they had an id."""
-        self.identify(files)
+        # on a big new library only the files whose history could have moved matter; the rest get their id later
+        gone = any(os.path.isabs(o) and not os.path.exists(o) for o in self.keys())
+        if gone or self.unknown(files) <= 200:
+            self.identify(files)
         by_id: dict[str, list] = {}
         for p in files:
             if p in self.ids:

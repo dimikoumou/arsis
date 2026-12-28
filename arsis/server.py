@@ -23,7 +23,7 @@ from . import __version__, analysis, config, finder, library, licence, presets, 
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, again
-from .rekordbox import norm_path, playlist_names, read_tracks
+from .rekordbox import norm_path, read_tracks
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAST = lambda: os.path.join(workflow.OUT, "last_run.json")   # noqa: E731
@@ -102,6 +102,9 @@ def _xml():
 def _history(files, rb_tracks):
     """Per-track history, following files that were moved (not while a job runs: it owns the files)."""
     h = workflow.open_history(workflow.OUT)
+    if h.unknown(files) > 40:                # a big library, first time: don't make the window wait
+        _identify_later(files)
+        return h
     if BUSY.acquire(blocking=False):
         try:
             moved = h.sync(files, workflow._sizes(rb_tracks))
@@ -110,6 +113,31 @@ def _history(files, rb_tracks):
         finally:
             BUSY.release()
     return h
+
+
+_IDENTIFYING = threading.Event()
+
+
+def _identify_later(files) -> None:
+    """Fingerprint the audio files a few at a time, so that a run can start in between."""
+    if _IDENTIFYING.is_set():
+        return
+    _IDENTIFYING.set()
+
+    def go():
+        try:
+            for i in range(0, len(files), 16):
+                with BUSY:
+                    h = workflow.open_history(workflow.OUT)
+                    if h.unknown(files[i:i + 16]):
+                        h.identify(files[i:i + 16])
+                        h.save()
+                time.sleep(0.05)
+        except Exception:
+            log().exception("identifying files")
+        finally:
+            _IDENTIFYING.clear()
+    threading.Thread(target=go, daemon=True).start()
 
 
 def candidates_of(js: dict) -> list[dict]:
@@ -293,7 +321,7 @@ def _rb_tracks_cached(xml: str) -> dict:
     key = (xml, os.path.getmtime(xml), os.path.getsize(xml))
     if _RB_CACHE.get("key") != key:
         _RB_CACHE.clear()
-        _RB_CACHE.update(key=key, tracks=read_tracks(xml), playlists=playlist_names(xml))
+        _RB_CACHE.update(key=key, tracks=read_tracks(xml), playlists=(pl := rekordbox.all_playlists(xml)) and list(pl), in_pl=pl)
     # which cues are ours can change with every run, the XML does not
     rekordbox.apply_ledger(_RB_CACHE["tracks"], workflow.known_cues(workflow.load_ledger(workflow.OUT)),
                            workflow._load(os.path.join(workflow.OUT, "legacy.json"), []),
@@ -324,13 +352,9 @@ def state_json():
             warnings.append(f"could not read the XML: {e}")
     rows = track_rows(cfg, xml, rb_tracks)
     if xml:
-        warnings += workflow.xml_freshness(xml, [r["path"] for r in rows])
+        warnings += workflow.xml_freshness(xml, [r["path"] for r in rows], workflow.last_written(workflow.OUT))
     roots = config.library_folders(cfg)
-    in_pl = {}
-    if xml:
-        for name in playlists:
-            ps = rekordbox.playlist_paths(xml, name) or []
-            in_pl[name] = [norm_path(p) for p in ps]
+    in_pl = _RB_CACHE.get("in_pl", {}) if xml_info else {}
     return {"version": __version__, "shop": licence.status(), "xml": xml_info, "warnings": warnings, "playlists": playlists,
             "playlist_tracks": in_pl, "roots": roots, "tracks": rows, "running": RUN.running,
             "last": workflow._load(LAST(), None),

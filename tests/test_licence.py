@@ -13,6 +13,7 @@ def customer(tmp_path, monkeypatch):
     monkeypatch.setattr(L, "DATA", str(tmp_path))
     monkeypatch.setitem(L.SHOP, "gumroad_product_id", "prod")
     monkeypatch.setattr(L, "FREE", 1)
+    monkeypatch.setattr(L, "_hardware", lambda: "this mac")
     return tmp_path
 
 
@@ -53,7 +54,7 @@ def test_a_copied_licence_file_does_not_work_on_another_mac(customer, monkeypatc
     shop(monkeypatch)
     L.activate("GOOD-1")
     assert L.licensed()
-    monkeypatch.setattr(L, "_machine", lambda: "other")
+    monkeypatch.setattr(L, "_hardware", lambda: "other")
     assert not L.licensed()
 
 

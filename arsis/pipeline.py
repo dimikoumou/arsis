@@ -48,7 +48,8 @@ def again(a: Analysis, rb, spec: dict | None) -> Analysis:
     """Cue an analysed track again from its saved points (another layout, other picks, new cues of yours)."""
     from .analysis import cue_again
     from .key import camelot_of
-    cue_again(a, [p for p in range(8) if p not in rb.user_pads], rb.user_hot_times, rb.user_memory, spec)
+    cue_again(a, [p for p in range(8) if p not in rb.user_pads], rb.user_hot_times, rb.user_memory, spec,
+              rb.user_memory_times)
     if rb.tonality:
         a.key, a.camelot = rb.tonality, camelot_of(rb.tonality)
     a.flags = [f for f in a.flags if not f.startswith(safety.PAD_FLAGS)] + safety.pad_flags(a, rb)
@@ -72,7 +73,8 @@ def process(path: str, rb, opt: Options, spec: dict | None = None) -> Analysis:
         return refused(path, dur, rb, reason)
     grid = dataclasses.replace(rb.grid) if rb is not None and rb.grid is not None else None
     a = analyze(path, grid=grid, w=opt.w, beta=opt.beta, pads=[p for p in range(8) if rb is None or p not in rb.user_pads],
-                taken=rb.user_hot_times if rb else (), user_memory=rb.user_memory if rb else 0, spec=spec)
+                taken=rb.user_hot_times if rb else (), user_memory=rb.user_memory if rb else 0, spec=spec,
+                memory_at=rb.user_memory_times if rb else ())
     if rb is not None and rb.tonality:        # rekordbox's key is the one written: show the same
         from .key import camelot_of
         a.key, a.camelot = rb.tonality, camelot_of(rb.tonality)

@@ -605,7 +605,12 @@ MIX_OUT_BARS = 16    # the mix-out phrase length
 SHORT_OUTRO = 16     # an Outro shorter than this gets a "Mix out" cue
 
 
-def cue_again(a: Analysis, pads, taken, user_memory: int, spec) -> None:
+def clear_of(cues: list, times) -> list:
+    """Without our memory cues that would sit on one of the user's own."""
+    return [c for c in cues if c.hot is not None or not any(abs(c.time - t) <= 0.05 for t in times)]
+
+
+def cue_again(a: Analysis, pads, taken, user_memory: int, spec, memory_at=()) -> None:
     """Other pads, a new layout or new cues of the user's own on a track that was analysed before: the
     points are all saved, so nothing has to be listened to again."""
     bar = a.grid.bar_period
@@ -616,7 +621,7 @@ def cue_again(a: Analysis, pads, taken, user_memory: int, spec) -> None:
         if "section" in m:
             c.section, c.title = m["section"], m["title"]
         mem.append(c)
-    a.cues = cap_memory(hot_cues(a.candidates, pads, taken, bar, spec) + mem, a.sections, MEMORY_MAX - user_memory)
+    a.cues = cap_memory(hot_cues(a.candidates, pads, taken, bar, spec) + clear_of(mem, memory_at), a.sections, MEMORY_MAX - user_memory)
     shaky = a.confidence.get("shaky_drops", [])
     if "shaky_drops" in a.confidence and a.backend.endswith("rules-labels"):
         a.confidence["labels_stable"] = not any(c.time in shaky for c in a.cues if c.hot is not None and c.label == "Drop")
@@ -813,7 +818,7 @@ def boundary_agreement(a: list, b: list, tol: int = 1) -> float:
 
 def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1.3,
             external: ExternalStructure | None = None, pads=range(8), taken=(),
-            detect_key: bool = True, user_memory: int = 0, spec: dict | None = None) -> Analysis:
+            detect_key: bool = True, user_memory: int = 0, spec: dict | None = None, memory_at=()) -> Analysis:
     """pads / taken: free hot-cue pads and the times of the user's own hot cues (see choose_cues).
     user_memory: how many memory cues the user already has (they share rekordbox's 10).
     spec: which points get pads (presets.py)."""
@@ -945,7 +950,7 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
                  and not all(any(abs(at.get(round(c.time, 3), -9) - x) <= 1 for x in o) for o in others)]
         label_stable = not any(c.time in shaky for c in cues if c.hot is not None and c.label == "Drop")
 
-    cues = cap_memory(cues, cue_secs, MEMORY_MAX - user_memory)
+    cues = cap_memory(clear_of(cues, memory_at), cue_secs, MEMORY_MAX - user_memory)
 
     return Analysis(path=path, duration=round(duration, 3), grid=grid, n_bars=len(bar_times),
                     bar_times=[round(float(t), 3) for t in bar_times], sections=sections, cues=cues,
@@ -954,6 +959,6 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
                     key=key_name, camelot=cam, key_margin=round(float(margin), 3), beat_clarity=clarity,
                     confidence={"grid_drift_ms": drift, "other_tempo": other_tempo,
                                 "near_bpm": near_bpm, "near_clarity": near_clarity,
-                                "drop_guess": drop_guess, "shaky_drops": shaky, "labels_stable": label_stable if (external is None or external.labels == "rules") else True, **({"rules_agreement": boundary_agreement(
+                                "first_bar": first_db_bar, "drop_guess": drop_guess, "shaky_drops": shaky, "labels_stable": label_stable if (external is None or external.labels == "rules") else True, **({"rules_agreement": boundary_agreement(
                         bounds[1:-1], rules_bounds[1:-1])} if external is not None else {})},
                     backend="own+rules-labels" if external is None else f"{external.source}+{external.labels}-labels")
