@@ -9,9 +9,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     var server: Process?
     var base: URL?
     var quitting = false
+    var launch = 0                    // counts engine starts, so an old start can't speak for a new one
+    var ready = false                 // the engine of this start has answered
+    var usingProject = false
+    var loadedStamp: Date?
 
     /// Everything the engine needs is inside the app: Python, libraries, models and the audio converter.
     var engine: String { Bundle.main.resourcePath! + "/engine" }
+
+    /// On the developer's Mac the build notes where the project is, and the app runs the code from there: an
+    /// update is live the next time the app is opened. Copies for customers have no such note.
+    var project: String? {
+        guard let p = Bundle.main.object(forInfoDictionaryKey: "ArsisProject") as? String, !p.isEmpty,
+              FileManager.default.fileExists(atPath: p + "/arsis/server.py") else { return nil }
+        return p
+    }
+
+    /// When the project's code was last changed.
+    func projectStamp() -> Date? {
+        guard let p = project else { return nil }
+        let fm = FileManager.default
+        var newest: Date?
+        for name in (try? fm.contentsOfDirectory(atPath: p + "/arsis")) ?? [] {
+            if name.hasPrefix(".") || name == "__pycache__" { continue }
+            guard let a = try? fm.attributesOfItem(atPath: p + "/arsis/" + name),
+                  let d = a[.modificationDate] as? Date else { continue }
+            if newest == nil || d > newest! { newest = d }
+        }
+        return newest
+    }
+
+    /// The app was already open and is clicked again: take an update, unless something is going on in it.
+    func applicationDidBecomeActive(_ note: Notification) { takeUpdate() }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        takeUpdate()
+        return true
+    }
+
+    func takeUpdate() {
+        guard ready, let now = projectStamp(), now != loadedStamp else { return }
+        let busy = "typeof S !== 'undefined' && (!S || S.running || $('dlg').open || !au.paused)"
+        web.evaluateJavaScript(busy) { [weak self] answer, _ in
+            guard let self = self, self.ready, (answer as? Bool) == false else { return }
+            self.stopServer()
+            self.showMessage("Updating", sub: "One moment.")
+            self.startServer(fromProject: true)
+        }
+    }
+
+    func stopServer() {
+        let old = server
+        server = nil                  // its end is expected: no message about it
+        ready = false
+        if let p = old, p.isRunning {
+            p.terminate()
+            p.waitUntilExit()
+        }
+    }
 
     func applicationDidFinishLaunching(_ note: Notification) {
         buildMenu()
@@ -47,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.center()
         window.makeKeyAndOrderFront(nil)
         showMessage("Opening", sub: "The first time takes a little longer.")
-        startServer()
+        startServer(fromProject: true)
     }
 
     func showMessage(_ title: String, sub: String) {
@@ -60,7 +115,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         web.loadHTMLString(html, baseURL: nil)
     }
 
-    func startServer() {
+    func startServer(fromProject: Bool) {
+        launch += 1
+        let me = launch
+        ready = false
+        let folder = fromProject ? project : nil
+        usingProject = folder != nil
+        loadedStamp = projectStamp()
         let fm = FileManager.default
         let py = engine + "/python/bin/python3"
         guard fm.isExecutableFile(atPath: py) else {
@@ -73,13 +134,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         if !fm.fileExists(atPath: logPath) { fm.createFile(atPath: logPath, contents: nil) }
         let log = FileHandle(forWritingAtPath: logPath)
         log?.seekToEndOfFile()
-        let portFile = NSTemporaryDirectory() + "arsis-\(ProcessInfo.processInfo.processIdentifier).port"
+        let portFile = NSTemporaryDirectory() + "arsis-\(ProcessInfo.processInfo.processIdentifier)-\(me).port"
         try? fm.removeItem(atPath: portFile)
 
         let p = Process()
         p.executableURL = URL(fileURLWithPath: py)
         p.arguments = ["-m", "arsis.server", "--port-file", portFile]
-        p.currentDirectoryURL = URL(fileURLWithPath: engine + "/app")
+        p.currentDirectoryURL = URL(fileURLWithPath: folder ?? engine + "/app")
         var env = ProcessInfo.processInfo.environment
         env["PYTHONUNBUFFERED"] = "1"
         env["HF_HUB_OFFLINE"] = "1"
@@ -97,8 +158,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         p.standardError = log
         p.terminationHandler = { [weak self] proc in
             DispatchQueue.main.async {
-                if self?.server === proc && self?.quitting == false {
-                    self?.showMessage("The app stopped working", sub: "Close the app and open it again. Details are in Library/Logs/Arsis.")
+                guard let self = self, self.server === proc, !self.quitting else { return }
+                if self.usingProject && !self.ready {          // a broken update: open the copy inside the app
+                    self.startServer(fromProject: false)
+                    let alert = NSAlert()
+                    alert.messageText = "The latest update didn’t start"
+                    alert.informativeText = "This is the version from your last build. Details are in Library/Logs/Arsis."
+                    alert.beginSheetModal(for: self.window, completionHandler: nil)
+                } else {
+                    self.showMessage("The app stopped working", sub: "Close the app and open it again. Details are in Library/Logs/Arsis.")
                 }
             }
         }
@@ -113,15 +181,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                    let port = Int(s.trimmingCharacters(in: .whitespacesAndNewlines)) {
                     let url = URL(string: "http://127.0.0.1:\(port)/")!
                     DispatchQueue.main.async {
-                        self?.base = url
-                        self?.web.load(URLRequest(url: url))
+                        guard let self = self, self.launch == me else { return }
+                        self.ready = true
+                        self.base = url
+                        self.web.load(URLRequest(url: url))
                     }
                     try? FileManager.default.removeItem(atPath: portFile)
                     return
                 }
                 Thread.sleep(forTimeInterval: 0.1)
             }
-            DispatchQueue.main.async { self?.showMessage("The app did not start", sub: "Details are in Library/Logs/Arsis.") }
+            DispatchQueue.main.async {
+                guard let self = self, self.launch == me, !self.ready else { return }
+                if self.usingProject {
+                    self.stopServer()
+                    self.startServer(fromProject: false)
+                    return
+                }
+                self.showMessage("The app did not start", sub: "Details are in Library/Logs/Arsis.")
+            }
         }
     }
 
@@ -144,10 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     func applicationWillTerminate(_ note: Notification) {
         quitting = true
-        if let p = server, p.isRunning {
-            p.terminate()
-            p.waitUntilExit()
-        }
+        stopServer()
     }
 
     @objc func reload() { if let b = base { web.load(URLRequest(url: b)) } }

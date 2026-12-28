@@ -86,6 +86,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST
+# On this Mac the app runs the code of this folder, so updates need no new build. Never in a copy for customers.
+if [[ "${ARSIS_RELEASE:-}" != 1 ]]; then plutil -insert ArsisProject -string "$DIR" "$APP/Contents/Info.plist"; fi
 codesign --force --deep -s - "$APP" 2>/dev/null
 
 echo "6/6  Checking it runs with nothing but itself"
@@ -96,6 +98,8 @@ echo "6/6  Checking it runs with nothing but itself"
 OUT="$DIR/dist/$APP_NAME.app"
 [[ -e "$OUT" ]] && mv "$OUT" "$WORK/previous.app"
 mv "$APP" "$OUT"
+# the app's old name: put it away, so only one icon is left
+if [[ -e "$DIR/dist/Pad Four.app" ]] && ! pgrep -f "Pad Four.app/Contents/MacOS" >/dev/null; then mv "$DIR/dist/Pad Four.app" "$WORK/"; fi
 echo ""
 echo "Done: $OUT ($(du -sh "$OUT" | cut -f1))"
 open -R "$OUT"

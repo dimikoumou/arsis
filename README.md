@@ -4,6 +4,8 @@ Sets hot cues for rekordbox so every track has the same pads. You choose the lay
 1 Intro, 2-3 best moments, 4 Drop 1, 5 Outro, 6-7 free, 8 Drop 2. Made from TrackSense 0.8.1, which stays untouched in its own folder.
 
 **Make the app:** double-click `Build Arsis.command`. It ends with a self-check, then shows `dist/Arsis.app`.
+The app then runs the code in this folder: after a change to `arsis/`, open it again (or click its icon) and it is there.
+Build again only when `mac/` or `requirements.lock` changes. For a copy to give away: `ARSIS_RELEASE=1 "./Build Arsis.command"`.
 Needs Apple's command line tools and uv (this Mac's TrackSense was set up with uv).
 
 - `arsis/page.html` the screen · `arsis/server.py` its local server · `arsis/workflow.py` a run
