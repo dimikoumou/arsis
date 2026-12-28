@@ -27,7 +27,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(workflow, "PREFS", str(tmp_path / "prefs.json"))
     monkeypatch.setattr(workflow, "BACKUPS", str(tmp_path / "backups"))
     cfg = tmp_path / "settings.toml"
-    cfg.write_text(f'[library]\nfolders = ["{F.LIB}"]\ngenre_playlists = true\nfill_tags = true\n')
+    cfg.write_text(f'[library]\nfolders = ["{F.LIB}"]\ngenre_playlists = true\nfill_tags = true\n[comments]\nwrite = true\n')
 
     class Env:
         root = tmp_path

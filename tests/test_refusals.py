@@ -20,7 +20,7 @@ def batch(info, tmp_path_factory):
     wf_prefs, wf_back = wf.PREFS, wf.BACKUPS
     wf.PREFS, wf.BACKUPS = str(d / "prefs.json"), str(d / "backups")
     cfg = d / "t.toml"
-    cfg.write_text(f'[library]\nfolders = ["{F.LIB}"]\n')
+    cfg.write_text(f'[library]\nfolders = ["{F.LIB}"]\n[comments]\nwrite = true\n')
     b = 60 / F.BPM
     tempos = {
         "Synth Tempo Change": [dict(Inizio="0.000", Bpm="126.00", Metro="4/4", Battito="1"),

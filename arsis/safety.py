@@ -72,6 +72,8 @@ def assess(a, rb=None) -> tuple[str | None, list[str]]:
         flags.append(f"beat drifts {drift:.0f} ms against rekordbox's grid (tempo not steady, or wrong BPM?)")
     if (conf.get("first_bar") or 0) > 8:
         flags.append("the beat grid starts late in the song: fix it in rekordbox, then export again")
+    if not any(s.label == "Drop" for s in a.sections):
+        flags.append("no clear drop in this song")
     if conf.get("drop_guess"):
         flags.append("the beat never drops out: the Drop pad is a guess (biggest change in the arrangement)")
     return None, flags + pad_flags(a)

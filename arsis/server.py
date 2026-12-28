@@ -369,7 +369,7 @@ def settings_json():
     config.load(None)
     cfg = config.read(None)
     lib = cfg.get("library", {})
-    return {"hot_max": analysis.HOT_MAX, "keep_free": analysis.PADS_FREE, "memory_max": analysis.MEMORY_MAX,
+    return {"hot_max": analysis.HOT_MAX, "keep_free": analysis.PADS_FREE, "memory_max": analysis.MEMORY_MAX, "comments": rekordbox.WRITE_COMMENTS,
             "presets": presets.all_presets(config.user_presets(cfg)), "builtin": list(presets.BUILTIN),
             "types": presets.TYPES, "last_preset": workflow._load(workflow.PREFS, {}).get("run_preset") or presets.DEFAULT,
             "pads": list(presets.PADS), "default_pads": presets.DEFAULT_PADS,
@@ -505,6 +505,8 @@ def update(d: dict) -> dict:
     cfg = config.read(None)
     if "folders" in d:
         cfg.setdefault("library", {})["folders"] = [str(f) for f in d["folders"] if str(f).strip()]
+    if "comments" in d:
+        cfg["comments"] = {"write": bool(d["comments"])}
     if "memory_max" in d:
         cfg["memory_cues"] = {"max": max(0, min(10, int(d["memory_max"])))}
     _write(cfg)
@@ -634,7 +636,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             d = self._body()
             if u.path == "/api/run":
-                only = [d["only"]] if d.get("only") else None
+                only = d.get("only") or None
+                only = [only] if isinstance(only, str) else only
                 ok = RUN.start(bool(d.get("dry_run")), d.get("playlist") or None, bool(d.get("all")),
                                d.get("preset") or None, only)
                 return self._send(200 if ok else 409, {"started": ok})

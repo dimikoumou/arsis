@@ -31,7 +31,7 @@ for payouts. Sort that out with them first, including who reports the income.
 5. **Website address (about $10 to $15 a year, or free).** A free address from the host works to start.
 6. **Fill in `arsis/shop.json`**: site, buy_url (Gumroad link), gumroad_product_id, support_email, seller (the name that
    sells it), download_url (from step 8). Or send me the values and I fill them in. None of them is a password.
-7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.3.0.dmg`.
+7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.3.1.dmg`.
 8. **Put the download online.** A public GitHub repository with only a README, then Releases, attach the .dmg. Free.
    Its link is download_url.
 9. **Put the website online.** Run `python3 site/build.py`, then drag the folder `site/public` onto app.netlify.com/drop.
@@ -44,7 +44,7 @@ $29 a sale. Gumroad takes 10% + $0.50 and card fees of about 2.9% + $0.30, so yo
 $5,000 is about **205 sales**. If 1 in 30 people who try it buys, that takes about 6,100 downloads. That "1 in 30" is
 my guess, not a fact. After the first 300 downloads you'll know the real number.
 
-Why $29: KimiCue, the closest one, sells for about $30 and only runs on Windows. Mixed In Key costs $58 and does much more.
+Why $29: KimiCue, the closest one, sells for about $30 (whop.com, December 2026) and only runs on Windows. Mixed In Key costs $58 and does much more.
 
 - Don't discount in the first month. You can lower a price later, but you can't easily raise it.
 - If many people try it and few buy, the free 20 may be too generous. Change `free_songs` to 10.

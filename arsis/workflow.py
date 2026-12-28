@@ -25,7 +25,7 @@ import shutil
 import sys
 import time
 
-from . import __version__, config, library, licence, presets
+from . import __version__, config, library, licence, presets, rekordbox
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, Skip, again, process
@@ -467,7 +467,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
                 state[p] = st
             continue
         if st.get("wrote") == "refused":
-            imported = CHECK in (rb.comments or "").split(" | ")
+            imported = not rekordbox.WRITE_COMMENTS or CHECK in (rb.comments or "").split(" | ")
         else:
             imported = cs == "imported"
         mine = (settings.get(p) or {}).get("cues")
@@ -616,7 +616,8 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     as_is = sorted({p for p in list(fills) + in_tree if p not in done})
     # always rewritten, even with no tracks: an old Arsis.xml left in rekordbox's xml view could
     # otherwise be imported again and undo cues set since
-    write_xml(results, out, existing=rb_tracks, fills=fills, as_is=as_is, trees=trees)
+    # a refused song only goes in for its "Check cues" note
+    write_xml([a for a in results if rekordbox.WRITE_COMMENTS or not a.refused], out, existing=rb_tracks, fills=fills, as_is=as_is, trees=trees)
     _dump({"at": time.time()}, os.path.join(out_dir, "written.json"))
     for a in results:
         p = norm_path(a.path)

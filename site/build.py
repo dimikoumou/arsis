@@ -56,7 +56,7 @@ V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["mac
 def nav(home):
     r = "" if home else "index.html"
     return (f'<nav aria-label="Main"><a class="brand" href="index.html">{LOGO}{NAME}</a><a class="x" href="{r}#how">How it works</a>'
-            f'<a href="{r}#price">Price</a><a class="x" href="help.html">Help</a></nav>')
+            f'<a href="{r}#price">Price</a><a href="help.html">Help</a></nav>')
 
 
 def page(title, desc, body, script="", home=False):

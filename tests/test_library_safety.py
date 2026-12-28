@@ -194,7 +194,8 @@ def test_damaged_ledger_stops_the_run(env, info):
         env.run(env.xml(info, include=[MAIN]))
 
 
-def test_comments_never_pile_up():
+def test_comments_never_pile_up(monkeypatch):
+    monkeypatch.setattr('arsis.rekordbox.WRITE_COMMENTS', True)
     c = comments_for("my comment | I8 G16 | Check cues", "I8 D16", False)
     assert c == "my comment | I8 D16"
     assert comments_for("", "I8", True) == f"I8 | {CHECK}"

@@ -4,13 +4,13 @@ HOME = """
 <header class="stage"><div class="glow" aria-hidden="true"><i></i><i></i></div>
 <div class="in">{nav}
 <div class="first"><div><h1>The drop is always on pad 4.</h1>
-<p class="lead">{name} listens to your tracks and sets the same rekordbox hot cues on every one. Your hands learn the pads once.</p>
-<div class="cta">{download}{buy}</div>
+<p class="lead">{name} listens to your tracks and sets the same rekordbox hot cues on every one. Your hands learn the pads once. If a song has no clear drop, it tells you.</p>
+<div class="cta">{download}{buy}<button class="btn" id="send" hidden>Send the link to my Mac</button></div>
 <p class="small">{free} songs free, no account needed. For Macs with an Apple chip.</p></div>
 <div><div class="box"><div class="pads" id="pads" role="group" aria-label="Pads of the demo song"></div>
 <div class="play"><button id="go" aria-label="Play the demo song"></button><p id="hint" role="status"></p></div></div></div></div></div>
 <div class="deck"><div class="disc" id="disc" aria-hidden="true"><canvas id="rings"></canvas><div class="spin" id="spin"><div class="dust"></div><div class="lab"><b>First Pressing</b><i>126 BPM, made for this page</i></div></div><div class="shine"></div></div></div>
-<div class="strip"><canvas id="wave" aria-label="The demo song, with its pads marked"></canvas></div>
+<div class="strip"><canvas id="wave" tabindex="0" role="slider" aria-label="Position in the demo song" aria-valuemin="0" aria-valuemax="122" aria-valuenow="0"></canvas></div>
 </header>
 <main>
 <section class="b"><div class="in"><h2>Three songs, one place for the drop</h2>
@@ -19,17 +19,17 @@ HOME = """
 
 <section class="b" id="how" style="padding-top:0"><div class="in"><h2>Fits the way you already prep</h2>
 <div class="how"><ol class="steps">
-<li><div><h3>Export from rekordbox</h3><p>One menu click. {name} finds the file on your Mac by itself.</p></div></li>
+<li><div><h3>Export from rekordbox</h3><p>File, Export Collection in xml format. {name} finds the file by itself. Do it again when you add tracks.</p></div></li>
 <li><div><h3>Set your pads</h3><p>It takes a few seconds a song. When it isn’t sure about one, it says so, and you give that one a listen.</p></div></li>
-<li><div><h3>Import them back</h3><p>Your cues, colours and names are on the pads the next time you load the track, on your controller or on the CDJs.</p></div></li></ol>
+<li><div><h3>Import them back</h3><p>Your cues, colours and names are on the pads the next time you load the track on your controller. For CDJs, export to USB as usual.</p></div></li></ol>
 <img class="shot" src="app.webp" width="1360" height="832" loading="lazy" alt="{name} with a song playing: its pads, its waveform and a list of tracks"></div></div></section>
 
-<section class="b yours"><div class="in"><h2>Your layout, your last word</h2>
+<section class="b yours"><div class="in"><h2>Change any pad</h2>
 <div class="pair"><img class="shot" src="song.webp" width="1120" height="662" loading="lazy" alt="The window for one song, where each pad can be moved">
 <dl><div><dt>Choose what goes where</dt><dd><p>Drops on the right, or everything in playing order. Eight pads, any arrangement, for your whole library.</p></dd></div>
 <div><dt>Move any pad</dt><dd><p>Tap it to hear it, drag it along the song, nudge it by a beat, or leave it empty.</p></dd></div>
 <div><dt>Your own cues are safe</dt><dd><p>Pads you set yourself in rekordbox stay as they are, unless you change them here.</p></dd></div>
-<div><dt>Your music stays home</dt><dd><p>Everything happens on your Mac. Not one second of audio is uploaded.</p></dd></div></dl></div></div></section>
+<div><dt>Your music stays on your Mac</dt><dd><p>The songs are analysed right there. No audio is uploaded, ever.</p></dd></div></dl></div></div></section>
 
 <section class="b" id="price"><div class="in"><h2>Pay once, when you’re convinced</h2>
 <div class="price"><div class="plan"><h3>Try it</h3><strong>Free</strong><ul><li>{free} songs from your own library</li><li>Everything works, nothing is held back</li><li>Those songs stay yours to edit</li></ul>{download}</div>
@@ -39,7 +39,8 @@ HOME = """
 <details><summary>What does it work with?</summary><p>A Mac with an Apple chip (M1 or newer) on macOS 14 or later, and rekordbox. It’s tested with rekordbox 7. It reads mp3, wav, aiff, flac and m4a files.</p></details>
 <details><summary>Can it do my Spotify, TIDAL or Beatport streaming tracks?</summary><p>No. It has to listen to the file, and streaming tracks aren’t files on your Mac. Tracks you own or downloaded work.</p></details>
 <details><summary>How good is it?</summary><p>Best on dance music with a clear kick: house, tech house, trance, and remixes built for clubs. It gets some songs wrong, mostly ones where the beat never really leaves. That’s why the first {free} are free: try it on the tracks you know best.</p></details>
-<details><summary>Doesn’t rekordbox do this already?</summary><p>Newer versions can suggest cues on some paid plans, based on cues you’ve set before. {name} works on any rekordbox plan that can export and import your collection, needs no examples, and keeps one fixed layout.</p></details>
+<details><summary>Doesn’t rekordbox do this already?</summary><p>rekordbox 7 can suggest cues by learning from ones you’ve set. {name} needs no examples and keeps one fixed layout.</p></details>
+<details><summary>What does it change in rekordbox?</summary><p>The hot cues, and memory cues where each section starts. You can turn the memory cues off. If a song has no key in rekordbox yet, it can add that too. Everything else about the track stays.</p></details>
 <details><summary>Can it damage my library?</summary><p>It never touches the rekordbox database. It writes a separate file, and you import that yourself. An import does replace the cues of the tracks you select, so make a backup in rekordbox first. The app reminds you.</p></details>
 <details><summary>Is there a Windows version?</summary><p>Not yet.</p></details>
 </div></div></section></main>
@@ -59,9 +60,10 @@ HELP = """
 TERMS = """
 <main class="in text"><h1>Terms and refunds</h1><p>Last changed on {date}.</p>
 <h2>What you buy</h2><p>A licence to use {name}, version {major}, for yourself on up to {macs} Macs you own or use, including when you’re paid to DJ. It doesn’t run out. Please don’t share your key, resell it, or remove the licence check. The app stays the property of {seller}.</p>
-<h2>Refunds</h2><p>Write within 14 days of buying and you get your money back, no reason needed. The key stops working after that. Rights the law gives you in your country stay as they are.</p>
+<h2>Refunds</h2><p>Write within 14 days of buying and you get your money back, no reason needed. The key stops working within about a month. Rights the law gives you in your country stay as they are.</p>
 <h2>Who takes the payment</h2><p>Gumroad sells the licence, takes the payment and adds sales tax where it’s due. Its own terms cover the payment.</p>
 <h2>What we can and can’t promise</h2><p>{name} makes suggestions, and some will be wrong. Check your cues before you play them out, and back up your rekordbox library before every import. The app is provided as it is. As far as the law allows, {seller} isn’t liable for lost data, lost work or a gig that went wrong, and never for more than you paid.</p>
+<h2>A new Mac</h2><p>If you’ve used up your {macs} Macs, write to us and we’ll free one up.</p>
 <h2>Other people’s work</h2><p>rekordbox is a trademark of AlphaTheta Corporation. {name} is an independent app and isn’t made, checked or endorsed by them. The open-source parts inside the app, with their licences, are listed in CREDITS.txt inside it.</p>
 <h2>Questions</h2><p>{contact}</p></main>
 """
@@ -69,7 +71,7 @@ TERMS = """
 PRIVACY = """
 <main class="in text"><h1>Privacy</h1><p>Last changed on {date}.</p>
 <h2>In the app</h2><p>Your music, your rekordbox export and your cues stay on your Mac. The app sends nothing about them to anyone. There’s no account and no usage tracking.</p>
-<p>It goes online for two things only:</p><ul><li>Your licence key is checked with Gumroad when you unlock the app, and about once a month after that. Gumroad sees the key and your internet address.</li><li>About once a day it asks this website which version is the newest. That request carries the app’s version and your internet address, like any visit to a website.</li></ul>
+<p>It goes online for two things only:</p><ul><li>Your licence key is checked with Gumroad when you unlock the app, and about once a month after that. Gumroad sees the key, the app’s version and your internet address.</li><li>About once a day it asks this website which version is the newest. That request carries the app’s version and your internet address, like any visit to a website.</li></ul>
 <h2>When you buy</h2><p>Gumroad handles the payment and keeps your order. We see your email address, country and what you bought, so we can help you and give refunds. We don’t see your card.</p>
 <h2>On this website</h2><p>No cookies and no trackers. The company that hosts the site may keep ordinary access logs for a short time.</p>
 <h2>When you write to us</h2><p>We keep your email for as long as it takes to help you. Ask, and we delete it.</p>

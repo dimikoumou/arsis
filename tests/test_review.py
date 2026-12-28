@@ -90,3 +90,28 @@ def test_a_grid_that_starts_late_is_flagged(env, info):
     b = 60 / 126
     s = env.run(env.xml(info, include=TWO[:1], tempos={TWO[0]: [dict(Inizio=f"{b * 4 * 20:.3f}", Bpm="126.00", Metro="4/4", Battito="1")]}))
     assert any("starts late" in f for _, fl in s["flagged"] for f in fl)
+
+
+def test_comments_are_left_alone_unless_asked(env, info):
+    cfg = open(env.config).read()
+    open(env.config, "w").write(cfg.replace("write = true", "write = false"))
+    xml = env.xml(info, include=TWO + ["White Noise.wav"], extra_attrs={TWO[0]: {"Comments": "mine | I16 D32 | Check cues"}})
+    env.run(xml)
+    got = {t.get("Name"): t.get("Comments") for t in env.tracks().values()}
+    assert got == {"Title of Synth Main": "mine", "Title of Synth Odd Phrases": "my comment"}     # refused: not in it at all
+    s = env.run(xml)
+    assert not s["refused"] and s["unchanged"] == 1       # and it isn't offered again
+
+
+def test_a_song_without_a_drop_says_so(env, info):
+    from arsis import safety
+    from arsis.analysis import Analysis, Grid, Section
+    a = Analysis(path="x", duration=99, grid=Grid(126, 0, 0, 1.0, "rekordbox"), n_bars=50, bar_times=[],
+                 sections=[Section(0, 50, 0, 95, "Groove", 0.0)], cues=[], beat_clarity=3.0)
+    assert "no clear drop in this song" in safety.assess(a)[1]
+
+
+def test_a_chosen_handful_of_songs(env, info):
+    xml = env.xml(info, include=TWO + ["Synth Fade"])
+    env.run(xml, only=[info[TWO[1]]["path"], info["Synth Fade"]["path"]])
+    assert sorted(t.get("Name") for t in env.tracks().values()) == ["Title of Synth Fade", "Title of Synth Odd Phrases"]

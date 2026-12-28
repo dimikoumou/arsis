@@ -266,6 +266,7 @@ def read_grids(xml_path: str) -> dict[str, Grid]:
     return {p: t.grid for p, t in read_tracks(xml_path).items() if t.grid is not None}
 
 
+WRITE_COMMENTS = False   # [comments] write = true: a structure line and "Check cues" in rekordbox's Comments
 CHECK = "Check cues"     # in Comments: Arsis is unsure about this track (or refused it): review it
 
 
@@ -273,6 +274,8 @@ def comments_for(rb_comments: str, structure: str, flagged: bool) -> str:
     """The user's own comment parts, then Arsis's structure string, then Check cues if flagged.
     Earlier Arsis parts are replaced, so re-runs never pile them up."""
     parts = [x for x in (rb_comments or "").split(" | ") if x and not STRUCT.match(x) and x != CHECK]
+    if not WRITE_COMMENTS:                       # what an earlier run wrote there is cleaned up
+        return " | ".join(parts)
     return " | ".join(parts + ([structure] if structure else []) + ([CHECK] if flagged else []))
 
 
