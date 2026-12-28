@@ -218,8 +218,10 @@ $('wave').onpointerdown=e=>{if(!P)return;const go=v=>{au.currentTime=Math.max(0,
 addEventListener('resize',wave);document.fonts.load('600 90px Mona').then(wave);
 (function loop(now=0){requestAnimationFrame(loop);const dt=Math.min(.1,(now-then)/1000);then=now;const go=P&&!au.paused;rpm+=((go?200:0)-rpm)*Math.min(1,dt*(go?3:2));if(!still)turn=(turn+rpm*dt)%360;const was=lvl;lvl+=((go?goal:.42)-lvl)*(still?1:.06);let beat=0;
  if(go){light(au.currentTime);paint();if(!still&&P.bpm){const b=((au.currentTime-P.first)*P.bpm/60)%1;beat=Math.max(0,1-(b<0?b+1:b)*2.2)}}
- const busy=go||rpm>.4||Math.abs(lvl-was)>.0005;if(busy)idle=0;else if(idle++)return;if(V&&!document.hidden){V.draw({turn:turn+18,pos:P?au.currentTime/P.duration:0,lvl,beat,acc:tint,best:!busy});go&&V.pace(dt)}})();
+ const busy=go||rpm>.4||Math.abs(lvl-was)>.0005;if(document.hidden){idle=0;return}if(busy)idle=0;else if(idle++>2)return;if(V&&!document.hidden){V.draw({turn:turn+18,pos:P?au.currentTime/P.duration:0,lvl,beat,acc:tint,best:!busy});go&&V.pace(dt)}})();
 au.onseeked=paint;
+/* a window that opened behind others has no record yet: draw it when it is looked at */
+for(const k of['focus','pageshow','pointerenter'])(k==='pointerenter'?document.documentElement:window).addEventListener(k,()=>idle=0);document.addEventListener('visibilitychange',()=>idle=0);
 
 /* sheets */
 let E=null;function sheet(h,wide){E=null;$('sheet').classList.toggle('wide',!!wide);$('sheet').innerHTML=h;const t=$('sheet').querySelector('h2');if(t)t.id='dt';if(!$('dlg').open){const f=document.activeElement;back=f?.closest?.('.row')?.dataset.p||(f?.id?'#'+f.id:'');$('dlg').showModal()}}let back='';const refocus=()=>{const e=!back?null:back[0]==='#'?document.querySelector(back):[...document.querySelectorAll('.row')].find(x=>x.dataset.p===back);if(e&&keys)e.focus()};let keys=false;addEventListener('keydown',()=>keys=true,true);addEventListener('pointerdown',()=>keys=false,true);const shut=()=>$('dlg').close();const unsaved=()=>E&&E.dirty()&&(toast('Save or cancel your changes first'),true);$('dlg').onclick=e=>{if(e.target===$('dlg')&&!unsaved())shut()};$('dlg').addEventListener('cancel',e=>{if(unsaved())e.preventDefault()});$('dlg').addEventListener('close',()=>{if(!$('dlg').open)E=null});$('dlg').addEventListener('close',()=>setTimeout(()=>keys?refocus():document.activeElement?.blur()));
