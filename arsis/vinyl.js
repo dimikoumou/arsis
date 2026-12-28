@@ -90,14 +90,11 @@ const init=()=>{half=gl.getExtension('EXT_color_buffer_float')||gl.getExtension(
 const V={cam:[-.35,1.75,2.35],look:[0,-.05,0],shift:[.32,.06],fov:.62,...opt};
 /* the song: loudness, lows, is it a drop, gap between parts */
 V.song=(D,title,info,side='A')=>{const W=1024,d=new Uint8Array(W*4),avg=(a,k)=>{let v=0,n=0;for(let j=Math.max(0,k-5);j<Math.min(a.length,k+6);j++){v+=a[j];n++}return v/n},at=t=>D.sections.find(s=>t<s.end)||D.sections[D.sections.length-1];for(let i=0;i<W;i++){const t=i/W*D.duration,s=at(t),k=Math.min(D.amp.length-1,Math.floor(i/W*D.amp.length)),e=Math.min(...D.sections.slice(1).map(q=>Math.abs(q.start-t)),99)/D.duration*W;d.set([Math.min(255,avg(D.amp,k)*.45+avg(D.low,k)*.75),D.low[k],s.label==='Drop'?255:0,e<2.2?255:0],i*4)}
- gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,1,0,gl.RGBA,gl.UNSIGNED_BYTE,d);gl.generateMipmap(gl.TEXTURE_2D);V.label(title,info,side)};
+ gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,1,0,gl.RGBA,gl.UNSIGNED_BYTE,d);gl.generateMipmap(gl.TEXTURE_2D);if(title!==null)V.label(title,info,side)};
 /* optional: the colour of every moment, [r,g,b] 0..255 */
 V.paint=a=>{const W=1024,d=new Uint8Array(W*4),n=a.length;for(let i=0;i<W;i++)d.set([...a[Math.min(n-1,Math.floor(i/W*n))],255],i*4);gl.activeTexture(gl.TEXTURE4);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,1,0,gl.RGBA,gl.UNSIGNED_BYTE,d);gl.generateMipmap(gl.TEXTURE_2D);V.colour=true};
-V.label=(title,info,side)=>{const n=1024,c=document.createElement('canvas');c.width=c.height=n*2;const g=c.getContext('2d');g.scale(2,2);const F=opt.font||'sans-serif',m=n/2;old={};g.fillStyle='#efeeec';g.fillRect(0,0,n,n);g.fillStyle='#17130f';g.textAlign='center';
- let z=92;const words=title.split(' ');const wrap=()=>{g.font=`600 ${z}px ${F}`;const L=[''];for(const w of words){const x=(L.at(-1)+' '+w).trim();if(g.measureText(x).width>620&&L.at(-1))L.push(w);else L[L.length-1]=x}return L};let L=wrap();while((L.length>2||Math.max(...L.map(l=>g.measureText(l).width))>640)&&z>34){z-=6;L=wrap()}L=L.slice(0,2);g.letterSpacing=`${-z*.03}px`;L.forEach((l,i)=>g.fillText(l,m,m-150-(L.length-1-i)*z*1.02));g.letterSpacing='0px';
- g.font=`500 32px ${F}`;g.fillText(info,m,m+222);g.font=`500 26px ${F}`;g.fillText('33⅓ rpm',m,m+268);g.textAlign='left';g.font=`600 132px ${F}`;g.fillText(side,m-400,m+48);g.textAlign='right';g.font=`500 26px ${F}`;g.fillText('Stereo',m+396,m+10);
- g.fillStyle='#17130f';g.fillRect(m-300,m-120,600,3);for(let i=0;i<8;i++){g.globalAlpha=i===3?1:.22;if(i===3)g.fillStyle='#e5301f';else g.fillStyle='#17130f';g.beginPath();g.roundRect(m-76+(i%4)*40,m+318+(i>>2)*40,32,32,6);g.fill()}g.globalAlpha=1;
- gl.activeTexture(gl.TEXTURE1);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.generateMipmap(gl.TEXTURE_2D)};
+V.label=(title,info,side)=>V.stick(VinylPaper(title,info,side,opt.font));
+V.stick=c=>{old={};gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D)};
 /* pixels and samples: full sharpness, and less only if this computer really can't keep up. A still picture always gets the best */
 const STEPS=[[2,3],[2,2],[1.6,2],[1.35,2],[1.1,2],[1,1]];let at=1,old={},lost=false,gauge=[],before=0,fixed=false;
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});cv.addEventListener('webglcontextrestored',()=>{lost=false;init();V.again?.()});
@@ -111,3 +108,33 @@ V.draw=s=>{if(lost)return;const dp=devicePixelRatio||1,[lim,ns]=s.best?[2,opt.be
 /* Called for every frame while it spins. One step down if frames come late; back up for good if that didn't help (a screen capped at 30, say) */
 V.pace=dt=>{if(fixed||dt>.25)return;gauge.push(dt);if(gauge.length<45)return;const m=gauge.sort((a,b)=>a-b)[22];gauge=[];if(before&&m>before*.88){at=Math.max(0,at-1);fixed=true;return}before=0;if(m>.024&&at<STEPS.length-1){before=m;at++}};
 return V}
+/* the paper in the middle, upside down as the graphics card wants it */
+function VinylPaper(title,info,side,font){const n=1024,c=document.createElement('canvas');c.width=c.height=n*2;const g=c.getContext('2d');g.scale(2,2);const F=font||'sans-serif',m=n/2;g.fillStyle='#efeeec';g.fillRect(0,0,n,n);g.fillStyle='#17130f';g.textAlign='center';
+ let z=92;const words=title.split(' ');const wrap=()=>{g.font=`600 ${z}px ${F}`;const L=[''];for(const w of words){const x=(L.at(-1)+' '+w).trim();if(g.measureText(x).width>620&&L.at(-1))L.push(w);else L[L.length-1]=x}return L};let L=wrap();while((L.length>2||Math.max(...L.map(l=>g.measureText(l).width))>640)&&z>34){z-=6;L=wrap()}L=L.slice(0,2);g.letterSpacing=`${-z*.03}px`;L.forEach((l,i)=>g.fillText(l,m,m-150-(L.length-1-i)*z*1.02));g.letterSpacing='0px';
+ g.font=`500 32px ${F}`;g.fillText(info,m,m+222);g.font=`500 26px ${F}`;g.fillText('33⅓ rpm',m,m+268);g.textAlign='left';g.font=`600 132px ${F}`;g.fillText(side,m-400,m+48);g.textAlign='right';g.font=`500 26px ${F}`;g.fillText('Stereo',m+396,m+10);
+ g.fillStyle='#17130f';g.fillRect(m-300,m-120,600,3);for(let i=0;i<8;i++){g.globalAlpha=i===3?1:.22;if(i===3)g.fillStyle='#e5301f';else g.fillStyle='#17130f';g.beginPath();g.roundRect(m-76+(i%4)*40,m+318+(i>>2)*40,32,32,6);g.fill()}g.globalAlpha=1;
+ const u=document.createElement('canvas');u.width=u.height=n*2;const f=u.getContext('2d');f.translate(0,n*2);f.scale(1,-1);f.drawImage(c,0,0);return u}
+/* The record on a thread of its own: however long a picture takes, a click on a pad never waits for it.
+   Same use as Vinyl(). Where that isn't possible it is drawn the ordinary way. */
+function Deck(cv,opt={}){
+ const V={shift:[.32,.06],fov:.62,arm:null,colour:false};let W=null,own=null,busy=false,next=null,song=null,paint=null,paper=null,dead=false,go=false;
+ const here=()=>{if(own||dead)return;try{own=Vinyl(cv,opt)}catch(e){console.warn(e)}if(!own){dead=true;cv.style.visibility='hidden';return}own.again=()=>all();all()};
+ const all=()=>{if(paint)V.paint(paint);if(song)V.song(...song)};
+ const send=s=>{busy=true;W.postMessage({t:'draw',s,go,shift:V.shift,fov:V.fov,arm:V.arm,colour:V.colour,w:cv.clientWidth,h:cv.clientHeight,dp:devicePixelRatio||1});go=false};
+ V.paint=a=>{paint=a;V.colour=true;if(own)own.paint(a);else if(W?.ready)W.postMessage({t:'paint',a})};
+ V.song=(...a)=>{song=a;if(own)return own.song(...a);if(!W?.ready)return;const[D,title,info,side='A']=a,me=paper=VinylPaper(title,info,side,opt.font);
+  W.postMessage({t:'song',D:{duration:D.duration,sections:D.sections,amp:Uint8Array.from(D.amp),low:Uint8Array.from(D.low)}});createImageBitmap(me).then(b=>me===paper&&W.postMessage({t:'paper',b},[b]))};
+ V.draw=s=>{if(own){own.shift=V.shift;own.fov=V.fov;own.arm=V.arm;own.colour=V.colour;own.draw(s)}else if(W?.ready)busy?next=s:send(s);else next=s};
+ V.pace=dt=>{own?own.pace(dt):go=true};
+ const inside=()=>{let V,cv,st,due=false,last=0,kept={};const put=k=>{const m=kept[k];if(!V||!m)return;if(k==='song')V.song(m.D,null);if(k==='paint')V.paint(m.a);if(k==='paper')V.stick(m.b)};
+  const show=()=>{due=false;const m=st;if(!V||!m)return;self.devicePixelRatio=m.dp;size=[m.w,m.h];V.shift=m.shift;V.fov=m.fov;V.arm=m.arm;V.colour=m.colour;const n=performance.now();V.draw(m.s);if(m.go&&last)V.pace((n-last)/1000);last=m.go?n:0;postMessage('drawn')};let size=[0,0];
+  onmessage=e=>{const m=e.data;if(m.t==='init'){cv=m.cv;Object.defineProperties(cv,{clientWidth:{get:()=>size[0]},clientHeight:{get:()=>size[1]}});try{V=Vinyl(cv,m.opt)}catch(x){console.warn(x)}if(V)V.again=()=>{['paint','song','paper'].forEach(put);show()};return}
+   if(m.t==='draw'){st=m;if(!due){due=true;self.requestAnimationFrame?requestAnimationFrame(show):setTimeout(show,0)}return}kept[m.t]=m;put(m.t);if(st&&!due){due=true;setTimeout(show,0)}};
+  let ok=false;try{ok=!!new OffscreenCanvas(1,1).getContext('webgl2')}catch{}postMessage(ok?'hi':'no')};
+ try{if(!cv.transferControlToOffscreen||opt.here)throw 0;const u=URL.createObjectURL(new Blob([`${Vinyl};(${inside})()`],{type:'text/javascript'})),w=new Worker(u);let wait=setTimeout(()=>{w.terminate();here()},2500);
+  w.onerror=e=>{if(!w.ready){clearTimeout(wait);w.terminate();here()}};
+  w.onmessage=e=>{if(e.data==='no'){clearTimeout(wait);w.terminate();return here()}
+   if(e.data==='hi'){clearTimeout(wait);URL.revokeObjectURL(u);const o=cv.transferControlToOffscreen();w.ready=true;W=w;w.postMessage({t:'init',cv:o,opt},[o]);all();if(next){const s=next;next=null;send(s)}return}
+   if(e.data==='drawn'){busy=false;if(next){const s=next;next=null;send(s)}}}
+ }catch{here()}
+ V.thread=()=>!!W;return V}

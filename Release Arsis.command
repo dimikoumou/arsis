@@ -2,16 +2,15 @@
 # Makes the download for customers: a disk image, signed and checked by Apple if you have a developer account.
 # Set up once (see launch/LAUNCH.md): fill in arsis/shop.json, then in Terminal
 #   xcrun notarytool store-credentials arsis
-# Without an account it still makes a disk image, only for friends who test: Macs warn before opening it.
+# Without an account it still makes one, but Macs warn before opening it. 20 songs are free; a key opens the rest.
 set -euo pipefail
 cd "$(dirname "$0")"
 VER="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' arsis/brand.py)"
-blank="$(/usr/bin/python3 -c 'import json; d=json.load(open("arsis/shop.json")); print(", ".join(k for k in ("site","buy_url","gumroad_product_id","support_email") if not d[k]))')"
+blank="$(/usr/bin/python3 -c 'import json; d=json.load(open("arsis/shop.json")); print(", ".join(k for k in ("site","gumroad_product_id","support_email") if not d[k] or d[k].endswith(".example")))')"
 ID="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
 KIND="customer"
-if [[ "${ARSIS_EARLY:-}" == 1 ]]; then blank=""; KIND="early"; fi
 if [[ -n "$blank" ]]; then echo "Still empty in arsis/shop.json: $blank"; KIND="test"; fi
-if [[ -z "$ID" && "$KIND" != early ]]; then echo "No Developer ID on this Mac."; KIND="test"; fi
+if [[ -z "$ID" && "$KIND" == customer ]]; then echo "No Apple Developer ID on this Mac: people will have to press Open Anyway once. A note about that goes in."; KIND="unsigned"; fi
 if [[ "$KIND" == test ]]; then
   echo; echo "So this will be a TEST copy, not for sale. Press Return to go on, or close this window."; read -r
 fi
@@ -21,7 +20,7 @@ trap back EXIT                                 # your own copy always comes back
 ARSIS_RELEASE=1 ARSIS_SIGN="$ID" ARSIS_QUIET=1 "./Build Arsis.command"
 S="$(mktemp -d)"; mkdir "$S/Arsis"
 mv dist/Arsis.app "$S/Arsis/"; ln -s /Applications "$S/Arsis/Applications"
-NAME="dist/Arsis-$VER.dmg"; if [[ "$KIND" == early ]]; then NAME="dist/Arsis-$VER-early.dmg"; cp "launch/Read me first.txt" "$S/Arsis/"; fi
+NAME="dist/Arsis-$VER.dmg"; if [[ -z "$ID" ]]; then cp "launch/Read me first.txt" "$S/Arsis/"; fi
 if [[ "$KIND" == test ]]; then NAME="dist/Arsis-$VER-test.dmg"; fi
 hdiutil create -quiet -volname Arsis -srcfolder "$S/Arsis" -ov -format UDZO "$NAME"
 if [[ -n "$ID" ]]; then
@@ -32,5 +31,5 @@ if [[ -n "$ID" ]]; then
   spctl -a -t open --context context:primary-signature -v "$NAME"
 fi
 echo; echo "Done: $NAME ($(du -h "$NAME" | cut -f1 | tr -d ' '))"
-if [[ "$KIND" == customer ]]; then echo "Next: upload it where the website's download button points."; fi
+if [[ "$KIND" != test ]]; then echo "Next: upload it where the website's download button points."; fi
 open -R "$NAME"

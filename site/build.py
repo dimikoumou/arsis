@@ -44,30 +44,34 @@ def songs():
 
 
 # Before the app is out there is nothing to download: the site takes email addresses instead, and says what for.
-early = not shop["download_url"]
+GET = shop.get("gift_url", "")            # Gumroad, with the 100% off code in the link: gives each person a key of their own
+early = not shop["download_url"] and not GET
 WEB = 5                                      # songs a visitor can take into rekordbox from the page
 
 
 def signup(place):
-    return f"""<form class="join" name="early" method="POST" data-netlify="true" netlify-honeypot="website">
+    return f"""<form class="join" data-gift="{GIFT or ""}" name="early" method="POST" data-netlify="true" netlify-honeypot="website">
 <input type="hidden" name="form-name" value="early"><input type="hidden" name="place" value="{place}">
 <p hidden><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
 <div class="two"><label>Your email<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
 <label>You DJ with<select name="setup" required><option value="" selected disabled>Choose one</option><option>rekordbox on a Mac</option><option>rekordbox on Windows</option><option>Serato</option><option>djay or Traktor</option><option>Something else</option></select></label></div>
-<button class="btn main">{"Email me" if place == "price" else "Email me"}</button>
+<button class="btn main">{"Get my free copy" if GIFT else "Email me"}</button>
 <p role="status"></p></form>"""
 
 
+GIFT = shop.get("first_free", 0) if early or GET else 0          # copies given away: a real offer, so the page is not a waiting list
 mail = shop["support_email"]
 contact = f'Write to <a href="mailto:{esc(mail)}">{esc(mail)}</a>.' if mail else "The address for help will be here when the app is out."
 V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["macs"], major=VERSION.split(".")[0],
          seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), songs=songs(),
-         web=WEB, second=button("#price", f"Mac app, {shop['price']}", "", False) if early else button(shop["download_url"], "Download for Mac", "", False),
+         web=WEB, second=button("#price", "Get the Mac app" if GIFT else f"Mac app, {shop['price']}", "", False) if early or GET else button(shop["download_url"], "Download for Mac", "", False),
          note="It runs in your browser and nothing is uploaded.",
-         soon='<p>It’s not on sale yet. I’ll email you once when it is.</p>' if early else "",
-         download="" if early else button(shop["download_url"], "Download for Mac", "", True),
-         list_note="<p>If you ask to hear when the app is out, we keep your email address, what you DJ with and where on the page you asked. Netlify, which hosts this site, stores it for us. We use it to send you one email when the app is ready and to count how many people want it, then we delete it. Write to us and we delete it sooner.</p>" if early else "",
-         buy_main=signup("price") if early else button(shop["buy_url"], "Buy a licence", "Opening soon", True))
+         soon="<p>You get it from Gumroad, together with a key of your own. It costs nothing.</p>" if GET else "<p>Leave your email and I’ll send you the app.</p>" if GIFT else '<p>It’s not on sale yet. I’ll email you once when it is.</p>' if early else "",
+         offer=f"Free for the first {GIFT} DJs" if GIFT else shop["price"], then=f"After that it’s {shop['price']}, once. " if GIFT else "One payment. ",
+         more=f"The first {GIFT} copies are free." if GIFT else f"It’s {shop['price']}, once.",
+         download="" if early or GET else button(shop["download_url"], "Download for Mac", "", True),
+         list_note=("<p>If you ask for a free copy, we keep your email address, what you DJ with and where on the page you asked. Netlify, which hosts this site, stores it for us. We use it to send you the app and to ask what you think of it, and for nothing else. Write to us and we delete it.</p>" if GIFT else "<p>If you ask to hear when the app is out, we keep your email address, what you DJ with and where on the page you asked. Netlify, which hosts this site, stores it for us. We use it to send you one email when the app is ready and to count how many people want it, then we delete it. Write to us and we delete it sooner.</p>") if early else "",
+         buy_main=button(GET, "Get my free copy", "", True) if GET else signup("price") if early else button(shop["buy_url"], "Buy a licence", "Opening soon", True))
 
 
 def nav(home):
@@ -122,5 +126,7 @@ one = P["index.html"].replace('<link rel="stylesheet" href="style.css">', "<styl
 for f, m in (("app.webp", "image/webp"), ("demo.mp3", "audio/mpeg"), ("icon.png", "image/png")):
     one = one.replace(f'"{f}"', f'"data:{m};base64,{b64(f)}"').replace(f"'{f}'", f"'data:{m};base64,{b64(f)}'")
 open(os.path.join(HERE, "preview.html"), "w", encoding="utf-8").write(one)
+if mail.endswith(".example"):
+    print("PLACEHOLDER: the contact address is made up. Put the real one in arsis/shop.json before this goes online.")
 empty = [k for k in ("site", "buy_url", "download_url", "support_email", "seller") if not shop[k]]
 print("website made:", ", ".join(P), "| still empty in shop.json:", ", ".join(empty) or "nothing")

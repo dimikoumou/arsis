@@ -48,9 +48,6 @@ case "$MIN" in 14*|13*|12*|11*|"") ;; *) echo "The audio converter needs macOS $
 
 echo "4/5  App"
 cp -R arsis LICENSES.md "$E/app/"
-if [[ "${ARSIS_EARLY:-}" == 1 ]]; then           # the copy we give away: every song unlocked
-  "$PY" -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["early"]=True; json.dump(d,open(p,"w"),indent=2)' "$E/app/arsis/shop.json"
-fi
 "$PY" -m compileall -q -f --invalidation-mode unchecked-hash "$E/app" "$E/python/lib/python3.12" >/dev/null || true    # a quick start
 cp mac/AppIcon.icns "$E/CREDITS.txt" "$R/"
 swiftc -O mac/main.swift -o "$APP/Contents/MacOS/$APP_NAME" -target arm64-apple-macos14.0 -framework Cocoa -framework WebKit

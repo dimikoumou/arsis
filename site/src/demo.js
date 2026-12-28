@@ -34,8 +34,8 @@ setInterval(()=>{const w=$('wave'),t=now();w.setAttribute('aria-valuenow',Math.r
 if(navigator.share&&matchMedia('(pointer:coarse)').matches){$('send').hidden=false;$('own').classList.remove('main');$('own').parentNode.prepend($('send'));$('send').onclick=()=>navigator.share({title:document.title,url:location.href}).catch(()=>{})}
 $('wave').onpointerdown=e=>start(e.offsetX/$('wave').clientWidth*D.duration);
 /* the record: drag it to scrub */
-const disc=$('deck'),V=(()=>{try{return Vinyl(disc,{font:'Mona'})}catch(e){console.warn(e);return null}})();if(!V)disc.hidden=true;
-const place=()=>{const w=disc.clientWidth,h=disc.clientHeight,a=w/h,tall=matchMedia('(max-aspect-ratio:5/4)').matches;if(V){V.shift=tall?[0,.02]:[Math.min(.70,.43+Math.max(0,a-1.6)*.42+Math.max(0,1.6-a)*.5),.05];V.fov=tall?Math.max(.65,.95/a*.65):.65}};
+const disc=$('deck'),V=(()=>{try{return Deck(disc,{font:'Mona'})}catch(e){console.warn(e);return null}})();if(!V)disc.hidden=true;
+const place=()=>{const w=disc.clientWidth,h=disc.clientHeight,a=w/h,tall=matchMedia('(max-aspect-ratio:5/4)').matches;if(V){V.shift=tall?[0,.02]:[Math.min(.70,.43+Math.max(0,a-1.6)*.42+Math.max(0,1.6-a)*.5),.05];V.arm=tall?[.95,.10,-.95,1.28]:null;V.fov=tall?Math.max(.65,.95/a*.65):.65}};
 const mid=()=>{const b=disc.getBoundingClientRect(),s=V?V.shift:[0,0];return[b.left+b.width/2+s[0]*b.height,b.top+b.height/2-s[1]*b.height,b.height*.62/(V?V.fov:.62)]},off=e=>{const[x,y]=mid();return[e.clientX-x,(e.clientY-y)/.62]};
 const ang=e=>{const[x,y]=off(e);return Math.atan2(y,x)*180/Math.PI};
 const cover=()=>{if(!V)return;if(B)V.paint(hue(512));V.song(D,$('songname').textContent,`${Math.round(D.bpm*10)/10} BPM`)};
@@ -52,5 +52,5 @@ fetch('bands.bin').then(r=>r.arrayBuffer()).then(b=>{if(B)return;B=new Uint8Arra
 
 for(const f of document.querySelectorAll('.join'))f.onsubmit=async e=>{e.preventDefault();const s=f.querySelector('[role=status]'),b=f.querySelector('button');b.disabled=true;s.textContent='Sending';
  try{const r=await fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f))});if(!r.ok)throw 0;
-  f.querySelector('.two').hidden=true;b.hidden=true;s.textContent='Thanks. I’ll email you when it’s ready.'}
+  f.querySelector('.two').hidden=true;b.hidden=true;s.textContent=/Windows/.test(f.setup.value)?'Thanks. The app only runs on a Mac for now, so I’ll write to you if a Windows one comes. The free tracks on this page work on Windows.':f.dataset.gift?'Got it. I’ll email you the app.':'Thanks. I’ll email you when it’s ready.'}
  catch{b.disabled=false;s.textContent='That didn’t send. Try again in a moment.'}};

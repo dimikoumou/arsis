@@ -12,6 +12,11 @@ OPEN IT THE FIRST TIME
 BEFORE YOU IMPORT INTO REKORDBOX
 Make a backup first: File, Library, Backup Library. An import replaces the cues of the tracks you select.
 
-Your music stays on your Mac. Every song is unlocked, for good.
+THE REST OF YOUR LIBRARY
+The first 20 songs are free. To unlock every song, press the button that shows how many are left and paste the
+key from your Gumroad email. The key is yours only, so please don't pass it on. You can pass the app on to anyone:
+they get 20 free songs too.
+
+Your music stays on your Mac.
 
 Tell me which songs it gets wrong. That's what I need most.

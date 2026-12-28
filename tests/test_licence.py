@@ -99,17 +99,36 @@ def test_other_web_pages_cannot_talk_to_the_app():
     srv.shutdown()
 
 
-def test_the_early_copy_is_free_for_good(customer, monkeypatch):
+def test_a_free_key_is_for_one_mac(customer, monkeypatch):
+    shop(monkeypatch, uses=1, price=0)
+    with pytest.raises(L.Refused, match="another Mac"):
+        L.activate("GOOD-1")
+    shop(monkeypatch, uses=1, price=2900)
+    assert L.activate("GOOD-1")["licensed"]
+
+
+def test_no_setting_unlocks_everything(customer, monkeypatch):
     monkeypatch.setitem(L.SHOP, "early", True)
-    assert L.licensed() and L.status()["early"]
-    L.keep_early()
-    monkeypatch.setitem(L.SHOP, "early", False)            # they install the normal version later
-    assert L.licensed() and L.status()["early"] and L.status()["key"] == ""
-    monkeypatch.setattr(L, "_hardware", lambda: "another mac")
     assert not L.licensed()
 
 
-def test_the_early_word_is_not_a_key(customer):
-    with pytest.raises(L.Refused, match="isn’t right"):
-        L.activate("early")
+def test_a_key_that_was_switched_off_stops_but_not_at_the_first_no(customer, monkeypatch):
+    shop(monkeypatch)
+    L.activate("GOOD-1")
+    file = customer / "licence.json"
+    edit = lambda **k: file.write_text(json.dumps(dict(json.loads(file.read_text()), **k)))
+    edit(checked=0)
+    monkeypatch.setattr(L.threading, "Thread", lambda target, daemon: type("T", (), {"start": staticmethod(target)}))
+    monkeypatch.setattr(L, "_post", lambda d: {"success": False})
+    L.background()
+    assert L.licensed()                                  # could be a bad day at the shop
+    edit(doubt_asked=0)
+    shop(monkeypatch)
+    L.background()                                       # it was: forgotten
+    assert L.licensed() and "doubt" not in json.loads(file.read_text())
+    monkeypatch.setattr(L, "_post", lambda d: {"success": False})
+    edit(checked=0)
+    L.background()
+    edit(doubt=1, doubt_asked=0)
+    L.background()                                       # still no, days later
     assert not L.licensed()

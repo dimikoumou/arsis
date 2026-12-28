@@ -24,7 +24,7 @@ HOME = """
 <input type="file" id="fx" accept=".xml" hidden><input type="file" id="fs" accept="audio/*,.aiff,.aif,.flac,.m4a" multiple hidden>
 <div class="songs" id="mine" aria-live="polite"></div>
 <div class="note" id="imp" hidden><h3>Importing it into rekordbox</h3><ol><li>Back up first: File, Library, Backup Library. An import replaces the cues of the tracks you select.</li><li>Preferences, Advanced, Database, rekordbox xml, Imported Library: choose the file you just got.</li><li>Open “rekordbox xml” in the left column, then the {name} playlist. Select the tracks, right-click, Import To Collection.</li></ol></div>
-<div class="note" id="more" hidden><h3>That’s all {web} free tracks</h3><p>The Mac app does the rest of your library for {price}.</p><a class="btn main" href="#price">See the app</a></div></div></div></section>
+<div class="note" id="more" hidden><h3>That’s all {web} free tracks</h3><p>The Mac app does the rest of your library. {more}</p><a class="btn main" href="#price">Get the Mac app</a></div></div></div></section>
 
 <section class="b" id="how"><div class="in"><h2>The Mac app</h2>
 <p>Pick a playlist or your whole collection and press Set my pads. It takes a few seconds per track. You can change what goes on each pad, or fix a single track by hand.</p>
@@ -34,8 +34,8 @@ HOME = """
 <div><p>I play on a DDJ-FLX4 and wanted every track to have the same pads, so I don’t have to look at the screen. Setting them by hand on every track is boring, so I made something that does it.</p>
 <p>It’s best on house, tech house and trance. It gets some tracks wrong, mostly ones where the kick never really stops. If you find one, send it to me.</p></div></div></section>
 
-<section class="b" id="price"><div class="in split"><div><h2>{price}</h2>
-<p>One payment. Works on {macs} Macs, with all updates to version {major}. If you don’t like it, you get your money back within 14 days.</p></div>
+<section class="b" id="price"><div class="in split"><div><h2>{offer}</h2>
+<p>{then}Works on {macs} Macs, with all updates to version {major}. If you buy it and don’t like it, you get your money back within 14 days.</p><p>It needs a Mac with an M1 chip or newer, and rekordbox.</p></div>
 <div class="buy">{soon}{download}{buy_main}</div></div></section>
 
 <section class="b" id="questions"><div class="in split"><h2>Questions</h2><div class="ask">
@@ -61,7 +61,7 @@ HELP = """
 
 TERMS = """
 <main class="in text"><h1>Terms and refunds</h1><p>Last changed on {date}.</p>
-<h2>What you buy</h2><p>A licence to use {name}, version {major}, for yourself on up to {macs} Macs you own or use, including when you’re paid to DJ. It doesn’t run out. Please don’t share your key, resell it, or remove the licence check. The app stays the property of {seller}.</p>
+<h2>What you buy</h2><p>A licence to use {name}, version {major}, for yourself on up to {macs} Macs you own or use, including when you’re paid to DJ. A free copy works on one Mac. It doesn’t run out. Please don’t share your key, resell it, or remove the licence check. A key that gets passed around can be switched off. The app stays the property of {seller}.</p>
 <h2>Refunds</h2><p>Write within 14 days of buying and you get your money back, no reason needed. The key stops working within about a month. Rights the law gives you in your country stay as they are.</p>
 <h2>Who takes the payment</h2><p>Gumroad sells the licence, takes the payment and adds sales tax where it’s due. Its own terms cover the payment.</p>
 <h2>What we can and can’t promise</h2><p>{name} makes suggestions, and some will be wrong. Check your cues before you play them out, and back up your rekordbox library before every import. The app is provided as it is. As far as the law allows, {seller} isn’t liable for lost data, lost work or a gig that went wrong, and never for more than you paid.</p>

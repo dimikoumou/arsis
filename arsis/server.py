@@ -694,6 +694,9 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/stop":
                 RUN.stopping = True
                 return self._send(200, {"ok": True})
+            if u.path == "/api/note":
+                log().info("sound: %s", str(d.get("t", ""))[:200])
+                return self._send(200, {"ok": True})
             if u.path == "/api/settings":
                 return self._send(200, update(d))
             if u.path == "/api/track":

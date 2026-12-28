@@ -123,21 +123,26 @@ const C={Intro:'170,114,255',Groove:'16,177,150',Break:'150,150,160',Build:'224,
 /* a pad's colour, with dark or white writing, whichever reads better */
 const dye=c=>{const[r,g,b]=c.split(',').map(Number);return`--c:${c};--t:${r*.3+g*.59+b*.11>118?'#0a0a0a':'#fff'}`};
 const R={Intro:['Intro','Intro'],'Drop 1':['Drop 1','Drop'],'Drop 2':['Drop 2','Drop'],'Drop 3':['Drop 3','Drop'],'Build 1':['Build into drop 1','Build'],'Build 2':['Build into drop 2','Build'],'Break 1':['Break 1','Break'],'Break 2':['Break 2','Break'],'Mix out':['Mix out','Outro'],Outro:['Outro','Outro'],Best:['Best moment','Build'],Free:['Free','']};
+/* how long a press takes, in this Mac's own log: it can only be measured where it happens */
+let pressed=0,noted=0;const note=t=>{fetch('/api/note',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t})}).catch(()=>{})};for(const k of['pointerdown','keydown'])addEventListener(k,e=>pressed=e.timeStamp,true);
 const pads=()=>S.settings.pads,bests=()=>pads().flatMap((r,i)=>r==='Best'?[i]:[]);
 const headline=()=>'Same hot cues on every track',words=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
 /* the player: starts from the file, and once the whole song is in memory every pad plays at once */
 const au=(()=>{const el=$('au');let ctx,buf=null,src=null,vol=null,t0=0,at=0,on=false,mine=false,n=0,rest=0;
  const o={onplay(){},onpause(){},onseeked(){}},now=()=>on?Math.min(buf.duration,Math.max(at,at+ctx.currentTime-t0)):at;
  const cut=()=>{if(!src)return;src.onended=null;const t=ctx.currentTime;vol.gain.setTargetAtTime(0,t,.002);src.stop(t+.015);src=null};
- const go=()=>{cut();clearTimeout(rest);if(ctx.state!=='running')ctx.resume();src=ctx.createBufferSource();src.buffer=buf;vol=ctx.createGain();src.connect(vol).connect(ctx.destination);t0=ctx.currentTime;src.start(0,at);on=true;src.onended=()=>{src=null;on=false;at=buf.duration;o.onpause()}};
+ const go=()=>{cut();const was=ctx.state;if(was!=='running')ctx.resume();src=ctx.createBufferSource();src.buffer=buf;vol=ctx.createGain();src.connect(vol).connect(ctx.destination);t0=ctx.currentTime;src.start(0,at);on=true;o.felt&&o.felt(was);src.onended=()=>{src=null;on=false;at=buf.duration;o.onpause()}};
  const take=()=>{if(mine||!buf)return;const was=!el.paused;at=el.currentTime;mine=true;el.pause();return was};
  el.onplay=()=>mine||o.onplay();el.onpause=()=>mine||o.onpause();el.onseeked=()=>o.onseeked();
- Object.defineProperties(o,{ready:{get:()=>!!buf},paused:{get:()=>mine?!on:el.paused},
+ Object.defineProperties(o,{ready:{get:()=>!!buf},ctx:{get:()=>ctx},paused:{get:()=>mine?!on:el.paused},
   currentTime:{get:()=>mine?now():el.currentTime,set(t){const was=take()||on;if(!mine)return el.currentTime=t;at=t;if(was)go();o.onseeked()}}});
  o.play=async()=>{const was=take();if(!mine)return el.play();if(on)return;if(at>=buf.duration-.05)at=0;go();if(!was)o.onplay()};
- o.pause=()=>{if(!mine)return el.pause();if(!on)return;at=now();on=false;cut();o.onpause();rest=setTimeout(()=>ctx.suspend(),3e5)};
+ o.pause=()=>{if(!mine)return el.pause();if(!on)return;at=now();on=false;cut();o.onpause();};
  o.load=async u=>{const me=++n;o.pause();buf=null;mine=false;at=0;el.src=u;
-  try{ctx??=new(window.AudioContext||webkitAudioContext)({latencyHint:'interactive'});if(ctx.state!=='running')ctx.resume();clearTimeout(rest);const r=await fetch(u.replace('/audio/','/pcm/'));if(!r.ok||me!==n)return;const b=await ctx.decodeAudioData(await r.arrayBuffer());if(me===n)buf=b}catch(e){}};
+  try{ctx??=new(window.AudioContext||webkitAudioContext)({latencyHint:'interactive'});warm();const t=performance.now(),r=await fetch(u.replace('/audio/','/pcm/'));if(!r.ok||me!==n)return;const b=await ctx.decodeAudioData(await r.arrayBuffer());if(me===n){buf=b;note(`song in memory after ${Math.round(performance.now()-t)} ms, ${ctx.state}`)}}catch(e){note('not in memory: '+e)}};
+ /* the sound card stays awake: waking it up is what you would hear as a delay */
+ let hum=null;const warm=()=>{if(!ctx)return;if(!hum){hum=ctx.createConstantSource();const g=ctx.createGain();g.gain.value=0;hum.connect(g).connect(ctx.destination);hum.start()}if(ctx.state!=='running')ctx.resume()};
+ for(const k of['focus','pointermove','pointerdown','keydown'])addEventListener(k,()=>ctx&&ctx.state!=='running'&&warm(),true);
  return o})(),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let S=null,cur=null,P=null,W=null,since=0,poll=0,job=null,first=true;
 const api=async(u,b)=>{const r=await fetch(u,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json();if(j.error)throw Error(j.error);return j};
@@ -213,7 +218,7 @@ const at=t=>P&&(P.sections.find(s=>t<s.end)||P.sections.at(-1));
 let lit='';function light(t){const s=at(t);if(!s||s.label+s.start===lit)return;lit=s.label+s.start;lamp(s.label)}
 let base=null,nowPad=-1;
 /* the record: the same one as on the website (vinyl.js) */
-const V=(()=>{try{return Vinyl($('disc'),{font:'Mona'})}catch(e){console.warn(e);return null}})();
+const V=(()=>{try{return Deck($('disc'),{font:'Mona'})}catch(e){console.warn(e);return null}})();
 function rings(){if(!V)return;const c=$('disc');V.shift=[c.clientWidth/c.clientHeight*-.072,-.23];V.fov=.64;V.arm=[.72,.10,-1.0,1.25];idle=0;if(P){const n=W.amp.length,K=[[29,91,227],[240,166,58]];V.paint([...Array(512).keys()].map(i=>{let a=0,l=0;for(let k=Math.floor(i/512*n);k<Math.floor((i+1)/512*n);k++){a+=W.amp[k];l+=W.low[k]}const q=Math.max(0,Math.min(1,(l/(a||1)-.35)/.6)),z=q*q*(3-2*q);return[0,1,2].map(x=>K[1][x]+(K[0][x]-K[1][x])*z)}));V.song({duration:P.duration,sections:P.sections,amp:W.amp,low:W.low},cur.title,cur.bpm?Math.round(cur.bpm*10)/10+' BPM':'')}else V.colour=false,V.song({duration:1,sections:[{start:0,end:.5,label:'Groove'},{start:.5,end:1,label:'Groove'}],amp:[150],low:[150]},$('brand').textContent,'')}
 let idle=0;
 let turn=0,rpm=0,then=0;
@@ -233,7 +238,7 @@ addEventListener('resize',wave);document.fonts.load('600 90px Mona').then(wave);
 (function loop(now=0){requestAnimationFrame(loop);const dt=Math.min(.1,(now-then)/1000);then=now;const go=P&&!au.paused;rpm+=((go?200:0)-rpm)*Math.min(1,dt*(go?3:2));if(!still)turn=(turn+rpm*dt)%360;const was=lvl;lvl+=((go?goal:.42)-lvl)*(still?1:.06);let beat=0;
  if(go){light(au.currentTime);paint();if(!still&&P.bpm){const b=((au.currentTime-P.first)*P.bpm/60)%1;beat=Math.max(0,1-(b<0?b+1:b)*2.2)}}
  const busy=go||rpm>.4||Math.abs(lvl-was)>.0005;if(document.hidden){idle=0;return}if(busy)idle=0;else if(idle++>2)return;if(V&&!document.hidden){V.draw({turn:turn+18,pos:P?au.currentTime/P.duration:0,lvl,beat,acc:tint,best:!busy});go&&V.pace(dt)}})();
-au.onseeked=paint;
+au.onseeked=paint;au.felt=was=>{const ms=performance.now()-pressed;if(noted++<12&&ms<2000)note(`press to start ${ms.toFixed(1)} ms, was ${was}, card ${Math.round((au.ctx.baseLatency||0)*1000)}+${Math.round((au.ctx.outputLatency||0)*1000)} ms, ${au.ctx.sampleRate} Hz`)};
 /* a window that opened behind others has no record yet: draw it when it is looked at */
 for(const k of['focus','pageshow','pointerenter'])(k==='pointerenter'?document.documentElement:window).addEventListener(k,()=>idle=0);document.addEventListener('visibilitychange',()=>idle=0);
 
@@ -385,7 +390,7 @@ $('settings').onclick=()=>{const s=S.settings;sheet(`<h2>Settings</h2><div class
  <div class="field"><div><strong>Fix the beat grid</strong><small>Moves a grid that is clearly off the kicks. Grids that are right, or that it isn’t sure about, stay as they are.</small></div><input type="checkbox" id="gfx" ${s.grid?'checked':''} style="width:24px;height:24px" aria-label="Fix the beat grid"></div>
  <div class="field"><div><strong>Notes in rekordbox’s Comments</strong><small>Adds “Check cues” to songs worth a listen, and a line like I16 D32 with their sections.</small></div><input type="checkbox" id="com" ${s.comments?'checked':''} style="width:24px;height:24px" aria-label="Write notes in Comments"></div>
  <div class="field"><div><strong>Backups</strong><small>The app copies your export before every run and keeps the last 20.</small></div><button class="btn sm" onclick="api('/api/open',{what:'backups'})">Open</button></div>
- <div class="field"><div><strong>Licence</strong><small>${s0().developer?'Your own copy: everything is unlocked.':s0().early?'Early copy: every song is free, for good.':s0().licensed?`Unlocked, key ending in ${esc(s0().key)}.`:`Free version: ${s0().used} of ${s0().free} songs used.`}</small></div>${s0().licensed?'<span></span>':'<button class="btn sm" onclick="unlock()">Unlock</button>'}</div>
+ <div class="field"><div><strong>Licence</strong><small>${s0().developer?'Your own copy: everything is unlocked.':s0().licensed?`Unlocked, key ending in ${esc(s0().key)}.`:`Free version: ${s0().used} of ${s0().free} songs used.`}</small></div>${s0().licensed?'<span></span>':'<button class="btn sm" onclick="unlock()">Unlock</button>'}</div>
  ${s0().support?`<div class="field"><div><strong>Help</strong><small>${esc(s0().support)}</small></div><button class="btn sm" onclick="shop('mail')">Write to us</button></div>`:''}
  <div class="foot"><span class="l dim">Version ${esc(S.version)}. Works offline.</span><button class="btn main" onclick="shut()">Done</button></div>`);
  const again=()=>$('settings').onclick();$('addf').onclick=()=>folder().then(again);$('chx').onclick=()=>setup();$('mem').onchange=safe(async e=>{await api('/api/settings',{memory_max:+e.target.value});load()});$('gfx').onchange=safe(async e=>{await api('/api/settings',{grid:e.target.checked});load()});$('com').onchange=safe(async e=>{await api('/api/settings',{comments:e.target.checked});load()});

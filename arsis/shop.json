@@ -1,11 +1,14 @@
 {
   "price": "$29",
   "free_songs": 20,
+  "first_free": 50,
   "macs": 3,
+  "free_macs": 1,
+  "gift_url": "",
   "site": "",
   "buy_url": "",
   "gumroad_product_id": "",
-  "support_email": "",
+  "support_email": "hello@arsis.example",
   "seller": "",
   "download_url": ""
 }

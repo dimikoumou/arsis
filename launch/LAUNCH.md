@@ -2,15 +2,16 @@
 
 ## Now: find out if anyone wants it ($0)
 
-People try it in the browser: no download, no Apple warning, and it works on Windows. The Mac app only goes to people who pay.
+The browser version is the way in: no download, no Apple warning, and it works on Windows. The Mac app is what you sell.
 
-1. **Name first.** ARSIS is a live trademark (checked 28 December 2026, renewed in March 2024). Pick the new name before you make the
-   Instagram page, because the handle comes from it.
-2. **Put the website online.** Free account at netlify.com, then drag the folder `site/public` onto the page. In the project, open Forms
-   and press "Enable form detection", then drag the folder in once more. Send yourself a test sign-up. If it doesn't
-   arrive under Forms, tell me before you post anything.
-3. **Test it as a stranger.** 10 songs you know, one real import into rekordbox. This is your quality check too.
-4. **Make the Instagram page.** Name and picture below. Post three videos before you judge anything.
+1. **Make a Google account for Arsis.** Its address goes into `arsis/shop.json` as `support_email`. The one in there now
+   (hello@arsis.example) is made up and reaches nobody.
+2. **Put the website online.** Free account at netlify.com, then drag the folder `site/public` onto the page. In the project,
+   open Forms and press "Enable form detection", then drag the folder in once more. Send yourself a test sign-up. If it
+   doesn't arrive under Forms, tell me before you post anything.
+3. **Make the Instagram page.** Bio and picture below. Post three videos before you judge anything.
+4. **Gumroad, for the 50 free copies.** See "The 50 free copies". Until that is done the website collects emails, and
+   you owe those people a copy.
 
 **Bio**
 > Same pads on every song.
@@ -23,8 +24,22 @@ People try it in the browser: no download, no Apple warning, and it works on Win
 **DM (you send it by hand, only to people who commented)**
 > Hey, here it is: [link]. Open it on the computer with your music, drop in a song and press 4. Tell me one it gets wrong?
 
-**A few days later, to people who answered**
-> Would you pay $29 once to have it do your whole library? What would it need first?
+**A week later, to people who used it**
+> It's $29 once for new people now. Would you have paid that? What would it need first?
+
+### The 50 free copies, so that 50 stays 50
+
+One link that unlocks everything would be on every DJ Discord in a day. So everybody gets a key of their own:
+
+1. On Gumroad make the product ($29) with a **License key** block (steps below), and put the app's download link in its content.
+2. Make a discount code, FIRST50: 100% off, at most 50 uses.
+3. The link with the code in it (it ends in /FIRST50) goes into `shop.json` as `gift_url`, the product ID as
+   `gumroad_product_id`. Then run `python3 site/build.py` and upload the site again.
+4. Use the link yourself once and unlock the app with the key, before anybody else gets it.
+
+- A free key works on **1 Mac**, a paid one on **3**. The app asks Gumroad.
+- If a key gets passed around, switch it off in Gumroad (Sales, the customer). The app stops within about a month.
+- The app itself may be passed on to anyone. Without a key it does 20 songs, so that is advertising.
 
 ### What counts as demand
 
@@ -34,20 +49,16 @@ Views and comments are cheap. Netlify counts these for you, without names:
 |---|---|---|
 | Tried a song | Forms, count, "song" | 1 in 4 people you sent the link |
 | Took a file to rekordbox | Forms, count, "file" | 1 in 10 |
-| Left an email at $29 | Forms, early, place "price" | 1 in 20 |
-| Paid | Gumroad | 5 people |
+| Wanted the app | Forms, early (or Gumroad) | 1 in 10, because it's free |
+| **Paid $29** | Gumroad | 5 people |
 
-- **When 10 people have left an email at $29:** open Gumroad and send them the link to buy. Tell them before they pay that it's for Macs
-  with an Apple chip and that macOS warns once, because Apple hasn't checked it yet.
+Only the last line is demand for something that costs money. Free copies tell you whether it's useful, not whether it sells.
+
+- **App or browser?** The form asks what people DJ with. If more than half say Windows, the thing to sell is the browser version.
 - **After five sales** you've kept about $122. Then pay Apple the $99.
-- **If most of them use Windows,** don't pay Apple. Then the thing to sell is the browser version.
-- **Stop or change it:** three different videos, 50 links sent, and nobody leaves an email at $29.
+- **Stop or change it:** three different videos, 50 links sent, and nobody wants it even for free.
 
-The copy for people who paid, or for a DJ you want to give it to: `Make early copy.command`. Test that file on a Mac that isn't yours.
-
-The rest of this page is for after that.
-
-Everything here is ready. These are the steps only you can do, in order.
+The rest of this page is for selling. These are the steps only you can do.
 
 ## Your steps
 
@@ -67,7 +78,7 @@ for payouts. Sort that out with them first, including who reports the income.
 5. **Website address (about $10 to $15 a year, or free).** A free address from the host works to start.
 6. **Fill in `arsis/shop.json`**: site, buy_url (Gumroad link), gumroad_product_id, support_email, seller (the name that
    sells it), download_url (from step 8). Or send me the values and I fill them in. None of them is a password.
-7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.7.0.dmg`.
+7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.7.1.dmg`.
 8. **Put the download online.** A public GitHub repository with only a README, then Releases, attach the .dmg. Free.
    Its link is download_url.
 9. **Put the website online.** Run `python3 site/build.py`, then drag the folder `site/public` onto app.netlify.com/drop.
