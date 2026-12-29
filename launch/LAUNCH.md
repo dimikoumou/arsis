@@ -77,7 +77,7 @@ for payouts. Sort that out with them first, including who reports the income.
 5. **Website address (about $10 to $15 a year, or free).** A free address from the host works to start.
 6. **Fill in `arsis/shop.json`**: site, buy_url (Gumroad link), gumroad_product_id, support_email, seller (the name that
    sells it), download_url (from step 8). Or send me the values and I fill them in. None of them is a password.
-7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.7.2.dmg`.
+7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.7.3.dmg`.
 8. **Put the download online.** A public GitHub repository with only a README, then Releases, attach the .dmg. Free.
    Its link is download_url.
 9. **Put the website online.** Run `python3 site/build.py`, then drag the folder `site/public` onto app.netlify.com/drop.
@@ -153,7 +153,7 @@ a free licence and posts about it, ask them to say it was free. US rules require
 > - Runs on your Mac, your music is never uploaded
 > - One payment, up to 3 Macs, all updates to version 1
 >
-> Try 20 songs free first: [website]
+> Try 20 songs free first: arsis-app.netlify.app
 >
 > You need a Mac with an Apple chip, macOS 14 or later, and rekordbox. It works on files you own, not on streaming tracks.
 > 14 days to change your mind.
