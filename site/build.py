@@ -31,14 +31,17 @@ def button(url, text, soon, main):
     return f'<a class="{c}" href="{esc(url)}">{text}</a>' if url else f'<span class="{c}" aria-disabled="true">{soon}</span>'
 
 
+DEMOS = json.loads(read(os.path.join(SRC, "demo.json")))      # made by site/songs/pack.py
+
+
 def songs():
     out = []
-    for s in json.loads(read(os.path.join(SRC, "songs.json"))):
-        first = next(i for i, x in enumerate(s["sections"]) if x["l"] == "Drop")
-        bar = "".join(f'<i class="{"d" if i == first else ""}" style="flex:{x["b"]};--c:rgb({C[x["l"]]})"></i>'
+    for s in DEMOS:
+        first = next(i for i, x in enumerate(s["sections"]) if x["label"] == "Drop")
+        bar = "".join(f'<i class="{"d" if i == first else ""}" style="flex:{x["end"] - x["start"]:.2f};--c:rgb({C[x["label"]]})"></i>'
                       for i, x in enumerate(s["sections"]))
-        t = int(s["drop"])
-        out.append(f'<div class="song"><div><h3>{esc(re.sub(" [(].*", "", s["title"]))}</h3><p>{esc(s["artist"])}</p></div><div class="bar" '
+        t = int(next(c["t"] for c in s["cues"] if c["pad"] == 3))
+        out.append(f'<div class="song"><div><h3>{esc(s["name"])}</h3><p>{s["bpm"]:g} BPM</p></div><div class="bar" '
                    f'aria-hidden="true">{bar}</div><div class="four">{t // 60}:{t % 60:02d}<span>Pad 4</span></div></div>')
     return "".join(out)
 
@@ -63,7 +66,8 @@ GIFT = shop.get("first_free", 0) if early or GET else 0          # copies given 
 mail = shop["support_email"]
 contact = f'Write to <a href="mailto:{esc(mail)}">{esc(mail)}</a>.' if mail else "The address for help will be here when the app is out."
 V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["macs"], major=VERSION.split(".")[0],
-         seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), songs=songs(),
+         seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), songs=songs(), first=esc(DEMOS[0]["name"]),
+         pick="".join(f'<button data-s="{i}" aria-pressed="{"true" if not i else "false"}">{esc(d["name"])}</button>' for i, d in enumerate(DEMOS)),
          web=WEB, second=button("#price", f"Buy the app, {shop['price']}", "", False),
          note="It runs in your browser and nothing is uploaded.",
          soon="<p>You get it from Gumroad, together with a key of your own. It costs nothing.</p>" if GET else "<p>Leave your email and I’ll send you the app.</p>" if GIFT else '<p>Leave your email and I’ll send you the link to buy it.</p>' if early else "",
@@ -105,13 +109,13 @@ def fill(s, **kw):
 count = '<form name="count" data-netlify="true" hidden><input name="what"></form>'
 js = (read(os.path.join(HERE, "../arsis/vinyl.js")) + read(os.path.join(SRC, "demo.js")) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
 DESC = f"{NAME} finds the intro, builds and drops in your tracks and sets the same rekordbox hot cues on every one. Try it in your browser, free."
-P = {"index.html": page(f"{NAME}: hot cues for your whole rekordbox library", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js.replace("__AUDIO__", "demo.mp3") + "</script>", True)}
+P = {"index.html": page(f"{NAME}: hot cues for your whole rekordbox library", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js + "</script>", True)}
 for f, t, b in (("help.html", "Help", pages.HELP), ("terms.html", "Terms and refunds", pages.TERMS), ("privacy.html", "Privacy", pages.PRIVACY)):
     P[f] = page(f"{t}, {NAME}", DESC, f'<div class="in">{nav(False)}</div>' + fill(b))
 os.makedirs(OUT, exist_ok=True)
 for f, h in P.items():
     open(os.path.join(OUT, f), "w", encoding="utf-8").write(h)
-for f in ("style.css", "font.woff2", "demo.mp3", "app.webp", "icon.png", "og.png", "bands.bin", "record.webp", "engine.js"):
+for f in ("style.css", "font.woff2", "app.webp", "icon.png", "og.png", "record.webp", "engine.js", *(d["file"] + x for d in DEMOS for x in (".mp3", ".bin"))):
     if os.path.exists(os.path.join(SRC, f)):
         shutil.copyfile(os.path.join(SRC, f), os.path.join(OUT, f))
 # the app's own engine, for the worker (engine.js)
@@ -120,12 +124,6 @@ eng = {f"arsis/{f}.py": read(os.path.join(APP, f + ".py")) for f in ("__init__",
 eng.update({f: read(os.path.join(ENG, f)) for f in ("web.py", "librosa.py", "scipy/__init__.py", "scipy/ndimage.py", "scipy/signal.py")})
 json.dump(eng, open(os.path.join(OUT, "engine.json"), "w", encoding="utf-8"))
 json.dump({"version": VERSION, "url": shop["download_url"]}, open(os.path.join(OUT, "version.json"), "w"))
-# everything in one file, to look at without a server
-b64 = lambda f: base64.b64encode(open(os.path.join(SRC, f), "rb").read()).decode()
-one = P["index.html"].replace('<link rel="stylesheet" href="style.css">', "<style>" + read(os.path.join(SRC, "style.css")).replace("url(font.woff2)", f"url(data:font/woff2;base64,{b64('font.woff2')})") + "</style>")
-for f, m in (("app.webp", "image/webp"), ("demo.mp3", "audio/mpeg"), ("icon.png", "image/png")):
-    one = one.replace(f'"{f}"', f'"data:{m};base64,{b64(f)}"').replace(f"'{f}'", f"'data:{m};base64,{b64(f)}'")
-open(os.path.join(HERE, "preview.html"), "w", encoding="utf-8").write(one)
 if mail.endswith(".example"):
     print("PLACEHOLDER: the contact address is made up. Put the real one in arsis/shop.json before this goes online.")
 empty = [k for k in ("site", "buy_url", "download_url", "support_email", "seller") if not shop[k]]

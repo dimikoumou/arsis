@@ -12,7 +12,7 @@ KIND="customer"
 if [[ -n "$blank" ]]; then echo "Still empty in arsis/shop.json: $blank"; KIND="test"; fi
 if [[ -z "$ID" && "$KIND" == customer ]]; then echo "No Apple Developer ID on this Mac: people will have to press Open Anyway once. A note about that goes in."; KIND="unsigned"; fi
 if [[ "$KIND" == test ]]; then
-  echo; echo "So this will be a TEST copy, not for sale. Press Return to go on, or close this window."; read -r
+  echo; echo "So this will be a TEST copy, not for sale. It goes on in 10 seconds; close this window to stop."; read -r -t 10 || true
 fi
 KEEP=""; if [[ -e dist/Arsis.app ]]; then KEEP="build/mine-$(date +%Y%m%d-%H%M%S).app"; mv dist/Arsis.app "$KEEP"; fi
 back() { if [[ -n "$KEEP" && -e "$KEEP" ]]; then if [[ -e dist/Arsis.app ]]; then mv dist/Arsis.app "build/unfinished-$(date +%s).app"; fi; mv "$KEEP" dist/Arsis.app; fi; }

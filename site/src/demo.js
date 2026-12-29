@@ -1,21 +1,21 @@
-/* The demo: an original song, and the pads the app really found in it. */
-let D=__DEMO__,B=null;const RATE=150,C={Intro:[170,114,255],Groove:[16,177,150],Break:[150,150,160],Build:[224,100,27],Drop:[230,40,40],Outro:[70,100,235]},rgb=l=>`rgb(${C[l]||C.Break})`,LV={Intro:.4,Groove:.6,Break:.28,Build:.75,Drop:1,Outro:.35};
+/* The demos: three original songs, and the pads the app really found in them. */
+const SONGS=__DEMO__,got={};let D=SONGS[0],B=null;const RATE=150,C={Intro:[170,114,255],Groove:[16,177,150],Break:[150,150,160],Build:[224,100,27],Drop:[230,40,40],Outro:[70,100,235]},rgb=l=>`rgb(${C[l]||C.Break})`,LV={Intro:.4,Groove:.6,Break:.28,Build:.75,Drop:1,Outro:.35};
 const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion:reduce)').matches,mm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-let ctx=null,buf=null,src=null,t0=0,pos=0,on=false,turn=0,rpm=0,lvl=.55,goal=.55,held=null,loading=null;
+let ctx=null,buf=null,src=null,t0=0,pos=0,on=false,turn=0,rpm=0,lvl=.55,goal=.55,held=null;
 const at=t=>D.sections.find(s=>t<s.end)||D.sections.at(-1),now=()=>on?Math.min(D.duration,ctx.currentTime-t0):pos;
 /* sound: decoded once, so a pad answers at once */
-async function ready(){if(buf)return;loading??=(async()=>{ctx??=new(window.AudioContext||webkitAudioContext)();const r=await fetch('__AUDIO__'),x=await ctx.decodeAudioData(await r.arrayBuffer());buf??=x})();return loading}
+async function ready(){if(buf)return;const d=D,k=d.file;if(!k)return;ctx??=new(window.AudioContext||webkitAudioContext)();got[k]??=fetch(k+'.mp3').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).catch(e=>{delete got[k];throw e});const x=await got[k];if(D===d)buf=x}
 /* fetched at the first sign of a visitor, so the first pad plays at once too */
-for(const k of['pointermove','pointerdown','touchstart','keydown','scroll'])addEventListener(k,()=>ready().catch(()=>loading=null),{once:true,passive:true});
+for(const k of['pointermove','pointerdown','touchstart','keydown','scroll'])addEventListener(k,()=>ready().catch(()=>{}),{once:true,passive:true});
 /* Browsers only let a page make sound if it asks during the click itself, not after the song has loaded. On a phone the
    finger coming up counts, not going down, so it asks on both. */
 const unlock=()=>{ctx??=new(window.AudioContext||webkitAudioContext)();if(ctx.state!=='running')ctx.resume().catch(()=>{})};
 for(const k of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(k,unlock,{capture:true,passive:true});
 try{navigator.audioSession.type='playback'}catch{}                       // iPhone: also with the ringer switched off
 const awake=()=>new Promise(r=>{if(ctx.state==='running')return r();const f=()=>{if(ctx.state==='running'){ctx.removeEventListener('statechange',f);r()}};ctx.addEventListener('statechange',f)});
-let turnNo=0;async function start(t){const was=D,me=++turnNo;pos=t;unlock();try{if(!buf)hint('Loading the song');await ready();if(ctx.state!=='running'){const h=setTimeout(()=>me===turnNo&&hint('Click once more for sound'),700);await awake();clearTimeout(h)}if(D!==was||me!==turnNo)return}catch(e){loading=null;return hint('The song couldn’t load. Reload the page to try again.')}stopSrc();src=ctx.createBufferSource();src.buffer=buf;const g=ctx.createGain();g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(.9,ctx.currentTime+.006);src.connect(g).connect(ctx.destination);src.start(0,t);t0=ctx.currentTime-t;on=true;src.onended=()=>{if(on&&now()>=D.duration-.2){on=false;pos=0;icon()}};icon();hint()}
+let turnNo=0,waiting=false;async function start(t){const was=D,me=++turnNo;pos=t;waiting=true;unlock();try{if(!buf)hint('Loading the song');await ready();if(ctx.state!=='running'){const h=setTimeout(()=>me===turnNo&&hint('Click once more for sound'),700);await awake();clearTimeout(h)}if(D!==was||me!==turnNo)return}catch(e){if(D!==was||me!==turnNo)return;waiting=false;return hint('The song couldn’t load. Reload the page to try again.')}stopSrc();src=ctx.createBufferSource();src.buffer=buf;const g=ctx.createGain();g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(.9,ctx.currentTime+.006);src.connect(g).connect(ctx.destination);src.start(0,t);t0=ctx.currentTime-t;on=true;waiting=false;src.onended=()=>{if(on&&now()>=D.duration-.2){on=false;pos=0;icon()}};icon();hint()}
 function stopSrc(){if(src){src.onended=null;try{src.stop()}catch{}src=null}}
-function pause(){turnNo++;pos=now();stopSrc();on=false;icon()}
+function pause(){turnNo++;waiting=false;pos=now();stopSrc();on=false;icon()}
 const hint=t=>$('hint').textContent=t||(matchMedia('(pointer:coarse)').matches?'Tap a pad, or spin the record.':'Click a pad or drag the record');
 const icon=()=>{$('go').innerHTML=on?'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h3.5v13H3zM9.5 1.5H13v13H9.5z" fill="currentColor"/></svg>':'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z" fill="currentColor"/></svg>';$('go').setAttribute('aria-label',on?'Pause the demo song':'Play the demo song')};
 $('go').onclick=()=>on?pause():start(pos);
@@ -56,7 +56,11 @@ let last=0,shown='',born=0,still_=0,beat=0;(function loop(n=0){requestAnimationF
  V&&(V.draw({turn:turn+18-(1-open)*70,pos:now()/D.duration,lvl,beat,acc:[1,.17,.07],fade:open,best:!busy}),on&&V.pace(dt))})();
 const size=()=>{place();wave();still_=0};addEventListener('resize',size);addEventListener('visibilitychange',()=>still_=0);document.fonts.load('600 90px Mona').then(()=>{cover();size()});cover();size();icon();hint();
 
-fetch('bands.bin').then(r=>r.arrayBuffer()).then(b=>{if(B)return;B=new Uint8Array(b);cover();size()}).catch(()=>{});
+/* the three songs. One that plays goes on from the same pad in the next song: the drop stays the drop */
+const looks=()=>{const d=D;if(d.b){B=d.b;return}fetch(d.file+'.bin').then(r=>r.arrayBuffer()).then(b=>{d.b=new Uint8Array(b);if(D===d){B=d.b;cover();size()}}).catch(()=>{})};
+const mark=()=>{document.querySelectorAll('#pick button').forEach((b,i)=>b.setAttribute('aria-pressed',D===SONGS[i]));$('wave').setAttribute('aria-valuemax',Math.round(D.duration))};
+function choose(i){if(busy||D===SONGS[i])return;which();const was=on||waiting,k=nowPad;pause();D=SONGS[i];buf=null;B=null;pos=0;turn=0;document.body.classList.remove('own');fillPads();$('songname').textContent=D.name;looks();cover();size();mark();hint();if(was)start((by[k]||by[3]).t);else ready().catch(()=>{})}
+$('pick').onclick=e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.s)};looks();mark();
 
 for(const f of document.querySelectorAll('.join'))f.onsubmit=async e=>{e.preventDefault();const s=f.querySelector('[role=status]'),b=f.querySelector('button');b.disabled=true;s.textContent='Sending';
  try{const r=await fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f))});if(!r.ok)throw 0;

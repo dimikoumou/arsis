@@ -7,12 +7,12 @@ HOME = """
 <p class="lead">Fully customize your pads. {name} does the boring part and finds the intro, builds, drops and outro in your tracks for you.</p>
 <div class="cta"><button class="btn main" id="own">Try it with a song</button>{second}<button class="btn main" id="send" hidden>Send this to my computer</button></div>
 <input type="file" id="fo" accept="audio/*,.aiff,.aif,.flac,.m4a" hidden>
-<div class="unit"><div class="pads" id="pads" role="group" aria-label="Hot cues"></div>
-<div class="play"><button id="go" aria-label="Play the demo song"></button><p><b id="songname">Demo track</b><span id="hint" role="status"></span></p></div></div></div></div>
-<div class="strip"><canvas id="wave" tabindex="0" role="slider" aria-label="Position in the song" aria-valuemin="0" aria-valuemax="122" aria-valuenow="0"></canvas></div>
+<div class="unit"><div class="pick" id="pick" role="group" aria-label="Demo song">{pick}</div><div class="pads" id="pads" role="group" aria-label="Hot cues"></div>
+<div class="play"><button id="go" aria-label="Play the demo song"></button><p><b id="songname">{first}</b><span id="hint" role="status"></span></p></div></div></div></div>
+<div class="strip"><canvas id="wave" tabindex="0" role="slider" aria-label="Position in the song" aria-valuemin="0" aria-valuemax="183" aria-valuenow="0"></canvas></div>
 </header>
 <main>
-<section class="b"><div class="in"><h2>Drop 1 is on pad 4 in all three</h2>
+<section class="b"><div class="in"><h2>Drop 1 is on pad 4 in all three</h2>
 <div class="songs">{songs}</div></div></section>
 
 <section class="b" id="try"><div class="in split"><div><h2>Try it on {web} of your own tracks</h2>
