@@ -1,22 +1,17 @@
-"""Sets in the app: the library as setlist.py needs it, saved sets, the set card and short clips to hear a mix.
+"""Sets in the app: the library as setlist.py needs it, and saved sets.
 
 Everything happens on this Mac. A set reaches rekordbox the way the pads do: as a playlist in Arsis.xml."""
 from __future__ import annotations
 
 import base64
-import collections
-import html
-import io
 import os
 import re
-import subprocess
 import threading
 import time
 
 import numpy as np
 
 from . import config, licence, setlist, workflow
-from .brand import NAME
 from .rekordbox import norm_path
 
 _CACHE: dict = {}
@@ -152,14 +147,6 @@ def others(d: dict, S: list) -> dict:
     return {"others": setlist.others(w, seq, i)}
 
 
-def swaps(path: str, S: list) -> dict:
-    a = next((s for s in S if s.path == norm_path(path)), None)
-    if a is None:
-        raise ValueError("That song isn’t in your library.")
-    heard = sum(1 for s in S if s.heard and setlist.drops(s))
-    return {"song": setlist.brief(a), "swaps": setlist.swaps(a, S), "with_drops": heard, "has_drop": any(x["bars"] >= 4 for x in setlist.drops(a))}
-
-
 # --- saved sets
 
 def clean(name: str) -> str:
@@ -202,79 +189,3 @@ def forget(name: str) -> dict:
 def saved() -> dict:
     return {"sets": [{"name": x["name"], "text": x.get("text", ""), "paths": x["paths"], "lost": x.get("lost", []), "songs": len(x["paths"]),
                       "gone": sum(not os.path.exists(p) for p in [*x["paths"], *x.get("lost", [])]), "at": x.get("at", 0)} for x in workflow.read_sets(workflow.OUT)]}
-
-
-# --- the set as pads to press, for the phone or on paper
-
-def steps(r: dict, last: bool) -> str:
-    n = r["next"]
-    if last or not n:
-        return "Last song. Let it play out."
-    bars = f"{n['bars']} bars"
-    out = f"When it reaches <b>pad {n['pad_out']}</b>" if n["pad_out"] else f"At <b>{int(n['out'] // 60)}:{int(n['out'] % 60):02d}</b>"
-    inn = f"press <b>pad {n['pad_in']}</b> on the next song" if n["pad_in"] else "start the next song"
-    pct = f" Set the next song to {n['to']:g} BPM first." if abs(n["pct"]) >= .3 else ""
-    return f"{out}, {inn}. You have {bars} to mix.{pct}" + (f" <i>Watch out: {', '.join(n['bad'])}.</i>" if n["bad"] else "")
-
-
-def card(name: str, chk: dict) -> str:
-    e = html.escape
-    li = []
-    R = chk["rows"]
-    for i, r in enumerate(R):
-        li.append(f'<li><div class="n">{i + 1}</div><div><h2>{e(r["title"])}</h2><p class="by">{e(r["artist"])}</p>'
-                  f'<p class="f">{int(r["at"] // 3600)}:{int(r["at"] // 60 % 60):02d} &nbsp; {r["bpm"]:g} BPM &nbsp; {e(r["key"])}</p>'
-                  f'<p class="do">{steps(r, i + 1 == len(R))}</p></div></li>')
-    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(name)}</title><style>
-*{{box-sizing:border-box}}body{{margin:0;background:#050505;color:#f4f4f3;font:500 18px/26px -apple-system,system-ui,sans-serif}}main{{max-width:640px;margin:0 auto;padding:32px 20px 64px}}
-h1{{font-size:32px;line-height:38px;font-weight:650;letter-spacing:-.02em;margin:0}}.sub{{color:#a3a3a1;margin:8px 0 24px}}ol{{list-style:none;margin:0;padding:0}}
-li{{display:grid;grid-template-columns:40px 1fr;padding:20px 0;border-top:1px solid rgba(255,255,255,.15);break-inside:avoid}}.n{{color:#8a8a88;font-size:20px}}h2{{font-size:22px;line-height:28px;margin:0;font-weight:650}}p{{margin:0}}.by{{color:#a3a3a1}}
-.f{{font-variant-numeric:tabular-nums;margin-top:6px;color:#c9c9c6}}.do{{margin-top:8px}}.do b{{background:#f4f4f3;color:#050505;border-radius:5px;padding:1px 8px;white-space:nowrap}}.do i{{color:#e9c98a;font-style:normal}}
-@media print{{body{{background:#fff;color:#000;font-size:13px;line-height:18px}}.by,.f,.n,.sub{{color:#444}}h2{{font-size:15px;line-height:20px}}li{{padding:10px 0;border-color:#bbb}}.do b{{background:none;color:#000;border:1px solid #000}}.do i{{color:#000}}}}
-</style></head><body><main><h1>{e(name)}</h1><p class="sub">{len(R)} songs, {setlist.clock_words(chk["length"] / 60)}. After each mix, ease the new song back to its own tempo.</p><ol>{"".join(li)}</ol></main></body></html>"""
-
-
-def write_card(d: dict, S: list, folder: str) -> str:
-    name = clean(d.get("name"))
-    os.makedirs(folder, exist_ok=True)
-    file = re.sub(r'[/\\:*?"<>|]+', " ", name).strip(". ").encode()[:180].decode("utf-8", "ignore").strip() or "My set"
-    p = os.path.join(folder, file + ".html")
-    with open(p, "w", encoding="utf-8") as f:
-        f.write(card(name, check(d, S)))
-    return p
-
-
-# --- hearing a mix: only the seconds that are needed
-
-_PCM: "collections.OrderedDict[tuple, tuple]" = collections.OrderedDict()
-
-
-def _decoded(path: str):
-    """The whole song, by the decoder the cues were found with, so a clip starts exactly on its cue."""
-    import soundfile as sf
-    k = (path, os.path.getmtime(path))
-    with _LOCK:
-        if k in _PCM:
-            _PCM.move_to_end(k)
-            return _PCM[k]
-    try:
-        y, sr = sf.read(path, dtype="int16", always_2d=True)
-        y = y[:, :2]
-    except sf.LibsndfileError:
-        r = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", path, "-vn", "-ac", "2", "-ar", "44100", "-f", "s16le", "-"],
-                           capture_output=True, check=True).stdout
-        y, sr = np.frombuffer(r, dtype="<i2").reshape(-1, 2), 44100
-    with _LOCK:
-        _PCM[k] = (y, sr)
-        while len(_PCM) > 3:
-            _PCM.popitem(last=False)
-    return y, sr
-
-
-def clip(path: str, a: float, b: float) -> bytes:
-    import soundfile as sf
-    y, sr = _decoded(path)
-    a, b = max(0.0, a), min(len(y) / sr, max(a + .1, min(b, a + 90)))
-    out = io.BytesIO()
-    sf.write(out, y[int(round(a * sr)):int(round(b * sr))], sr, format="WAV", subtype="PCM_16")
-    return out.getvalue()

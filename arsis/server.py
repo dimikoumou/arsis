@@ -640,13 +640,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, f.read(), kind)
             if u.path == "/api/sets":
                 return self._send(200, sets.saved())
-            if u.path == "/api/swaps":
-                return self._send(200, sets.swaps(q.get("path", [""])[0], set_songs()))
-            if u.path.startswith("/clip/"):
-                p = _untoken(u.path[6:])
-                if not _allowed_audio(p):
-                    return self._send(403, "not a track in your DJ folders", "text/plain")
-                return self._send(200, sets.clip(p, float(q["a"][0]), float(q["b"][0])), "audio/wav")
             if u.path.startswith("/audio/"):
                 return self._audio(_untoken(u.path[7:]))
             if u.path.startswith("/pcm/"):
@@ -728,10 +721,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"started": RUN.start(False, None, False, presets.DEFAULT, go or None, not go), "songs": len(paths), "bare": len(bare)})
             if u.path == "/api/set/forget":
                 return self._send(200, sets.forget(str(d.get("name", ""))))
-            if u.path == "/api/set/card":
-                f = sets.write_card(d, set_songs(d.get("stars")), SHARED)
-                subprocess.run(["open", f])
-                return self._send(200, {"path": f})
             if u.path == "/api/stop":
                 RUN.stopping = True
                 return self._send(200, {"ok": True})

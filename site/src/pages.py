@@ -28,9 +28,9 @@ HOME = """
 <img class="shot" src="app.webp" width="1360" height="832" loading="lazy" alt="{name} with a song playing: its pads, its waveform and a list of tracks"></div></section>
 
 <section class="b" id="sets"><div class="in"><h2>Say what you’re playing. Get the set.</h2>
-<p>Type “2 hours of house, start chill, peak at the end”. {name} picks and orders songs from your own library, tells you which pads to press for every mix, and lets you hear each one before the night. It goes into rekordbox as a playlist.</p>
-<img class="shot" src="set.webp" width="1120" height="712" loading="lazy" alt="A set in {name}: the energy of the night as a curve, the songs in order, and the pads to press between them">
-<p>It can also find drop swaps: songs whose drop fits another song’s build.</p></div></section>
+<p>Type “2 hours of house, start chill, peak at the end”. {name} builds it from your own library and sends it to rekordbox as a playlist. You change whatever you like.</p>
+<img class="shot" src="set.webp" width="1120" height="712" loading="lazy" alt="A set in {name}: the energy of the night as a curve, and the songs in order">
+</div></section>
 
 <section class="b" id="price"><div class="in split"><div><h2>{price}</h2>
 <p>One payment, no subscription. Works on {macs} Macs, with all updates to version {major}. 14-day money-back guarantee.</p><p>It needs a Mac with an M1 chip or newer, and rekordbox.</p></div>

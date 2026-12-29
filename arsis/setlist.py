@@ -4,7 +4,6 @@ read()    what the sentence asks for (length, genres, tempo, how the energy move
 build()   the songs in order: a beam search over energy, key, tempo, genre and variety
 check()   times, energy and the hand-over from each song to the next, for any order of songs
 others()  what else would fit in one place
-swaps()   songs whose drop can take the place of this one's: same tempo, keys that fit, drop on the same pad
 
 What it could not use of the sentence is said, never guessed at."""
 from __future__ import annotations
@@ -860,42 +859,3 @@ def check(w: Wish, seq: list[Song]) -> dict:
             notes.append(f"What’s missing: {word} songs {span}. {len(L)} places here would be better with one.")
     return {"rows": rows, "length": round(t, 1), "said": w.said, "unused": w.unused, "notes": notes, "curve": w.curve, "short": w.short,
             "rough": sum(1 for r in rows if r["next"] and not r["next"]["ok"])}
-
-
-# ---------------------------------------------------------------------------- drop swaps
-
-def drops(s: Song) -> list[dict]:
-    """Drops with a build or break in front: [{n, t, bars (of the build), pad}]"""
-    out, n = [], 0
-    for i, p in enumerate(s.parts):
-        if p["label"] != "Drop" or i and s.parts[i - 1]["label"] == "Drop":
-            continue
-        n += 1
-        b = s.parts[i - 1] if i else None
-        out.append({"n": n, "t": p["start"], "bars": int(b["bars"]) if b and b["label"] in ("Build", "Break") else 0,
-                    "len": int(p["bars"]), "pad": pad_at(s, p["start"], f"Drop {n}")})
-    return out
-
-
-def swaps(a: Song, songs: list[Song], n: int = 12) -> list[dict]:
-    """Build of a, drop of b. Both drops must be known; more than 6% apart sounds wrong."""
-    A = next((d for d in drops(a) if d["bars"] >= 4), None)
-    if not A:
-        return []
-    out = []
-    for b in songs:
-        if b.path == a.path or base_title(b.title) == base_title(a.title) or not b.heard or not b.bpm:
-            continue
-        pct, f = tempo_step(a.bpm, b.bpm)
-        B = next(iter(drops(b)), None)
-        if not B or f != 1.0 or abs(pct) > 6:
-            continue
-        k = key_cost(a.key, b.key)
-        if k > .45:
-            continue                                  # a build into a drop in a clashing key is a wrong note
-        c = 1.2 * k + abs(pct) * .12 + max(0, a.energy - b.energy) * .8 + (0 if B["bars"] >= 4 else .3) + (.2 if B["len"] < 8 else 0)
-        sung = _sung(b, B["t"], B["t"] + 8 * 240 / b.bpm)
-        out.append((c, {**brief(b), "fit": max(5, round(100 * (1 - c / 2.2))), "pct": round(pct, 3), "keys": key_word(a.key, b.key),
-                        "a_t": round(A["t"], 3), "a_pad": A["pad"], "a_n": A["n"], "b_t": round(B["t"], 3), "b_pad": B["pad"], "vocal": sung}))
-    out.sort(key=lambda x: (x[0], x[1]["title"]))
-    return [x for c, x in out[:n] if c < 1.7]

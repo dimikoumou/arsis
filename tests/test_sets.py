@@ -5,7 +5,6 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 import pytest
-import soundfile as sf
 
 from arsis import licence, rekordbox, sets, workflow
 from arsis import setlist as T
@@ -142,16 +141,6 @@ def test_hand_over_names_the_pads():
     assert abs(((T.hand_over(a, b)["out"] - .31) / (240 / 126)) % 1) in (pytest.approx(0, abs=2e-3), pytest.approx(1, abs=2e-3))
 
 
-def test_drop_swaps():
-    a = heard("a", 126, "8A")
-    L = [a, heard("fits", 126, "8A"), heard("near", 128, "9A"), heard("far", 140, "8A"), heard("clash", 126, "2B")]
-    r = T.swaps(a, L)
-    assert [x["title"] for x in r][:2] == ["fits", "near"] and "far" not in [x["title"] for x in r]
-    assert r[0]["a_pad"] == r[0]["b_pad"] == 4
-    a.parts = a.parts[:1]
-    assert T.swaps(a, L) == []
-
-
 # --- into rekordbox
 
 def _songs(xml):
@@ -209,23 +198,6 @@ def test_one_free_set(ready, monkeypatch):
     with pytest.raises(licence.Refused):
         sets.save({**d, "name": "second"}, S)
     assert [x["name"] for x in workflow.read_sets(env.out)] == ["first"]
-
-
-def test_the_card_is_safe_and_says_the_pads():
-    r = {"rows": [{"title": "<b>x</b>", "artist": "a&b", "at": 3700, "bpm": 126, "key": "8A", "next": {"out": 90, "pad_out": 5, "pad_in": 1, "bars": 16, "pct": 1.6, "to": 128.0, "bad": []}},
-                  {"title": "y", "artist": "", "at": 3900, "bpm": 126, "key": "", "next": None}], "length": 4000}
-    h = sets.card("<script>", r)
-    assert "<script>" not in h and "&lt;b&gt;x" in h and "pad 5" in h and "pad 1" in h and "1:01" in h and "Last song" in h
-
-
-def test_clips_start_exactly_where_asked(tmp_path):
-    y = np.zeros((44100 * 4, 2), np.int16)
-    y[44100 * 2] = 20000
-    p = str(tmp_path / "c.wav")
-    sf.write(p, y, 44100)
-    import io
-    c, sr = sf.read(io.BytesIO(sets.clip(p, 1.5, 3)), dtype="int16")
-    assert sr == 44100 and int(np.abs(c[:, 0]).argmax()) == 22050 and len(c) == 66150
 
 
 @pytest.mark.parametrize("text,has,no,genres", [
