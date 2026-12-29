@@ -29,6 +29,10 @@ def _levels(y, n=600):
     return out
 
 
+# the same pads as in the demo songs of the page (site/songs/pack.py)
+presets.PADS[:] = ["Intro", "Build 1", "Build 2", "Drop 1", "Outro", "Break 1", "Break 2", "Drop 2"]
+
+
 def _view(a, name, y):
     amp, low = _levels(y)
     pads = [dict(t=round(c.time, 3), name=c.name, label=c.label, pad=c.hot) for c in a.cues if c.hot is not None]

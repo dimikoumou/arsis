@@ -1,5 +1,4 @@
-"""Make the website: python3 site/build.py  ->  site/public (upload that folder) and site/preview.html (one file)."""
-import base64
+"""Make the website: python3 site/build.py  ->  site/public (upload that folder)."""
 import html
 import json
 import os
@@ -70,7 +69,7 @@ V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["mac
          pick="".join(f'<button data-s="{i}" aria-pressed="{"true" if not i else "false"}">{esc(d["name"])}</button>' for i, d in enumerate(DEMOS)),
          web=WEB, second=button("#price", f"Buy the app, {shop['price']}", "", False),
          note="It runs in your browser and nothing is uploaded.",
-         soon="<p>You get it from Gumroad, together with a key of your own. It costs nothing.</p>" if GET else "<p>Leave your email and I’ll send you the app.</p>" if GIFT else '<p>Leave your email and I’ll send you the link to buy it.</p>' if early else "",
+         soon="<p>You get it from Gumroad, together with a key of your own. It costs nothing.</p>" if GET else "<p>Leave your email and I’ll send you the app.</p>" if GIFT else '<p>Leave your email and I’ll send you the link when it goes on sale.</p>' if early else "",
          offer=f"Free for the first {GIFT} DJs" if GIFT else shop["price"], then=f"After that it’s {shop['price']}, once. " if GIFT else "One payment, no subscription. ",
          more=f"The first {GIFT} copies are free." if GIFT else f"It’s {shop['price']}, once.",
          download="" if early or GET or not shop["download_url"] else button(shop["download_url"], "Download for Mac", "", True),

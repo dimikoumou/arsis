@@ -50,6 +50,10 @@ for arg in sys.argv[1:]:
     y, _ = librosa.load(mp3, sr=22050, mono=True)
     a = pipeline.process(mp3, None, pipeline.Options(standalone=True), presets.resolve(None, None))
     assert not a.refused and not a.flags, (a.refused, a.flags)
+    parts = json.load(open(path[:-3] + "json"))                       # where the parts really start: a wrong pad must not go online
+    for c in a.cues:
+        if c.hot is not None:
+            assert any(n == c.label and abs(t - c.time) < .02 for n, t in parts), (name, c.name, c.time, parts)
     cues = [dict(t=round(c.time, 3), name=c.name, label=c.label, pad=c.hot) for c in a.cues if c.hot is not None]
     songs.append(dict(file=file, name=name, duration=round(len(y) / 22050, 2), bpm=round(a.grid.bpm, 2), cues=cues, **levels(y),
                       sections=[dict(start=round(s.start, 3), end=round(s.end, 3), label=s.label) for s in a.sections]))

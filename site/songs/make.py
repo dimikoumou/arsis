@@ -2,6 +2,7 @@
 
     python3 site/songs/make.py [house dnb techno]      -> /tmp/remix/<name>.wav
 """
+import json
 import sys
 
 import numpy as np
@@ -316,7 +317,6 @@ def house():
             last = bar == b - 1
             full, drums = nm == "Drop", nm in ("Intro", "Groove", "Drop", "Outro")
             for q in range(4):
-                roll = nm == "Build" and bar >= b - 4
                 if drums and not (last and q == 3 and nm != "Intro" and nm != "Outro"):
                     s.put("kick", K, s.at(bar, q * 4)); hits.append(s.at(bar, q * 4))
                 if drums and q % 2 and not (nm == "Intro" and bar < 4) and not (nm == "Outro" and bar >= b - 4):
@@ -368,7 +368,6 @@ def house():
             s.put("sub", boom(), s.at(a), .5)
         if nm == "Build":
             s.put("fx", riser(int((b - a) * s.bar * SR), 220), s.at(a), .9)
-    L = [s.at(x) for x in range(s.bars)]
     cut = s.auto((0, 900), (32, 700), (40, 9000), (40.01, 7500), (56, 7500), (60, 900), (64, 700), (72, 9500), (72.01, 9000), (88, 9000), (96, 900))
     s.bus["super"] = lp2(s.bus["super"], cut, .9)
     pc = s.auto((0, 900), (16, 900), (24, 5000), (24.01, 2500), (40, 12000), (56, 12000), (56.01, 3000), (72, 14000), (96, 14000))
@@ -381,7 +380,7 @@ def house():
 
 
 def dnb():
-    s = Song(174, [("Intro", 16), ("Break", 8), ("Build", 8), ("Drop", 32), ("Break", 16), ("Build", 8), ("Drop", 32), ("Outro", 16)])
+    s = Song(174, [("Intro", 16), ("Break", 16), ("Build", 8), ("Drop", 32), ("Break", 16), ("Build", 8), ("Drop", 32), ("Outro", 16)])
     P = s.parts
     K, S, G, H, OH, RD, CR = kick(230, 52, .22, .7, 2.0), snare(), snare(230, .3, .035), hat(.014), hat(.055, 6500), ride(), crash(2.8)
     CH = [(53, 60, 63, 67, 72), (49, 56, 60, 63, 68), (56, 63, 67, 70, 75), (51, 58, 62, 65, 70)]      # Fm9 Dbmaj7 Abmaj7 Eb
@@ -391,19 +390,19 @@ def dnb():
         full, drums = nm == "Drop", nm in ("Intro", "Drop", "Outro")
         for bar in range(a, b):
             p, ph = bar - a, (bar - a) % 8
-            late = nm != "Intro" or p >= 8
+            late = True
             if drums:
                 ks = (0, 10) if ph % 2 == 0 else (0, 7, 10) if full else (0, 10)
                 if ph == 7 and full:
                     ks = (0, 6, 10, 14.0)
-                if nm == "Outro" and p >= 8:
-                    ks = (0, 10)
+                if nm == "Intro":
+                    ks = (0, 8, 10)                 # simpler, so another song mixes in easily
                 for k in ks:
                     s.put("kick", K, s.at(bar, k)); hits.append(s.at(bar, k))
                 if late:
                     for k in (4, 12):
                         s.put("snare", S, s.at(bar, k)); hits.append(s.at(bar, k))
-                    if full or nm == "Intro":
+                    if full or (nm == "Intro" and p >= 8):
                         for k, g in ((7, .3), (9, .42), (15, .3)) if ph % 2 else ((9, .4), (14.5, .22)):
                             s.put("snare", pan(G, .2), s.at(bar, k), g)
                     if full and ph == 7:
@@ -419,12 +418,12 @@ def dnb():
                             s.put("ride", pan(RD, -.35), s.at(bar, i), .5 + .3 * (i % 4 == 0))
             if nm == "Build":
                 for i in range(0, 16, 4 if p < 4 else 2 if p < 6 else 1):
-                    s.put("snare", S, s.at(bar, i), .12 + .5 * (p * 16 + i) / 128)
+                    s.put("snare", S, s.at(bar, i), .3 + .4 * (p * 16 + i) / 128)
             r = ROOT[(bar // 2) % 4]
             c = CH[(bar // 2) % 4]
             if full:                                     # a moving, growling bass over a plain low one
-                for st, ln, nt, w in (((0, 3.6, 0, .4), (6, 1.5, 0, 2), (8, 2, 12, 4), (10.5, 3, 0, 3), (14, 1.8, 3, 6)) if ph % 2 == 0 else
-                                      ((0, 2.6, 0, 3), (3, 2.6, 0, .6), (7, 2, 7, 4), (10, 2, 0, 8), (13, 2.6, -2, 3))):
+                for st, ln, nt, w in (((0, 3.6, 0, .4), (6, 1.5, 0, 2), (8, 2, 12, 4), (10.5, 3, 0, 3), (14, 1.8, 7, 6)) if ph % 2 == 0 else
+                                      ((0, 2.6, 0, 3), (3, 2.6, 0, .6), (7, 2, 7, 4), (10, 2, 0, 8), (13, 2.6, 12, 3))):
                     n = int(ln / 16 * s.bar * SR)
                     t = np.arange(n) / SR
                     f = hz(r + 12 + nt)
@@ -437,14 +436,14 @@ def dnb():
                 n = int(s.bar * SR)
                 s.put("pad", superchord(c, n, 5, .008), s.at(bar))
             # a plucked line that runs through the whole song
-            if nm != "Outro" or p < 8:
+            if nm in ("Build", "Drop") or (nm == "Intro" and p >= 8) or (nm == "Outro" and p < 8):
                 for i, k in enumerate((0, 2, 4, 1, 3, 2, 4, 3) if bar % 2 == 0 else (4, 2, 3, 1, 2, 0, 3, 4)):
                     n = int(.3 * SR)
                     t = np.arange(n) / SR
                     m = c[k] + 12
                     x = filt(saw(hz(m), n) + ss.square(2 * np.pi * hz(m) * t, .3) * .5, 500 + 5500 * np.exp(-t / .05), 1.5) * np.exp(-t / .11)
                     s.put("pluck", pan(x, (-.5, .5)[i % 2]), s.at(bar, i * 2))
-            if (nm == "Break" and p >= (0 if b - a == 8 else 4)) or (full and p >= 16):
+            if (nm == "Break" and p >= 4) or (full and p >= 16):
                 HOOK = {0: ((0, 72, 6, "a", "o"), (8, 75, 6, "a", "e")), 1: ((0, 75, 4, "o", "a"), (6, 72, 8, "a", "o")),
                         2: ((0, 72, 6, "a", "o"), (8, 68, 6, "o", "a")), 3: ((0, 70, 12, "a", "u"),),
                         4: ((0, 75, 6, "a", "e"), (8, 79, 6, "a", "e")), 5: ((0, 77, 4, "a", "o"), (6, 75, 8, "a", "o")),
@@ -456,8 +455,8 @@ def dnb():
             s.put("sub", boom(), s.at(a), .7)
         if nm == "Build":
             s.put("fx", riser(int((b - a) * s.bar * SR), 175), s.at(a), 1)
-    s.bus["pad"] = lp2(s.bus["pad"], s.auto((0, 500), (16, 1200), (24, 2200), (32, 9000), (32.01, 3000), (64, 3500), (64.01, 1200), (80, 2500), (88, 9500), (88.01, 3500), (120, 4500), (136, 500)), .8)
-    s.bus["pluck"] = lp2(s.bus["pluck"], s.auto((0, 700), (16, 3000), (32, 12000), (120, 12000), (128, 600), (136, 500)), .8)
+    s.bus["pad"] = lp2(s.bus["pad"], s.auto((0, 500), (16, 1200), (32, 1600), (32.01, 3000), (40, 9000), (40.01, 3000), (72, 3500), (72.01, 1200), (88, 2500), (96, 9500), (96.01, 3500), (128, 4500), (144, 500)), .8)
+    s.bus["pluck"] = lp2(s.bus["pluck"], s.auto((0, 700), (16, 1200), (32, 2500), (32.01, 5000), (40, 12000), (128, 12000), (136, 600), (144, 500)), .8)
     d = s.duck(hits, .75, .13)[:, None]
     s.rev("snare", .6, .22, 9000); s.rev("pad", 2.6, .7); s.echo("pluck", 3, .5, .5); s.rev("pluck", 1.8, .4); s.echo("vox", 6, .4, .35); s.rev("vox", 3, .8); s.rev("fx", 2.6, .4)
     for k in ("growl", "sub", "pad"):
@@ -481,7 +480,7 @@ def techno():
     def stab(root):
         x = superchord([root, root + 3, root + 7, root + 10], stab_n, 3, .006)
         return lp2(x, 500 + 4200 * np.exp(-t / .07), 1.6) * (np.exp(-t / .13) * np.minimum(1, t / .002))[:, None]
-    ST = {0: stab(57), 1: stab(60), 2: stab(55)}
+    ST = {0: stab(57), 1: stab(62), 2: stab(64)}           # Am7, Dm7, Em7
     for nm, a, b in P:
         full, drums = nm == "Drop", nm in ("Intro", "Groove", "Drop", "Outro")
         for bar in range(a, b):
@@ -553,4 +552,4 @@ if __name__ == "__main__":
         s, g = globals()[name]()
         print(name, round(s.bars * s.bar, 1), "s")
         sf.write(f"/tmp/remix/{name}.wav", master(s, g, light), SR, subtype="PCM_16")
-        print("  parts", [(n, round(a * s.bar, 2)) for n, a, b in s.parts])
+        json.dump([(n, a * s.bar) for n, a, b in s.parts], open(f"/tmp/remix/{name}.json", "w"))
