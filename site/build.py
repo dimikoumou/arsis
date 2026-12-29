@@ -33,18 +33,6 @@ def button(url, text, soon, main):
 DEMOS = json.loads(read(os.path.join(SRC, "demo.json")))      # made by site/songs/pack.py
 
 
-def songs():
-    out = []
-    for s in DEMOS:
-        first = next(i for i, x in enumerate(s["sections"]) if x["label"] == "Drop")
-        bar = "".join(f'<i class="{"d" if i == first else ""}" style="flex:{x["end"] - x["start"]:.2f};--c:rgb({C[x["label"]]})"></i>'
-                      for i, x in enumerate(s["sections"]))
-        t = int(next(c["t"] for c in s["cues"] if c["pad"] == 3))
-        out.append(f'<div class="song"><div><h3>{esc(s["name"])}</h3><p>{s["bpm"]:g} BPM</p></div><div class="bar" '
-                   f'aria-hidden="true">{bar}</div><div class="four">{t // 60}:{t % 60:02d}<span>Pad 4</span></div></div>')
-    return "".join(out)
-
-
 # Before the app is out there is nothing to download: the site takes email addresses instead, and says what for.
 GET = shop.get("gift_url", "")            # Gumroad, with the 100% off code in the link: gives each person a key of their own
 early = not shop["download_url"] and not GET and not shop["buy_url"]
@@ -65,7 +53,7 @@ GIFT = shop.get("first_free", 0) if early or GET else 0          # copies given 
 mail = shop["support_email"]
 contact = f'Write to <a href="mailto:{esc(mail)}">{esc(mail)}</a>.' if mail else "The address for help will be here when the app is out."
 V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["macs"], major=VERSION.split(".")[0],
-         seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), songs=songs(), first=esc(DEMOS[0]["name"]),
+         seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), first=esc(DEMOS[0]["name"]),
          pick="".join(f'<button data-s="{i}" aria-pressed="{"true" if not i else "false"}">{esc(d["name"])}</button>' for i, d in enumerate(DEMOS)),
          web=WEB, second=button("#price", f"Buy the app, {shop['price']}", "", False),
          note="It runs in your browser and nothing is uploaded.",

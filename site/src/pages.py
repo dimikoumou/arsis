@@ -12,9 +12,6 @@ HOME = """
 <div class="strip"><canvas id="wave" tabindex="0" role="slider" aria-label="Position in the song" aria-valuemin="0" aria-valuemax="183" aria-valuenow="0"></canvas></div>
 </header>
 <main>
-<section class="b"><div class="in"><h2>Drop 1 is on pad 4 in all three</h2><p>These songs were made for this page. The real test is one of yours.</p>
-<div class="songs">{songs}</div></div></section>
-
 <section class="b" id="try"><div class="in split"><div><h2>Try it on {web} of your own tracks</h2>
 <p>Works in this browser on Mac and Windows. The tracks are read on your computer and don’t get uploaded.</p></div>
 <div><ol class="do">
@@ -42,6 +39,7 @@ HOME = """
 <details><summary>What do I need for the app?</summary><p>A Mac with an M1 or newer, macOS 14 or later, and rekordbox. It reads mp3, wav, aiff, flac and m4a.</p></details>
 <details><summary>Can I try it before I pay?</summary><p>Yes. {web} tracks here on this page, and the app does {free} songs before it needs a key.</p></details>
 <details><summary>Why does my Mac ask me to confirm the app?</summary><p>Apple charges for checking apps, and this one hasn’t been through that. The first time, you press Open Anyway in System Settings, Privacy &amp; Security. The <a href="help.html">Help page</a> shows how.</p></details>
+<details><summary>What are the demo songs?</summary><p>They were made for this page. The app found their pads the same way it does for yours.</p></details>
 <details><summary>Is there a Windows app?</summary><p>No, but the {web} free tracks on this page work on Windows.</p></details>
 <details><summary>Does it work with Spotify, TIDAL or Beatport streaming?</summary><p>No. It needs the audio file.</p></details>
 <details><summary>rekordbox 7 already sets cues. Why this?</summary><p>rekordbox learns from cues you’ve already set. This doesn’t need any, and it always uses the same layout.</p></details>
