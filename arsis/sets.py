@@ -4,6 +4,7 @@ Everything happens on this Mac. A set reaches rekordbox the way the pads do: as 
 from __future__ import annotations
 
 import base64
+import dataclasses
 import os
 import re
 import threading
@@ -11,7 +12,7 @@ import time
 
 import numpy as np
 
-from . import config, licence, setlist, workflow
+from . import byear, config, licence, setlist, workflow
 from .rekordbox import norm_path
 
 _CACHE: dict = {}
@@ -83,6 +84,7 @@ def songs(rb_tracks: dict, playlists: dict, stars: bool = False) -> list[setlist
         s = setlist.Song(p, (rb.name or os.path.splitext(os.path.basename(p))[0]).strip(), (a.get("Artist") or "").strip(), rb.grid.bpm,
                          setlist.camelot(rb.tonality or (js.get("key") or "" if (js.get("key_margin") or 0) >= .1 else "")),
                          js.get("duration") or num("TotalTime") or 300, tags, genre, heard=bool(js.get("sections")))
+        s.lists = [n for n in dict.fromkeys(where.get(p, [])) if n and n.strip()]
         s.stars, s.year, s.added = round(num("Rating") / 51), num("Year"), a.get("DateAdded") or ""
         s.beat0 = js["grid"]["downbeat"] if js.get("grid") else rb.grid.downbeat     # the one the cues were set on
         if js.get("grid") and abs(js["grid"]["bpm"] / s.bpm - 1) < .03:
@@ -114,6 +116,66 @@ def songs(rb_tracks: dict, playlists: dict, stars: bool = False) -> list[setlist
     return L
 
 
+def _sound_file() -> str:
+    return os.path.join(workflow.OUT, "sound.json")
+
+
+def listen(S: list, busy=lambda: False) -> None:
+    byear.EAR.open(_sound_file(), workflow._load)
+    os.makedirs(workflow.OUT, exist_ok=True)
+    byear.EAR.start(S, workflow._dump, busy)
+
+
+def by_ear(d: dict, S: list) -> list:
+    """His songs, with a genre by ear on those that have none, unless he switched that off."""
+    if d.get("ear") is False or byear.EAR.file != _sound_file():
+        return S
+    G = byear.EAR.study(S).get("guess") or {}
+    return [dataclasses.replace(s, tags=f"{s.tags} | {G[s.path]}", ear=G[s.path]) if s.path in G else s for s in S] if G else S
+
+
+def choices(d: dict, S: list) -> dict:
+    """What there is to choose from: his own genres, artists, playlists, tempos and songs, with how many of each."""
+    S = [s for s in by_ear(d, S) if s.bpm]
+    G, A, P = {}, {}, {}
+    for s in S:
+        for g in dict.fromkeys(setlist.SAME.get(x, x).replace(" & ", " and ") for x in ([setlist.plain(x) for x in re.split(r"[;,/|]", s.genre)] + [s.ear] + [x.strip() for x in s.tags.split("|") if x.strip() in setlist.GENRES])):
+            if g:
+                G.setdefault(g, [])
+        for i, a in enumerate(setlist.names_of(s.artist)):
+            A.setdefault(a, [[], ""])[0].append(s)
+            if i == 0:
+                A[a][1] = A[a][1] or s.artist.strip()
+        for n in s.lists:
+            P.setdefault(n, []).append(s)
+    for g in G:
+        G[g] = [s for s in S if setlist._has(s.tags, g)]
+    one = lambda name, L, **k: {"name": name, "n": len(L), "e": round(sum(s.energy for s in L) / max(1, len(L)), 3), **k}
+    whole = {setlist.plain(s.artist) for s in S}
+    E = byear.EAR
+    st = E.learned if E.file == _sound_file() else {}
+    return {"genres": sorted((one(setlist._name(g), L, id=g, ear=sum(bool(s.ear) for s in L)) for g, L in G.items() if L), key=lambda x: (-x["n"], x["name"])),
+            "artists": sorted((one(n, L, id=a) for a, (L, n) in A.items() if a in whole), key=lambda x: x["name"].lower()),
+            "lists": [one(n, L, id=n) for n, L in P.items()],
+            "songs": sorted(({"id": s.path, "name": s.title, "by": s.artist, "e": s.energy, "bpm": round(s.bpm, 1), "key": s.key, "heard": s.path in E.mem} for s in S), key=lambda x: x["name"].lower()),
+            "bpm": [round(s.bpm, 1) for s in S], "shapes": [{"id": k, "name": n, "curve": c} for k, (n, c) in setlist.SHAPES.items()],
+            "ear": {"busy": E.busy(), "done": E.done, "total": E.total, "guessed": len(st.get("guess") or {}), "open": st.get("open", 0), "from": st.get("from", 0), "sure": st.get("sure", 0)}}
+
+
+def _wish(d: dict, S: list):
+    p = d.get("pick")
+    if isinstance(p, dict):
+        near = byear.EAR.near(str(p["like"]), S) if p.get("like") and byear.EAR.file == _sound_file() else None
+        return setlist.picked(p, S, near)
+    return setlist.wish(str(d.get("text") or "")[:400], S)
+
+
+def fit(d: dict, S: list) -> dict:
+    """How many songs the choices leave."""
+    w = _wish(d, by_ear(d, S))
+    return {"n": len(w.pool), "min": round(sum(setlist.on_air(s) for s in w.pool) / 60)}
+
+
 def _pick(d: dict, S: list) -> list:
     by = {s.path: s for s in S}
     return [by[p] for p in d.get("paths") or [] if p in by]
@@ -122,7 +184,8 @@ def _pick(d: dict, S: list) -> list:
 def build(d: dict, S: list) -> dict:
     if not S:
         raise ValueError("There are no songs to choose from yet. Connect rekordbox first.")
-    w = setlist.wish(str(d.get("text") or "")[:400], S)
+    S = by_ear(d, S)
+    w = _wish(d, S)
     keep = {int(k): v for k, v in (d.get("keep") or {}).items()}
     seq = setlist.build(w, S, keep, int(d.get("seed") or 0))
     if not seq:
@@ -135,13 +198,15 @@ def _whole(w, seq, S, lost=()) -> dict:
 
 
 def check(d: dict, S: list) -> dict:
-    w = setlist.wish(str(d.get("text") or "")[:400], S)
+    S = by_ear(d, S)
+    w = _wish(d, S)
     have = {s.path for s in S}
     return _whole(w, _pick(d, S), S, [p for p in dict.fromkeys([*(d.get("paths") or []), *(d.get("lost") or [])]) if p not in have])
 
 
 def others(d: dict, S: list) -> dict:
-    w, seq, i = setlist.wish(str(d.get("text") or "")[:400], S), _pick(d, S), int(d.get("i") or 0)
+    S = by_ear(d, S)
+    w, seq, i = _wish(d, S), _pick(d, S), int(d.get("i") or 0)
     if not 0 <= i < len(seq):
         raise ValueError("That song isn’t in the set any more.")
     return {"others": setlist.others(w, seq, i)}
@@ -170,7 +235,7 @@ def save(d: dict, S: list) -> tuple[list, list]:
         raise licence.Refused("Your free set is used. A key unlocks as many as you like.")
     L = [x for x in workflow.read_sets(workflow.OUT) if x["name"].lower() != name.lower()]
     os.makedirs(workflow.OUT, exist_ok=True)
-    workflow._dump([{"name": name, "text": str(d.get("text") or "")[:400], "paths": [s.path for s in seq], "lost": [str(p) for p in d.get("lost") or []][:200], "at": time.time()}] + L[:49],
+    workflow._dump([{"name": name, "text": str(d.get("text") or "")[:400], "pick": d["pick"] if isinstance(d.get("pick"), dict) else None, "paths": [s.path for s in seq], "lost": [str(p) for p in d.get("lost") or []][:200], "at": time.time()}] + L[:49],
                    os.path.join(workflow.OUT, "sets.json"))
     if not licence.licensed():
         with licence.LOCK:
@@ -187,5 +252,5 @@ def forget(name: str) -> dict:
 
 
 def saved() -> dict:
-    return {"sets": [{"name": x["name"], "text": x.get("text", ""), "paths": x["paths"], "lost": x.get("lost", []), "songs": len(x["paths"]),
+    return {"sets": [{"name": x["name"], "text": x.get("text", ""), "pick": x.get("pick"), "paths": x["paths"], "lost": x.get("lost", []), "songs": len(x["paths"]),
                       "gone": sum(not os.path.exists(p) for p in [*x["paths"], *x.get("lost", [])]), "at": x.get("at", 0)} for x in workflow.read_sets(workflow.OUT)]}

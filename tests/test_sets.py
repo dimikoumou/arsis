@@ -229,3 +229,38 @@ def test_a_lost_song_is_remembered(ready):
 
 def test_names_are_safe():
     assert "\ufffe" not in sets.clean("a\ufffeb")
+
+
+def test_picked_from_the_lists():
+    L = library()
+    for s in L[:40]:
+        s.lists = ["Friday"]
+    w = T.picked({"minutes": 60, "genres": ["house"], "shape": "rise"}, L)
+    assert w.pool and all(T._has(s.tags, "house") for s in w.pool) and w.curve[0] < w.curve[-1]
+    assert 50 <= sum(T.on_air(s) for s in T.build(w, L)) / 60 <= 70
+    assert {s.path for s in T.picked({"lists": ["Friday"]}, L).pool} == {s.path for s in L[:40]}
+    w = T.picked({"artists": ["bicep"], "songs": [L[9].path], "count": 5}, L)
+    assert {s.path for s in w.pool} == {s.path for s in L if s.artist == "Bicep"} | {L[9].path}
+    assert L[9].path in [s.path for s in T.build(w, L)]
+    assert all(124 <= s.bpm <= 128 for s in T.picked({"bpm": [128, 124]}, L).pool)
+    w = T.picked({"genres": ["house", "techno"], "turns": True, "minutes": 120}, L)
+    S = T.build(w, L)
+    assert T._has(S[0].tags, "house") and T._has(S[-1].tags, "techno")
+    for junk in ({}, {"minutes": 1e9, "count": -4, "shape": "x", "bpm": [0, 9999], "songs": ["/no"], "like": "/no", "genres": [5]}):
+        T.build(T.picked(junk, L), L)
+
+
+def test_artists_that_play_together():
+    assert "bicep" in T.names_of("Bicep feat. Clara La San") and T.names_of("Above & Beyond")[0] == "above & beyond"
+    L = library(20)
+    for i, a in enumerate(["Above & Beyond"] * 3 + ["Bicep", "Bicep feat. Clara"]):
+        L[i].artist = a
+    c = {x["name"]: x["n"] for x in sets.choices({"ear": False}, L)["artists"]}
+    assert c["Bicep"] == 3 and c["Above & Beyond"] == 3 and "Above" not in c and "Beyond" not in c
+
+
+def test_like_a_song():
+    L = library()
+    w = T.picked({"like": L[0].path, "count": 10}, L, [(i, s.path) for i, s in enumerate(L[1:])])
+    assert {s.path for s in w.pool} == {s.path for s in L[:21]}
+    assert "listened" in T.picked({"like": L[0].path}, L).notes[0]

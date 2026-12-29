@@ -96,6 +96,8 @@ class Song:
     plays: int | None = None
     year: int = 0
     added: str = ""
+    lists: list = field(default_factory=list)       # his playlists it is in
+    ear: str = ""                 # the genre the app heard, for a song without one
     beat0: float | None = None    # a downbeat: mixes start exactly on the grid
 
 
@@ -205,8 +207,60 @@ class Wish:
 def wish(text: str, songs: list[Song]) -> Wish:
     """The sentence, and which of his songs it leaves. Energy counts half against those songs alone: the hardest hip
     hop song is the peak of a hip hop night, even next to a library full of techno."""
-    w = read(text, songs)
-    w.pool = pool(w, songs)
+    return _scaled(read(text, songs), songs, songs)
+
+
+SHAPES = {"build": ("Builds up, then eases off", [.4, .65, .9, .8]), "rise": ("Chill to high energy", [.2, .54, .95]), "peak": ("High energy all the way", [.88, .95, .92]),
+          "chill": ("Chill all the way", [.12, .2, .25, .2]), "warm": ("Warm-up", [.25, .4, .55]), "waves": ("Up and down in waves", [.45, .85, .5, .92, .55, .9]),
+          "down": ("High energy to chill", [.92, .65, .2])}
+
+
+def picked(d: dict, songs: list[Song], near=None) -> Wish:
+    """The same from the drop-downs instead of a sentence. near: his songs by how much they sound like the one he chose."""
+    w = Wish()
+    by = {s.path: s for s in songs}
+    txt = lambda k: [str(x) for x in d.get(k) or [] if isinstance(x, str)][:200]
+    num = lambda x, lo, hi: min(hi, max(lo, float(x)))
+    w.count = int(num(d.get("count") or 0, 0, 300))
+    w.minutes = num(d.get("minutes") or 60, 10, 900)
+    w.shape, w.curve = SHAPES.get(d.get("shape"), SHAPES["build"])
+    w.genres = [plain(g) for g in txt("genres")]
+    w.phases = bool(d.get("turns")) and len(w.genres) > 1
+    w.must = [p for p in txt("songs") if p in by]
+    L = songs
+    lists, artists = set(txt("lists")), {plain(a) for a in txt("artists")}
+    keep = set(w.must)
+    if lists:
+        L = [s for s in L if lists & set(s.lists) or s.path in keep]
+    if artists:
+        L = [s for s in L if artists & set(names_of(s.artist)) or s.path in keep]
+    if d.get("bpm"):
+        lo, hi = sorted(num(x, 40, 220) for x in d["bpm"][:2])
+        L = [s for s in L if lo - .5 <= s.bpm <= hi + .5 or s.path in keep]
+    if w.genres:
+        L = [s for s in L if any(_has(s.tags, g) for g in w.genres) or s.path in keep]
+    like = by.get(str(d.get("like") or ""))
+    if like:
+        if near:
+            need = w.count or max(3, round(w.minutes / 4.5))
+            inside = {s.path for s in L}
+            far = {p: i for i, p in enumerate(p for _, p in near if p in inside)}
+            L = [s for s in L if far.get(s.path, 1e9) < max(need * 2, 12) or s.path in keep or s is like]
+        else:
+            w.notes.append(f"I haven’t listened to {like.title} yet, so I couldn’t look for songs like it.")
+    w.said = [f"{w.count} songs" if w.count else clock_words(w.minutes), *([(" then " if w.phases else ", ").join(map(_name, w.genres))] if w.genres else
+              [", ".join(txt("artists")[:2])] if artists else txt("lists")[:1]), w.shape]
+    return _scaled(w, L, songs, ready=True)
+
+
+def names_of(artist: str) -> list[str]:
+    """"A, B feat. C" counts for each of them, and as a whole."""
+    whole = plain(artist)
+    return [x for x in dict.fromkeys([whole, *(plain(x) for x in re.split(r"\s*(?:,|;|/|\bfeat\.?|\bft\.?|\bfeaturing\b|\bvs\.?|\bx\b(?= )|&|\band\b)\s*", artist or "", flags=re.I))]) if x]
+
+
+def _scaled(w: Wish, L: list[Song], songs: list[Song], ready: bool = False) -> Wish:
+    w.pool = [s for s in L if s.bpm] if ready else pool(w, songs)
     if len(w.pool) >= 6:
         v = np.array([s.energy for s in w.pool])
         o = np.sort(v)
@@ -831,7 +885,7 @@ def others(w: Wish, seq: list[Song], i: int, n: int = 6) -> list[dict]:
 
 
 def brief(s: Song) -> dict:
-    return {"path": s.path, "title": s.title, "artist": s.artist, "bpm": round(s.bpm, 1), "key": s.key, "energy": s.energy, "heard": s.heard, "genre": s.genre}
+    return {"path": s.path, "title": s.title, "artist": s.artist, "bpm": round(s.bpm, 1), "key": s.key, "energy": s.energy, "heard": s.heard, "genre": s.genre, "ear": _name(s.ear) if s.ear else ""}
 
 
 def check(w: Wish, seq: list[Song]) -> dict:

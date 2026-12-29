@@ -707,6 +707,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, {"build": sets.build, "check": sets.check, "others": sets.others}[u.path[9:]](d, set_songs(d.get("stars"))))
                 except ValueError as e:
                     return self._send(200, {"error": str(e)})
+            if u.path in ("/api/set/choices", "/api/set/fit"):
+                try:
+                    L = set_songs()
+                    if u.path.endswith("fit"):
+                        return self._send(200, sets.fit(d, L))
+                    sets.listen(L, lambda: RUN.running)
+                    return self._send(200, sets.choices(d, L))
+                except ValueError as e:
+                    return self._send(200, {"error": str(e)})
+            if u.path == "/api/set/ear":
+                E = sets.byear.EAR
+                return self._send(200, {"busy": E.busy(), "done": E.done, "total": E.total})
             if u.path == "/api/set/save":
                 if RUN.running:
                     return self._send(200, {"started": False})
