@@ -43,7 +43,10 @@ if(navigator.share&&matchMedia('(pointer:coarse)').matches){$('send').hidden=fal
 $('wave').onpointerdown=e=>start(e.offsetX/$('wave').clientWidth*D.duration);
 /* the record: drag it to scrub */
 const disc=$('deck'),V=(()=>{try{return Deck(disc,{font:'Mona'})}catch(e){console.warn(e);return null}})();if(!V)disc.hidden=true;
-const place=()=>{const w=disc.clientWidth,h=disc.clientHeight,a=w/h,tall=matchMedia('(max-aspect-ratio:5/4)').matches;if(V){V.shift=tall?[0,.02]:[Math.min(.70,.43+Math.max(0,a-1.6)*.42+Math.max(0,1.6-a)*.5),.05];V.arm=tall?[.95,.10,-.95,1.28]:null;V.fov=tall?Math.max(.65,.95/a*.65):.65}};
+const place=()=>{const w=disc.clientWidth,h=disc.clientHeight,a=w/h,tall=matchMedia('(max-aspect-ratio:5/4)').matches;if(!V)return;V.arm=null;
+ /* tall screens: big, and running off the right edge, with a bit more than half of it showing */
+ if(tall){const r=Math.min(.86*w,.80*h);V.shift=[(w/2-.2*r)/h,.02];V.fov=.384*h/r}
+ else{V.shift=[Math.min(.70,.43+Math.max(0,a-1.6)*.42+Math.max(0,1.6-a)*.5),.05];V.fov=.65}};
 const mid=()=>{const b=disc.getBoundingClientRect(),s=V?V.shift:[0,0];return[b.left+b.width/2+s[0]*b.height,b.top+b.height/2-s[1]*b.height,b.height*.62/(V?V.fov:.62)]},off=e=>{const[x,y]=mid();return[e.clientX-x,(e.clientY-y)/.62]};
 const ang=e=>{const[x,y]=off(e);return Math.atan2(y,x)*180/Math.PI};
 const cover=()=>{if(!V)return;if(B)V.paint(hue(512));V.song(D,$('songname').textContent,`${Math.round(D.bpm*10)/10} BPM`)};
@@ -61,8 +64,4 @@ const looks=()=>{const d=D;if(d.b){B=d.b;return}fetch(d.file+'.bin').then(r=>r.a
 const mark=()=>{document.querySelectorAll('#pick button').forEach((b,i)=>b.setAttribute('aria-pressed',D===SONGS[i]));$('wave').setAttribute('aria-valuemax',Math.round(D.duration))};
 function choose(i){if(busy||D===SONGS[i])return;which();const was=on||waiting,k=nowPad;pause();D=SONGS[i];buf=null;B=null;pos=0;turn=0;document.body.classList.remove('own');fillPads();$('songname').textContent=D.name;looks();cover();size();mark();hint();if(was)start((by[k]||by[3]).t);else ready().catch(()=>{})}
 $('pick').onclick=e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.s)};looks();mark();
-
-for(const f of document.querySelectorAll('.join'))f.onsubmit=async e=>{e.preventDefault();const s=f.querySelector('[role=status]'),b=f.querySelector('button');b.disabled=true;s.textContent='Sending';
- try{const r=await fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f))});if(!r.ok)throw 0;
-  f.querySelector('.two').hidden=true;b.hidden=true;s.textContent=/Windows/.test(f.setup.value)?'Thanks. The app only runs on a Mac for now, so I’ll write to you if a Windows one comes. The free tracks on this page work on Windows.':f.dataset.gift?'Got it. I’ll email you the app.':'Got it. You’ll get the link as soon as it’s on sale.'}
- catch{b.disabled=false;s.textContent='That didn’t send. Try again in a moment.'}};
+$('buy').addEventListener('click',()=>{tally('buy');if(!$('buy').href)$('bought').textContent='The shop isn’t open yet.'});

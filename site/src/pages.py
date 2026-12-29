@@ -21,30 +21,27 @@ HOME = """
 <input type="file" id="fx" accept=".xml" hidden><input type="file" id="fs" accept="audio/*,.aiff,.aif,.flac,.m4a" multiple hidden>
 <div class="songs" id="mine" aria-live="polite"></div>
 <div class="note" id="imp" hidden><h3>Importing it into rekordbox</h3><ol><li>Back up first: File, Library, Backup Library. An import replaces the cues of the tracks you select.</li><li>Preferences, Advanced, Database, rekordbox xml, Imported Library: choose the file you just got.</li><li>Open “rekordbox xml” in the left column, then the {name} playlist. Select the tracks, right-click, Import To Collection.</li></ol></div>
-<div class="note" id="more" hidden><h3>That’s all {web} free tracks</h3><p>The Mac app does the rest of your library. {more}</p><a class="btn main" href="#price">Buy the app</a></div></div></div></section>
+<div class="note" id="more" hidden><h3>That’s all {web} free tracks</h3><p>The Mac app does the rest of your library. It’s {price}, once.</p><a class="btn main" href="#price">Buy the app</a></div></div></div></section>
 
 <section class="b" id="how"><div class="in"><h2>The Mac app</h2>
 <p>Pick a playlist or your whole collection and press Set my pads. It takes a few seconds per track. Pads 6 and 7 start out free for your own cues. You can change what goes on each pad, or fix a single track by hand.</p>
 <img class="shot" src="app.webp" width="1360" height="832" loading="lazy" alt="{name} with a song playing: its pads, its waveform and a list of tracks"></div></section>
 
-<section class="b" id="why"><div class="in split"><h2>Why I made it</h2>
-<div><p>I play on a DDJ-FLX4 and wanted every track to have the same pads, so I don’t have to look at the screen. Setting them by hand on every track is boring, so I made something that does it.</p>
-<p>It’s best on house and tech house. It gets some tracks wrong, mostly ones where the kick never really stops. If you find one, send it to me.</p></div></div></section>
+<section class="b" id="price"><div class="in split"><div><h2>{price}</h2>
+<p>One payment, no subscription. Works on {macs} Macs, with all updates to version {major}. 14-day money-back guarantee.</p><p>It needs a Mac with an M1 chip or newer, and rekordbox.</p></div>
+<div class="buy">{buy}</div></div></section>
 
-<section class="b" id="price"><div class="in split"><div><h2>{offer}</h2>
-<p>{then}Works on {macs} Macs, with all updates to version {major}. If you buy it and don’t like it, you get your money back within 14 days.</p><p>It needs a Mac with an M1 chip or newer, and rekordbox.</p></div>
-<div class="buy">{soon}{download}{buy_main}</div></div></section>
-
-<section class="b" id="questions"><div class="in split"><h2>Questions</h2><div class="ask">
-<details><summary>What do I need for the app?</summary><p>A Mac with an M1 or newer, macOS 14 or later, and rekordbox. It reads mp3, wav, aiff, flac and m4a.</p></details>
-<details><summary>Can I try it before I pay?</summary><p>Yes. {web} tracks here on this page, and the app does {free} songs before it needs a key.</p></details>
-<details><summary>Why does my Mac ask me to confirm the app?</summary><p>Apple charges for checking apps, and this one hasn’t been through that. The first time, you press Open Anyway in System Settings, Privacy &amp; Security. The <a href="help.html">Help page</a> shows how.</p></details>
-<details><summary>What are the demo songs?</summary><p>They were made for this page. The app found their pads the same way it does for yours.</p></details>
-<details><summary>Is there a Windows app?</summary><p>No, but the {web} free tracks on this page work on Windows.</p></details>
-<details><summary>Does it work with Spotify, TIDAL or Beatport streaming?</summary><p>No. It needs the audio file.</p></details>
-<details><summary>rekordbox 7 already sets cues. Why this?</summary><p>rekordbox learns from cues you’ve already set. This doesn’t need any, and it always uses the same layout.</p></details>
-<details><summary>What does it change in rekordbox?</summary><p>Hot cues, and memory cues where each part starts. The app can also fill in a missing key. You can turn the memory cues off in the app.</p></details>
-<details><summary>Can it mess up my library?</summary><p>It doesn’t touch the rekordbox database. It makes a separate file that you import yourself. The import replaces the cues of the tracks you select, so back up first.</p></details>
+<section class="b" id="questions"><div class="in split"><h2>Frequently asked questions</h2><div class="ask">
+<details name="faq"><summary>What are the system requirements?</summary><p>A Mac with an M1 chip or newer, macOS 14 or later, and rekordbox. {name} reads mp3, wav, aiff, flac and m4a files.</p></details>
+<details name="faq"><summary>Is there a Windows version?</summary><p>Not at the moment. The free trial on this page runs in the browser and works on Windows.</p></details>
+<details name="faq"><summary>Can I try {name} before buying?</summary><p>Yes. You can process {web} of your own tracks on this page and import the result into rekordbox.</p></details>
+<details name="faq"><summary>How accurate is it?</summary><p>{name} performs best on house and tech house. Tracks whose kick never fully drops out are the most likely to need a correction, and any pad can be adjusted by hand in the app. The demo songs were made for this page, so your own tracks are the best test.</p></details>
+<details name="faq"><summary>How is this different from rekordbox’s own cue feature?</summary><p>rekordbox learns from cues you have already set. {name} needs none, and puts the same parts on the same pads in every track.</p></details>
+<details name="faq"><summary>Is my rekordbox library safe?</summary><p>{name} never writes to the rekordbox database. It creates a separate file that you import yourself. Importing replaces the cues on the tracks you select, so make a backup first.</p></details>
+<details name="faq"><summary>What does it change in rekordbox?</summary><p>Hot cues, and memory cues at the start of each section. It can also fill in a missing key. Memory cues can be turned off.</p></details>
+<details name="faq"><summary>Does it work with streaming tracks?</summary><p>No. {name} analyses audio files, so tracks from Spotify, TIDAL or Beatport streaming are not supported.</p></details>
+<details name="faq"><summary>Why does macOS ask me to confirm the app?</summary><p>{name} is not yet notarised by Apple. The first time you open it, macOS asks you to allow it in System Settings, under Privacy &amp; Security. The <a href="help.html">Help page</a> has the steps.</p></details>
+<details name="faq"><summary>What is the refund policy?</summary><p>If {name} isn’t right for you, write to us within 14 days of buying for a full refund.</p></details>
 </div></div></section></main>
 """
 
@@ -75,7 +72,7 @@ PRIVACY = """
 <h2>In the app</h2><p>Your music, your rekordbox export and your cues stay on your Mac. The app sends nothing about them to anyone. There’s no account and no usage tracking.</p>
 <p>It goes online for two things only:</p><ul><li>Your licence key is checked with Gumroad when you unlock the app, and about once a month after that. Gumroad sees the key, the app’s version and your internet address.</li><li>About once a day it asks this website which version is the newest. That request carries the app’s version and your internet address, like any visit to a website.</li></ul>
 <h2>When you buy</h2><p>Gumroad handles the payment and keeps your order. We see your email address, country and what you bought, so we can help you and give refunds. We don’t see your card.</p>
-<h2>On this website</h2>{list_note}<p>The songs and the rekordbox export you open here are read by your browser and never sent to us. Which songs you’ve done is remembered in your browser only. We count how often a song is analysed and a file is made, without names or anything about you. The analysis itself is loaded from jsDelivr, which sees your internet address like any website.</p><p>No cookies and no trackers. The company that hosts the site may keep ordinary access logs for a short time.</p>
+<h2>On this website</h2><p>The songs and the rekordbox export you open here are read by your browser and never sent to us. Which songs you’ve done is remembered in your browser only. We count how often a song is analysed, a file is made and the Buy button is pressed, without names or anything about you. The analysis itself is loaded from jsDelivr, which sees your internet address like any website.</p><p>No cookies and no trackers. The company that hosts the site may keep ordinary access logs for a short time.</p>
 <h2>When you write to us</h2><p>We keep your email for as long as it takes to help you. Ask, and we delete it.</p>
 <h2>Who we are</h2><p>{seller}. {contact}</p></main>
 """

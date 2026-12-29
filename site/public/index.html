@@ -30,33 +30,24 @@
 <p>Pick a playlist or your whole collection and press Set my pads. It takes a few seconds per track. Pads 6 and 7 start out free for your own cues. You can change what goes on each pad, or fix a single track by hand.</p>
 <img class="shot" src="app.webp" width="1360" height="832" loading="lazy" alt="Arsis with a song playing: its pads, its waveform and a list of tracks"></div></section>
 
-<section class="b" id="why"><div class="in split"><h2>Why I made it</h2>
-<div><p>I play on a DDJ-FLX4 and wanted every track to have the same pads, so I don’t have to look at the screen. Setting them by hand on every track is boring, so I made something that does it.</p>
-<p>It’s best on house and tech house. It gets some tracks wrong, mostly ones where the kick never really stops. If you find one, send it to me.</p></div></div></section>
-
 <section class="b" id="price"><div class="in split"><div><h2>$29</h2>
-<p>One payment, no subscription. Works on 3 Macs, with all updates to version 1. If you buy it and don’t like it, you get your money back within 14 days.</p><p>It needs a Mac with an M1 chip or newer, and rekordbox.</p></div>
-<div class="buy"><p>Leave your email and I’ll send you the link when it goes on sale.</p><form class="join" data-gift="" name="early" method="POST" data-netlify="true" netlify-honeypot="website">
-<input type="hidden" name="form-name" value="early"><input type="hidden" name="place" value="price">
-<p hidden><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
-<div class="two"><label>Your email<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
-<label>You DJ with<select name="setup" required><option value="" selected disabled>Choose one</option><option>rekordbox on a Mac</option><option>rekordbox on Windows</option><option>Serato</option><option>djay or Traktor</option><option>Something else</option></select></label></div>
-<button class="btn main">Send me the link</button>
-<p role="status"></p></form></div></div></section>
+<p>One payment, no subscription. Works on 3 Macs, with all updates to version 1. 14-day money-back guarantee.</p><p>It needs a Mac with an M1 chip or newer, and rekordbox.</p></div>
+<div class="buy"><button class="btn main" id="buy">Buy it for $29</button><p>You pay on Gumroad. Right after that you get the download and your licence key, on the page and by email.</p><p role="status" id="bought"></p></div></div></section>
 
-<section class="b" id="questions"><div class="in split"><h2>Questions</h2><div class="ask">
-<details><summary>What do I need for the app?</summary><p>A Mac with an M1 or newer, macOS 14 or later, and rekordbox. It reads mp3, wav, aiff, flac and m4a.</p></details>
-<details><summary>Can I try it before I pay?</summary><p>Yes. 5 tracks here on this page, and the app does 20 songs before it needs a key.</p></details>
-<details><summary>Why does my Mac ask me to confirm the app?</summary><p>Apple charges for checking apps, and this one hasn’t been through that. The first time, you press Open Anyway in System Settings, Privacy &amp; Security. The <a href="help.html">Help page</a> shows how.</p></details>
-<details><summary>What are the demo songs?</summary><p>They were made for this page. The app found their pads the same way it does for yours.</p></details>
-<details><summary>Is there a Windows app?</summary><p>No, but the 5 free tracks on this page work on Windows.</p></details>
-<details><summary>Does it work with Spotify, TIDAL or Beatport streaming?</summary><p>No. It needs the audio file.</p></details>
-<details><summary>rekordbox 7 already sets cues. Why this?</summary><p>rekordbox learns from cues you’ve already set. This doesn’t need any, and it always uses the same layout.</p></details>
-<details><summary>What does it change in rekordbox?</summary><p>Hot cues, and memory cues where each part starts. The app can also fill in a missing key. You can turn the memory cues off in the app.</p></details>
-<details><summary>Can it mess up my library?</summary><p>It doesn’t touch the rekordbox database. It makes a separate file that you import yourself. The import replaces the cues of the tracks you select, so back up first.</p></details>
+<section class="b" id="questions"><div class="in split"><h2>Frequently asked questions</h2><div class="ask">
+<details name="faq"><summary>What are the system requirements?</summary><p>A Mac with an M1 chip or newer, macOS 14 or later, and rekordbox. Arsis reads mp3, wav, aiff, flac and m4a files.</p></details>
+<details name="faq"><summary>Is there a Windows version?</summary><p>Not at the moment. The free trial on this page runs in the browser and works on Windows.</p></details>
+<details name="faq"><summary>Can I try Arsis before buying?</summary><p>Yes. You can process 5 of your own tracks on this page and import the result into rekordbox.</p></details>
+<details name="faq"><summary>How accurate is it?</summary><p>Arsis performs best on house and tech house. Tracks whose kick never fully drops out are the most likely to need a correction, and any pad can be adjusted by hand in the app. The demo songs were made for this page, so your own tracks are the best test.</p></details>
+<details name="faq"><summary>How is this different from rekordbox’s own cue feature?</summary><p>rekordbox learns from cues you have already set. Arsis needs none, and puts the same parts on the same pads in every track.</p></details>
+<details name="faq"><summary>Is my rekordbox library safe?</summary><p>Arsis never writes to the rekordbox database. It creates a separate file that you import yourself. Importing replaces the cues on the tracks you select, so make a backup first.</p></details>
+<details name="faq"><summary>What does it change in rekordbox?</summary><p>Hot cues, and memory cues at the start of each section. It can also fill in a missing key. Memory cues can be turned off.</p></details>
+<details name="faq"><summary>Does it work with streaming tracks?</summary><p>No. Arsis analyses audio files, so tracks from Spotify, TIDAL or Beatport streaming are not supported.</p></details>
+<details name="faq"><summary>Why does macOS ask me to confirm the app?</summary><p>Arsis is not yet notarised by Apple. The first time you open it, macOS asks you to allow it in System Settings, under Privacy &amp; Security. The <a href="help.html">Help page</a> has the steps.</p></details>
+<details name="faq"><summary>What is the refund policy?</summary><p>If Arsis isn’t right for you, write to us within 14 days of buying for a full refund.</p></details>
 </div></div></section></main>
 <form name="count" data-netlify="true" hidden><input name="what"></form>
-<footer><div class="in"><nav aria-label="More"><a href="help.html">Help</a><a href="terms.html">Terms and refunds</a><a href="privacy.html">Privacy</a></nav><p>Arsis 1.7.8. An independent app, not connected with AlphaTheta or rekordbox.</p></div></footer><script>/* The record: a small product shot, lit and drawn live. Its grooves are the song: loud parts shine wider, drops catch the light's colour. */
+<footer><div class="in"><nav aria-label="More"><a href="help.html">Help</a><a href="terms.html">Terms and refunds</a><a href="privacy.html">Privacy</a></nav><p>Arsis 1.7.9. An independent app, not connected with AlphaTheta or rekordbox.</p></div></footer><script>/* The record: a small product shot, lit and drawn live. Its grooves are the song: loud parts shine wider, drops catch the light's colour. */
 function Vinyl(cv,opt={}){
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});if(!gl)return null;
 const VS=`#version 300 es
@@ -241,7 +232,10 @@ if(navigator.share&&matchMedia('(pointer:coarse)').matches){$('send').hidden=fal
 $('wave').onpointerdown=e=>start(e.offsetX/$('wave').clientWidth*D.duration);
 /* the record: drag it to scrub */
 const disc=$('deck'),V=(()=>{try{return Deck(disc,{font:'Mona'})}catch(e){console.warn(e);return null}})();if(!V)disc.hidden=true;
-const place=()=>{const w=disc.clientWidth,h=disc.clientHeight,a=w/h,tall=matchMedia('(max-aspect-ratio:5/4)').matches;if(V){V.shift=tall?[0,.02]:[Math.min(.70,.43+Math.max(0,a-1.6)*.42+Math.max(0,1.6-a)*.5),.05];V.arm=tall?[.95,.10,-.95,1.28]:null;V.fov=tall?Math.max(.65,.95/a*.65):.65}};
+const place=()=>{const w=disc.clientWidth,h=disc.clientHeight,a=w/h,tall=matchMedia('(max-aspect-ratio:5/4)').matches;if(!V)return;V.arm=null;
+ /* tall screens: big, and running off the right edge, with a bit more than half of it showing */
+ if(tall){const r=Math.min(.86*w,.80*h);V.shift=[(w/2-.2*r)/h,.02];V.fov=.384*h/r}
+ else{V.shift=[Math.min(.70,.43+Math.max(0,a-1.6)*.42+Math.max(0,1.6-a)*.5),.05];V.fov=.65}};
 const mid=()=>{const b=disc.getBoundingClientRect(),s=V?V.shift:[0,0];return[b.left+b.width/2+s[0]*b.height,b.top+b.height/2-s[1]*b.height,b.height*.62/(V?V.fov:.62)]},off=e=>{const[x,y]=mid();return[e.clientX-x,(e.clientY-y)/.62]};
 const ang=e=>{const[x,y]=off(e);return Math.atan2(y,x)*180/Math.PI};
 const cover=()=>{if(!V)return;if(B)V.paint(hue(512));V.song(D,$('songname').textContent,`${Math.round(D.bpm*10)/10} BPM`)};
@@ -259,11 +253,7 @@ const looks=()=>{const d=D;if(d.b){B=d.b;return}fetch(d.file+'.bin').then(r=>r.a
 const mark=()=>{document.querySelectorAll('#pick button').forEach((b,i)=>b.setAttribute('aria-pressed',D===SONGS[i]));$('wave').setAttribute('aria-valuemax',Math.round(D.duration))};
 function choose(i){if(busy||D===SONGS[i])return;which();const was=on||waiting,k=nowPad;pause();D=SONGS[i];buf=null;B=null;pos=0;turn=0;document.body.classList.remove('own');fillPads();$('songname').textContent=D.name;looks();cover();size();mark();hint();if(was)start((by[k]||by[3]).t);else ready().catch(()=>{})}
 $('pick').onclick=e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.s)};looks();mark();
-
-for(const f of document.querySelectorAll('.join'))f.onsubmit=async e=>{e.preventDefault();const s=f.querySelector('[role=status]'),b=f.querySelector('button');b.disabled=true;s.textContent='Sending';
- try{const r=await fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f))});if(!r.ok)throw 0;
-  f.querySelector('.two').hidden=true;b.hidden=true;s.textContent=/Windows/.test(f.setup.value)?'Thanks. The app only runs on a Mac for now, so I’ll write to you if a Windows one comes. The free tracks on this page work on Windows.':f.dataset.gift?'Got it. I’ll email you the app.':'Got it. You’ll get the link as soon as it’s on sale.'}
- catch{b.disabled=false;s.textContent='That didn’t send. Try again in a moment.'}};
+$('buy').addEventListener('click',()=>{tally('buy');if(!$('buy').href)$('bought').textContent='The shop isn’t open yet.'});
 
 /* your own songs: decoded here, analysed in the worker above, never sent anywhere */
 const MAX=5,KEY='pads',mem=(()=>{try{return JSON.parse(localStorage[KEY])}catch{return{}}})();mem.used??=[];mem.ledger??={};

@@ -6,10 +6,10 @@ The browser version is the way in: no download, no Apple warning, and it works o
 
 1. **Google account for Arsis:** arsis.app@gmail.com. It is on the website, so look in there every day.
 2. **Put the website online.** Free account at netlify.com, then drag the folder `site/public` onto the page. In the project,
-   open Forms and press "Enable form detection", then drag the folder in once more. Send yourself a test sign-up. If it
-   doesn't arrive under Forms, tell me before you post anything.
+   open Forms and press "Enable form detection", then drag the folder in once more. Press Buy once yourself: a
+   "buy" should turn up under Forms, count.
 3. **Make the Instagram page.** Bio and picture below. Post three videos before you judge anything.
-4. **Gumroad.** See "Selling it". Until that is done the website collects emails, and you owe those people the link to buy.
+4. **Gumroad.** See "Selling it". Do this before the new website goes online: until then the Buy button leads nowhere.
 
 **Bio**
 > Same pads on every song.
@@ -44,7 +44,7 @@ Views and comments are cheap. Netlify counts these for you, without names:
 |---|---|---|
 | Tried a song | Forms, count, "song" | 1 in 4 people you sent the link |
 | Took a file to rekordbox | Forms, count, "file" | 1 in 10 |
-| Asked for the link to buy | Forms, early | 1 in 20 |
+| Pressed Buy | Forms, count, "buy" | 1 in 20 |
 | **Paid $29** | Gumroad | 5 people |
 
 Only the last line is proof that it sells.
