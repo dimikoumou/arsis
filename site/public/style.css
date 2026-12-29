@@ -50,3 +50,4 @@ body.wait #pads,body.wait #pick{opacity:.35;pointer-events:none}#pads,#pick{tran
 .b>.in>p,.split p{color:var(--ink2);max-width:62ch}h2+p{margin-top:16px}.split{gap:32px 80px}#why p+p{margin-top:12px}.songs{margin-top:32px}.shot{margin-top:40px;border-radius:8px}
 .bar i{background:var(--c);opacity:.42}.bar i.d{background:var(--c);opacity:1}.four{font-size:16px;line-height:24px;letter-spacing:0}.four span{display:inline;margin-left:8px;font-size:14px}footer{margin-top:112px}
 @media(max-width:560px){.pick{gap:8px;justify-content:space-between}.pick button{font-size:13px;letter-spacing:-.01em}}
+@media(max-width:380px){.pick{flex-wrap:wrap;justify-content:flex-start;gap:0 10px}.pick button{font-size:12px}}
