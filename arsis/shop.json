@@ -1,7 +1,7 @@
 {
   "price": "$29",
   "free_songs": 20,
-  "first_free": 50,
+  "first_free": 0,
   "macs": 3,
   "free_macs": 1,
   "gift_url": "",

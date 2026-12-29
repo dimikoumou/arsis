@@ -9,8 +9,7 @@ The browser version is the way in: no download, no Apple warning, and it works o
    open Forms and press "Enable form detection", then drag the folder in once more. Send yourself a test sign-up. If it
    doesn't arrive under Forms, tell me before you post anything.
 3. **Make the Instagram page.** Bio and picture below. Post three videos before you judge anything.
-4. **Gumroad, for the 50 free copies.** See "The 50 free copies". Until that is done the website collects emails, and
-   you owe those people a copy.
+4. **Gumroad.** See "Selling it". Until that is done the website collects emails, and you owe those people the link to buy.
 
 **Bio**
 > Same pads on every song.
@@ -24,21 +23,18 @@ The browser version is the way in: no download, no Apple warning, and it works o
 > Hey, here it is: [link]. Open it on the computer with your music, drop in a song and press 4. Tell me one it gets wrong?
 
 **A week later, to people who used it**
-> It's $29 once for new people now. Would you have paid that? What would it need first?
+> Would you pay $29 once to have it do your whole library? What would it need first?
 
-### The 50 free copies, so that 50 stays 50
-
-One link that unlocks everything would be on every DJ Discord in a day. So everybody gets a key of their own:
+### Selling it
 
 1. On Gumroad make the product ($29) with a **License key** block (steps below), and put the app's download link in its content.
-2. Make a discount code, FIRST50: 100% off, at most 50 uses.
-3. The link with the code in it (it ends in /FIRST50) goes into `shop.json` as `gift_url`, the product ID as
-   `gumroad_product_id`. Then run `python3 site/build.py` and upload the site again.
-4. Use the link yourself once and unlock the app with the key, before anybody else gets it.
+2. The product's link goes into `shop.json` as `buy_url`, the product ID as `gumroad_product_id`. Run `python3 site/build.py` and
+   upload the site again. The form on the page then turns into a real Buy button.
+3. Buy it yourself once with a 100% off code and unlock the app with the key, before anybody else pays.
 
-- A free key works on **1 Mac**, a paid one on **3**. The app asks Gumroad.
+- Everybody gets a key of their own. A paid one works on **3 Macs**, one you give away (100% off code) on **1**.
 - If a key gets passed around, switch it off in Gumroad (Sales, the customer). The app stops within about a month.
-- The app itself may be passed on to anyone. Without a key it does 20 songs, so that is advertising.
+- The app itself may be passed on. Without a key it does 20 songs, so that is advertising.
 
 ### What counts as demand
 
@@ -48,14 +44,14 @@ Views and comments are cheap. Netlify counts these for you, without names:
 |---|---|---|
 | Tried a song | Forms, count, "song" | 1 in 4 people you sent the link |
 | Took a file to rekordbox | Forms, count, "file" | 1 in 10 |
-| Wanted the app | Forms, early (or Gumroad) | 1 in 10, because it's free |
+| Asked for the link to buy | Forms, early | 1 in 20 |
 | **Paid $29** | Gumroad | 5 people |
 
-Only the last line is demand for something that costs money. Free copies tell you whether it's useful, not whether it sells.
+Only the last line is proof that it sells.
 
 - **App or browser?** The form asks what people DJ with. If more than half say Windows, the thing to sell is the browser version.
 - **After five sales** you've kept about $122. Then pay Apple the $99.
-- **Stop or change it:** three different videos, 50 links sent, and nobody wants it even for free.
+- **Stop or change it:** three different videos, 50 links sent, and nobody asks for the link to buy.
 
 The rest of this page is for selling. These are the steps only you can do.
 

@@ -60,3 +60,12 @@ def test_the_file_for_rekordbox_carries_the_new_grid_and_the_cues_on_it(env, inf
     assert [n for n, _ in now] == [n for n, _ in was]
     assert max(abs(a[1] - b[1]) for a, b in zip(was, now)) < .02
     assert (int(g[0].get("Battito")) - 1 - round(off)) % 4 == 0
+
+
+@pytest.mark.parametrize("db", [.2 + 60 / 126 * 4, .2 + 60 / 126 * 2])
+def test_a_song_that_starts_on_the_kick_starts_on_bar_one(db):
+    from arsis.analysis import from_the_top
+    beat = 60 / 126
+    y = song(first=0.0)
+    g = from_the_top(y, SR, Grid(126.0, beat, db - .2, .1, "estimated"))
+    assert abs(g.downbeat) < .06

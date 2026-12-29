@@ -218,6 +218,25 @@ def estimate_grid(y: np.ndarray, sr: int, S_pow: np.ndarray, oenv: np.ndarray) -
                 kick_error_ms=kick_stats)
 
 
+def from_the_top(y, sr, grid: Grid) -> Grid:
+    """A song that starts on its first kick has that kick at 0:00, half a window too early to be counted as a beat. The
+    first bar then looks like a pickup. If the music is already going there, bar 1 is that bar."""
+    def level(t):
+        x = y[max(0, int(t * sr)):int((t + grid.bar_period) * sr)]
+        return float(np.sqrt(np.mean(np.square(x)))) if len(x) else 0.0
+    if grid.downbeat_confidence < .5 and grid.first_beat % grid.beat_period < .15 or \
+            grid.downbeat_confidence < .5 and grid.beat_period - grid.first_beat % grid.beat_period < .06:
+        # not sure which beat is the 1, and the song starts on a beat: then it starts on the 1, as dance music does
+        first = grid.first_beat % grid.beat_period
+        first -= grid.beat_period if grid.beat_period - first < .06 else 0
+        if level(max(0, first)) > .5 * level(grid.downbeat):
+            grid = dataclasses.replace(grid, downbeat=first)
+    while grid.downbeat - grid.bar_period > -0.06 and \
+            level(grid.downbeat - grid.bar_period) > .5 * level(grid.downbeat):
+        grid = dataclasses.replace(grid, downbeat=grid.downbeat - grid.bar_period)
+    return grid
+
+
 def kick_onsets(y: np.ndarray, sr: int, hop: int = 32) -> tuple[np.ndarray, np.ndarray]:
     """Kick-attack curve at hop/sr resolution (~1.5 ms): rise of log energy below ~120 Hz."""
     import scipy.signal
@@ -810,7 +829,7 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
 
     if grid is None:
         grid = estimate_grid(y, sr, S_pow, oenv)
-        grid = gridfix.look(y, sr, grid)[1] or grid
+        grid = from_the_top(y, sr, gridfix.look(y, sr, grid)[1] or grid)
         grid.source = "estimated"
         moved = None
     else:                                      # rekordbox's grid: is it on the kicks?
@@ -821,7 +840,7 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
     bar = grid.bar_period
     # step back from the downbeat to the earliest bar line still inside the track
     # (a bar line a few ms before 0:00 counts as 0:00, else the whole first bar would be lost)
-    start = grid.downbeat - bar * np.floor((grid.downbeat + 0.03) / bar)
+    start = grid.downbeat - bar * np.floor((grid.downbeat + (0.06 if grid.source == "estimated" else 0.03)) / bar)
     bar_times = np.arange(start, duration - 0.5 * bar, bar)
     if len(bar_times) < 16:
         raise RuntimeError("Track too short for phrase analysis.")

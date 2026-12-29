@@ -4,7 +4,7 @@ HOME = """
 <header class="stage" id="stage"><canvas id="deck" aria-hidden="true"></canvas>
 <div class="in">{nav}
 <div class="first"><h1>Hot cues for your whole rekordbox library</h1>
-<p class="lead">Intro on pad 1, builds on 2 and 3, first drop on 4, outro on 5, second drop on 8. The same on every track.</p>
+<p class="lead">Fully customize your pads. {name} does the boring part and finds the intro, builds, drops and outro in your tracks for you.</p>
 <div class="cta"><button class="btn main" id="own">Try it with a song</button>{second}<button class="btn main" id="send" hidden>Send this to my computer</button></div>
 <input type="file" id="fo" accept="audio/*,.aiff,.aif,.flac,.m4a" hidden>
 <div class="unit"><div class="pads" id="pads" role="group" aria-label="Hot cues"></div>
@@ -24,7 +24,7 @@ HOME = """
 <input type="file" id="fx" accept=".xml" hidden><input type="file" id="fs" accept="audio/*,.aiff,.aif,.flac,.m4a" multiple hidden>
 <div class="songs" id="mine" aria-live="polite"></div>
 <div class="note" id="imp" hidden><h3>Importing it into rekordbox</h3><ol><li>Back up first: File, Library, Backup Library. An import replaces the cues of the tracks you select.</li><li>Preferences, Advanced, Database, rekordbox xml, Imported Library: choose the file you just got.</li><li>Open “rekordbox xml” in the left column, then the {name} playlist. Select the tracks, right-click, Import To Collection.</li></ol></div>
-<div class="note" id="more" hidden><h3>That’s all {web} free tracks</h3><p>The Mac app does the rest of your library. {more}</p><a class="btn main" href="#price">Get the Mac app</a></div></div></div></section>
+<div class="note" id="more" hidden><h3>That’s all {web} free tracks</h3><p>The Mac app does the rest of your library. {more}</p><a class="btn main" href="#price">Buy the app</a></div></div></div></section>
 
 <section class="b" id="how"><div class="in"><h2>The Mac app</h2>
 <p>Pick a playlist or your whole collection and press Set my pads. It takes a few seconds per track. You can change what goes on each pad, or fix a single track by hand.</p>
