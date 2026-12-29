@@ -62,9 +62,13 @@ will with would you your bring build builds building ease raise rise rises risin
 im playing at for venue gig event my friends friend ends goes then""".split())
 
 
+LETTERS = str.maketrans({"ø": "o", "ł": "l", "đ": "d", "ı": "i", "æ": "ae", "œ": "oe", "ß": "ss", "’": "'", "ς": "σ"})
+
+
 def plain(s: str) -> str:
-    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9&'.: -]+", " ", s)).strip()
+    """Small letters without accents, in any script."""
+    s = "".join(c for c in unicodedata.normalize("NFKD", str(s or "").lower().translate(LETTERS)) if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", re.sub(r"[^\w&'.: -]+|_", " ", s)).strip()
 
 
 def base_title(t: str) -> str:
@@ -580,7 +584,7 @@ def read(text: str, songs: list[Song]) -> Wish:
         w.years = (y, y + 9)
         w.said.append(f"From the {y}s")
     cut(r"\b(?:the |from the |early |late )?((?:19|20)?\d0)s\b", dec, 1)
-    rest = [x for x in re.findall(r"[a-z0-9&]+", t) if x not in STOP and (len(x) > 2 or re.search(r"\d", x))]
+    rest = [x for x in re.findall(r"[\w&]+", t) if x not in STOP and (len(x) > 2 or re.search(r"\d", x))]
     w.unused = list(dict.fromkeys(rest))[:6]
     return w
 
@@ -845,7 +849,7 @@ def build(w: Wish, songs: list[Song], keep: dict[int, str] | None = None, seed: 
     best = min(done, key=lambda d: d[0])[1]
     out = [P[i] for i in best]
     fixed = {i for i in keep} | ({len(out) - 1} if last is not None else set())
-    for p in w.must:                                 # a song he asked for goes where it hurts least
+    for p in dict.fromkeys([*w.must, *keep.values()]):   # asked for, or kept past the new end: goes where it hurts least
         if p in idx and all(s.path != p for s in out):
             m = by[p]
             free = [i for i in range(len(out)) if i not in fixed]

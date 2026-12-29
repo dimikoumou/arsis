@@ -60,3 +60,27 @@ def test_labels():
     lab = lambda g, t="": byear.label(Song("/x", "x", genre=g, tags=t))
     assert lab("Tech House") == "tech house" and lab("Drum & Bass") == "drum and bass" == lab("DnB")
     assert lab("Dance") == "" == lab("Electronic") and lab("Dance", "dance | techno") == "techno"
+
+
+def test_a_genre_he_typed_is_never_guessed_over():
+    s = Song("/x", "x", genre="Schlager", tags="schlager | friday")
+    assert byear.label(s) == "schlager" and byear.label(Song("/x", "x", genre="", tags="friday")) == ""
+    assert byear.label(Song("/x", "x", genre="Λαϊκά", tags="λαικα")) == "λαικα"
+
+
+def test_no_claim_from_noise_or_from_a_handful():
+    said = 0
+    for seed in range(30):
+        r = np.random.default_rng(seed)
+        R = [(f"/{i}", r.normal(0, 1, byear.SIZE).astype(np.float32), "" if i > 60 else ("house", "techno")[i % 2], f"a{i % 25}") for i in range(80)]
+        said += bool(byear.learn(R)["guess"])
+    assert said <= 1
+    assert byear.learn(rows()[:14])["guess"] == {}
+
+
+def test_a_broken_file_is_heard_again(tmp_path):
+    e = byear.Ear()
+    e.open("f", lambda *_: {"/a": 1, "/b": [1, "%%"], "/c": [1.0, "AAAA"]})
+    assert e.mem == {} and e.file == "f"
+    e.open("g", lambda *_: [])
+    assert e.file == "g"

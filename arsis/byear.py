@@ -96,13 +96,16 @@ def hear(path: str, bpm: float, beat0: float, length: float) -> np.ndarray | Non
 # ---------------------------------------------------------------------------- learning from his tags
 
 def label(s) -> str:
-    """The genre he gave it, in the app's words; "" if there is none, or one that says nothing."""
+    """The genre he gave it, in the app's words or his own; "" if there is none, or one that says nothing."""
+    own = ""
     for x in [*re.split(r"[;,/|]", s.genre or ""), *s.tags.split("|")]:
         g = setlist.plain(x)
         g = setlist.SAME.get(g, g.replace(" & ", " and "))
         if g in setlist.GENRES and g not in BROAD:
             return g
-    return ""
+        if not own and g not in BROAD and g in {setlist.plain(x) for x in re.split(r"[;,/|]", s.genre or "")}:
+            own = g                                    # "Laiko", "Schlager": never guessed over
+    return own
 
 
 def parent(g: str) -> str:
@@ -133,6 +136,23 @@ def _bar(margin, right):
     hit = np.cumsum(right[o]) / np.arange(1, len(o) + 1)
     ok = [i for i in range(min(7, len(o) - 1), len(o)) if hit[i] >= SURE]
     return (float(margin[o[ok[-1]]]), float(hit[ok[-1]]), (ok[-1] + 1) / len(o)) if ok else None
+
+
+def _proof(margin, right, fold):
+    """How often guesses are right, honestly: the lead asked for comes from four rounds, the score from the fifth.
+    (share right, how many) or None when there is too little to say, or it isn't good enough."""
+    hits = []
+    for i in range(5):
+        a, b = fold != i, fold == i
+        cut = _bar(margin[a], right[a]) if a.sum() >= 8 else None
+        if cut:
+            hits += right[b][margin[b] >= cut[0]].tolist()
+    n = len(hits)
+    if n < 25:
+        return None
+    p, z = sum(hits) / n, 1.64
+    low = (p + z * z / 2 / n - z * np.sqrt(p * (1 - p) / n + z * z / 4 / n / n)) / (1 + z * z / n)
+    return (p, n) if low >= .7 else None
 
 
 def learn(rows: list[tuple]) -> dict:
@@ -175,8 +195,8 @@ def learn(rows: list[tuple]) -> dict:
         t = np.sort(G, 1)
         return M.argmax(1), s[:, -1] - s[:, -2], G.argmax(1), (t[:, -1] - t[:, -2] if len(up) > 1 else np.zeros(len(M)))
     a, am, b, bm = tell(O)
-    one = _bar(am, a == y)
-    fam = _bar(bm, b == U[y]) if len(up) > 1 else None
+    p1, p2 = _proof(am, a == y, f), _proof(bm, b == U[y], f) if len(up) > 1 else None
+    one, fam = _bar(am, a == y) if p1 else None, _bar(bm, b == U[y]) if p2 else None
     out["right"] = round(float((a == y).mean()), 3)
     if not todo or not (one or fam):
         return out
@@ -187,7 +207,7 @@ def learn(rows: list[tuple]) -> dict:
             out["guess"][r[0]] = names[a[i]]
         elif fam and bm[i] >= fam[0]:
             out["guess"][r[0]] = up[b[i]]
-    out["sure"] = round(min(x[1] for x in (one, fam) if x), 3)
+    out["sure"] = round(min(p[0] for c, p in ((one, p1), (fam, p2)) if c), 3)
     return out
 
 
@@ -200,16 +220,20 @@ class Ear:
         self.lock, self.thread = threading.Lock(), None
         self.file, self.mem, self.bad = None, {}, set()
         self.done = self.total = 0
-        self.learned, self.key = {"guess": {}}, None
+        self.learned, self.key, self.at, self.school = {"guess": {}}, None, 0, threading.Lock()
 
     def open(self, file, load):
         with self.lock:
             if self.file != file:
-                self.file, self.mem, self.key, self.learned = file, {}, None, {"guess": {}}
-                for p, (stamp, b) in (load(file, {}) or {}).items():
-                    v = np.frombuffer(base64.b64decode(b), "<f2").astype(np.float32)
-                    if len(v) == SIZE:
-                        self.mem[p] = (stamp, v)
+                d, mem = load(file, {}), {}
+                for p, x in d.items() if isinstance(d, dict) else ():
+                    try:
+                        v = np.frombuffer(base64.b64decode(x[1]), "<f2").astype(np.float32)
+                        if len(v) == SIZE and np.isfinite(v).all():
+                            mem[p] = (float(x[0]), v)
+                    except (TypeError, ValueError, KeyError, IndexError):
+                        continue                               # heard again, that is all
+                self.mem, self.key, self.at, self.learned, self.file = mem, None, 0, {"guess": {}}, file
 
     @staticmethod
     def stamp(p):
@@ -230,6 +254,9 @@ class Ear:
                     continue
                 if s.bpm and (s.path, k) not in self.bad and (self.mem.get(s.path) or (None,))[0] != k:
                     todo.append((s, k))
+            here = {s.path for s in songs}                     # a song that is gone for good; not one on a drive that isn't plugged in
+            for p in [p for p in self.mem if p not in here and os.path.isdir(os.path.dirname(p)) and not os.path.exists(p)]:
+                del self.mem[p]
             self.total, self.done = len(todo), 0
             if todo:
                 self.thread = threading.Thread(target=self._run, args=(todo, dump, busy), daemon=True)
@@ -268,14 +295,17 @@ class Ear:
 
     def study(self, songs) -> dict:
         """What his tags teach, for the songs heard so far. Again only when something changed."""
+        with self.school:
+            return self._study(songs)
+
+    def _study(self, songs) -> dict:
         with self.lock:
             have = {p: v for p, (_, v) in self.mem.items()}
         rows = [(s.path, have[s.path], label(s), s.artist) for s in songs if s.path in have]
         key = hash(tuple((r[0], r[2]) for r in rows))
-        if key != self.key and (not self.busy() or not self.learned.get("from")):
+        if key != self.key and (not self.busy() or len(rows) >= max(24, self.at * 1.25)):
             got = learn(rows)
-            if not self.busy():
-                self.key = key
+            self.key, self.at = key, len(rows)
             self.learned = got
         return self.learned
 

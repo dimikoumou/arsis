@@ -264,3 +264,19 @@ def test_like_a_song():
     w = T.picked({"like": L[0].path, "count": 10}, L, [(i, s.path) for i, s in enumerate(L[1:])])
     assert {s.path for s in w.pool} == {s.path for s in L[:21]}
     assert "listened" in T.picked({"like": L[0].path}, L).notes[0]
+
+
+def test_any_script():
+    L = library(20)
+    for i in range(3):
+        L[i].artist, L[i].genre, L[i].tags = "Γιώργος Μαζωνάκης", "Λαϊκά", T.plain("Λαϊκά")
+    c = sets.choices({"ear": False}, L)
+    a = next(x for x in c["artists"] if x["name"].startswith("Γι"))
+    g = next(x for x in c["genres"] if x["name"].startswith("Λ"))
+    assert a["n"] == g["n"] == 3
+    assert len(T.picked({"artists": [a["id"]]}, L).pool) == len(T.picked({"genres": [g["id"]]}, L).pool) == 3
+
+
+def test_a_kept_song_stays_in_a_shorter_set():
+    w = T.picked({"count": 5}, LIB)
+    assert LIB[3].path in [s.path for s in T.build(w, LIB, keep={15: LIB[3].path})]
