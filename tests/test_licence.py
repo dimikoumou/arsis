@@ -132,3 +132,15 @@ def test_a_key_that_was_switched_off_stops_but_not_at_the_first_no(customer, mon
     edit(doubt=1, doubt_asked=0)
     L.background()                                       # still no, days later
     assert not L.licensed()
+
+
+@pytest.mark.parametrize("price,days,asked", [(0, 8, True), (0, 5, False), (2900, 8, False), (2900, 31, True)])
+def test_a_given_key_is_checked_every_week_a_paid_one_every_month(customer, monkeypatch, price, days, asked):
+    shop(monkeypatch, price=price)
+    L.activate("GOOD-1")
+    file = customer / "licence.json"
+    file.write_text(json.dumps(dict(json.loads(file.read_text()), checked=L.time.time() - days * 86400)))
+    monkeypatch.setattr(L.threading, "Thread", lambda target, daemon: type("T", (), {"start": staticmethod(target)}))
+    calls = shop(monkeypatch, price=price)
+    L.background()
+    assert bool(calls) == asked and L.licensed()

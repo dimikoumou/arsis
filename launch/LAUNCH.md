@@ -33,7 +33,7 @@ The browser version is the way in: no download, no Apple warning, and it works o
 3. Buy it yourself once with a 100% off code and unlock the app with the key, before anybody else pays.
 
 - Everybody gets a key of their own. A paid one works on **3 Macs**, one you give away (100% off code) on **1**.
-- If a key gets passed around, switch it off in Gumroad (Sales, the customer). The app stops within about a month.
+- If a key gets passed around, switch it off in Gumroad (Sales, the customer). The app stops within about five weeks, or within about ten days for a key you gave away.
 - The app itself may be passed on. Without a key it does 20 songs, so that is advertising.
 
 ### What counts as demand

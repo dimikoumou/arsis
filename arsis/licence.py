@@ -1,8 +1,8 @@
 """Free songs, licence keys and the update notice.
 
 Free: the first N songs that get pads (they stay free to edit for good). After that a key from the shop
-(Gumroad) unlocks everything. The key is checked online once, on activation, and again about once a month when
-there is a connection; without one nothing changes. Only the key is sent, never anything about your music."""
+(Gumroad) unlocks everything. The key is checked online once, on activation, and again about once a month (a key
+that was given away: once a week) when there is a connection; without one nothing changes. Only the key is sent, never anything about your music."""
 from __future__ import annotations
 
 import hashlib
@@ -20,6 +20,7 @@ from .brand import DATA, VERSION
 
 VERIFY = "https://api.gumroad.com/v2/licenses/verify"
 RECHECK = 30 * 86400
+RECHECK_FREE = 7 * 86400   # a key somebody got for nothing
 LOCK = threading.Lock()
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shop.json"), encoding="utf-8") as _f:
     SHOP = json.load(_f)
@@ -158,7 +159,8 @@ def activate(key: str) -> dict:
     if _read("licence.json", {}).get("key") == key and licensed():
         return status()
     d = _check(key, False)
-    macs = FREE_MACS if (d.get("purchase") or {}).get("price") == 0 else MACS
+    gift = (d.get("purchase") or {}).get("price") == 0
+    macs = FREE_MACS if gift else MACS
     if int(d.get("uses") or 0) >= macs:
         raise Refused((f"This key is already used on {macs} Macs. " if macs > 1 else "This key is already used on another Mac. ") +
                       (f"Write to {SHOP['support_email']} and we’ll sort it out." if SHOP["support_email"] else ""))
@@ -169,7 +171,7 @@ def activate(key: str) -> dict:
         _check(key, True)                        # counts this Mac
     except Refused:                              # the key is good (see above): a lost answer must not cost a try
         pass
-    _write("licence.json", {"key": key, "seal": _seal(key, here), "checked": time.time()})
+    _write("licence.json", {"key": key, "seal": _seal(key, here), "checked": time.time(), "gift": gift})
     return status()
 
 
@@ -185,7 +187,7 @@ def background() -> None:
     """Quietly, after the start: is the key still good, is there a new version? Being offline is fine."""
     def go():
         d = _read("licence.json", {})
-        if not developer() and d.get("key") and time.time() - d.get("checked", 0) > RECHECK \
+        if not developer() and d.get("key") and time.time() - d.get("checked", 0) > (RECHECK_FREE if d.get("gift") else RECHECK) \
                 and time.time() - d.get("doubt_asked", 0) > 86400:
             try:
                 _check(d["key"], False)
