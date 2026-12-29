@@ -716,6 +716,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, sets.choices(d, L))
                 except ValueError as e:
                     return self._send(200, {"error": str(e)})
+            if u.path == "/api/set/sort":
+                try:
+                    L = set_songs()
+                    sets.listen(L, lambda: RUN.running)
+                    r = sets.sort_songs(d, set_songs)
+                    for x in r["songs"]:
+                        x["audio"] = "/audio/" + _token(x["id"])
+                    return self._send(200, r)
+                except ValueError as e:
+                    return self._send(200, {"error": str(e)})
             if u.path == "/api/set/ear":
                 E = sets.byear.EAR
                 return self._send(200, {"busy": E.busy(), "done": E.done, "total": E.total})

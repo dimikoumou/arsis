@@ -95,6 +95,11 @@ def hear(path: str, bpm: float, beat0: float, length: float) -> np.ndarray | Non
 
 # ---------------------------------------------------------------------------- learning from his tags
 
+def useful(g: str) -> bool:
+    """Whether a genre tag says anything: "Dance" and "Other" don't."""
+    return any(setlist.plain(x) not in BROAD for x in re.split(r"[;,/|]", g or ""))
+
+
 def label(s) -> str:
     """The genre he gave it, in the app's words or his own; "" if there is none, or one that says nothing."""
     own = ""
@@ -126,8 +131,11 @@ def _fit(A, y, k):
     T = np.where(y[:, None] == np.arange(k), 1.0, 0.0)
     n = np.maximum(1, T.sum(0))
     W = (len(y) / k / n)[y]
-    C = np.linalg.solve(K(A, A) + np.diag(.35 / W), T)
-    return lambda B: K(B, A) @ C
+    G = np.linalg.inv(K(A, A) + np.diag(.35 / W))
+    C = G @ T
+    f = lambda B: K(B, A) @ C
+    f.blind = T - C / np.diag(G)[:, None]              # what it would say about each song without having learned it
+    return f
 
 
 def _bar(margin, right):
@@ -308,6 +316,43 @@ class Ear:
             self.key, self.at = key, len(rows)
             self.learned = got
         return self.learned
+
+    def plan(self, songs, mine: dict) -> tuple[list, dict]:
+        """(the order to sort them in, {path: the genre it sounds like}). The most different songs come first, so that a
+        handful covers the whole library. A hint is only a hint: nothing is filed without him."""
+        with self.lock:
+            have = {s.path: self.mem[s.path][1] for s in songs if s.path in self.mem}
+        P, todo = list(have), [s.path for s in songs if s.path not in mine]
+        if len(P) < 3:
+            return todo + [s.path for s in songs if s.path in mine], {}
+        X = np.stack([have[p] for p in P])
+        Z = scaled(X)(X)
+        known = [i for i, p in enumerate(P) if p in mine]
+        d = np.full(len(P), 1e9)
+        for i in known:
+            d = np.minimum(d, ((Z - Z[i]) ** 2).sum(1))
+        if not known:
+            d = -((Z - np.median(Z, 0)) ** 2).sum(1)                  # start with the most typical one
+        order, left = [], {i for i, p in enumerate(P) if p not in mine}
+        while left and len(order) < 60:
+            i = max(left, key=lambda i: d[i])
+            order.append(P[i])
+            left.discard(i)
+            e = ((Z - Z[i]) ** 2).sum(1)
+            d = e if len(order) == 1 and not known else np.minimum(d, e)
+        seen = set(order)
+        order += [p for p in todo if p not in seen] + [s.path for s in songs if s.path in mine]
+        names = sorted({mine[P[i]] for i in known if sum(mine[P[j]] == mine[P[i]] for j in known) >= 2})
+        K = [i for i in known if mine[P[i]] in names]
+        if len(names) < 2 or len(K) < 6:
+            return order, {}
+        y = np.array([names.index(mine[P[i]]) for i in K])
+        f = _fit(Z[K], y, len(names))
+        right = float((f.blind.argmax(1) == y).mean())
+        if right < max(.6, np.bincount(y).max() / len(y) + .1 * (np.bincount(y).max() / len(y) < .85)):
+            return order, {}                                        # no better than saying the commonest one each time
+        M = f(Z)
+        return order, {p: names[M[i].argmax()] for i, p in enumerate(P) if p not in mine}
 
     def near(self, path: str, songs) -> list[tuple]:
         """The other songs, the most alike first: [(distance, path)]"""

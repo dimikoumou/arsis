@@ -84,3 +84,17 @@ def test_a_broken_file_is_heard_again(tmp_path):
     assert e.mem == {} and e.file == "f"
     e.open("g", lambda *_: [])
     assert e.file == "g"
+
+
+def test_sorting_starts_with_the_songs_that_differ_most():
+    e, R = byear.Ear(), rows()
+    S = [Song(p, p) for p, *_ in R]
+    e.mem = {p: (0, v) for p, v, *_ in R}
+    kind = lambda p: p.strip("/").rstrip("0123456789")
+    order, hint = e.plan(S, {})
+    assert sorted(order) == sorted(s.path for s in S) and hint == {} and len({kind(p) for p in order[:5]}) == 3
+    _, hint = e.plan(S, {p: kind(p) for p in order[:40]})
+    assert len(hint) == len(S) - 40 and np.mean([kind(p) == g for p, g in hint.items()]) > .8
+    r = np.random.default_rng(0)
+    shown = sum(bool(e.plan(S, {p: ("a", "b")[r.integers(2)] for p in order[:20]})[1]) for _ in range(40))
+    assert shown <= 10                                                          # sorted at random: mostly says nothing

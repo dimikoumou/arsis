@@ -101,6 +101,7 @@ class Song:
     year: int = 0
     added: str = ""
     lists: list = field(default_factory=list)       # his playlists it is in
+    tag: str = ""                 # what rekordbox says the genre is, trusted or not
     ear: str = ""                 # the genre the app heard, for a song without one
     beat0: float | None = None    # a downbeat: mixes start exactly on the grid
 
