@@ -110,7 +110,7 @@ def count(song: str) -> None:
     with LOCK:
         have = used()
         if song not in have:
-            _write("free.json", {"songs": have + [song]})
+            _write("free.json", dict(_read("free.json", {}), songs=have + [song]))
 
 
 def status() -> dict:

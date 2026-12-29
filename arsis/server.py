@@ -19,7 +19,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import __version__, analysis, config, finder, gridfix, library, licence, presets, rekordbox, viewer, workflow
+from . import __version__, analysis, config, finder, gridfix, library, licence, presets, rekordbox, sets, viewer, workflow
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, again
@@ -45,8 +45,8 @@ class Runner:
         self.events, self.running, self.summary, self.error, self.kind = [], False, None, None, None
         self.stopping = False
 
-    def start(self, dry_run, playlist, all_tracks, preset=None, only=None):
-        return self.job("run", self._run, dry_run, playlist, all_tracks, preset, only)
+    def start(self, dry_run, playlist, all_tracks, preset=None, only=None, write_only=False):
+        return self.job("run", self._run, dry_run, playlist, all_tracks, preset, only, write_only)
 
     def job(self, kind, fn, *args):
         with self.lock:
@@ -66,14 +66,14 @@ class Runner:
         threading.Thread(target=go, daemon=True).start()
         return True
 
-    def _run(self, dry_run, playlist, all_tracks, preset, only):
+    def _run(self, dry_run, playlist, all_tracks, preset, only, write_only=False):
         if preset and not dry_run:
             prefs = workflow._load(workflow.PREFS, {})
             prefs["run_preset"] = preset
             workflow._dump(prefs, workflow.PREFS)
         s = workflow.run(xml=None, all_tracks=all_tracks, dry_run=dry_run, playlist=playlist or None,
                          opt=Options(), progress=self._event, preset=preset or None, only=only,
-                         stop=lambda: self.stopping)
+                         stop=lambda: self.stopping, write_only=write_only)
         s["finished"] = time.strftime("%Y-%m-%d %H:%M")
         s["playlist"] = playlist or ""
         s["preset"] = preset or presets.DEFAULT
@@ -337,6 +337,15 @@ def _rb_tracks_cached(xml: str) -> dict:
                            workflow._load(os.path.join(workflow.OUT, "legacy.json"), []),
                            workflow._load(os.path.join(workflow.OUT, "track_settings.json"), {}))
     return _RB_CACHE["tracks"]
+
+
+def set_songs(stars=False) -> list:
+    """The library for making sets."""
+    xml = _xml()
+    if not xml:
+        raise ValueError("Connect rekordbox first.")
+    t = _rb_tracks_cached(xml)
+    return sets.songs(t, _RB_CACHE.get("in_pl") or {}, bool(stars))
 
 
 def _rb_track(p: str):
@@ -629,6 +638,15 @@ class Handler(BaseHTTPRequestHandler):
                 name, kind = ("mona.woff2", "font/woff2") if u.path == "/font.woff2" else ("vinyl.js", "text/javascript; charset=utf-8")
                 with open(os.path.join(HERE, name), "rb") as f:
                     return self._send(200, f.read(), kind)
+            if u.path == "/api/sets":
+                return self._send(200, sets.saved())
+            if u.path == "/api/swaps":
+                return self._send(200, sets.swaps(q.get("path", [""])[0], set_songs()))
+            if u.path.startswith("/clip/"):
+                p = _untoken(u.path[6:])
+                if not _allowed_audio(p):
+                    return self._send(403, "not a track in your DJ folders", "text/plain")
+                return self._send(200, sets.clip(p, float(q["a"][0]), float(q["b"][0])), "audio/wav")
             if u.path.startswith("/audio/"):
                 return self._audio(_untoken(u.path[7:]))
             if u.path.startswith("/pcm/"):
@@ -691,6 +709,29 @@ class Handler(BaseHTTPRequestHandler):
                 ok = RUN.start(bool(d.get("dry_run")), d.get("playlist") or None, bool(d.get("all")),
                                d.get("preset") or None, only)
                 return self._send(200 if ok else 409, {"started": ok})
+            if u.path in ("/api/set/build", "/api/set/check", "/api/set/others"):
+                try:
+                    return self._send(200, {"build": sets.build, "check": sets.check, "others": sets.others}[u.path[9:]](d, set_songs(d.get("stars"))))
+                except ValueError as e:
+                    return self._send(200, {"error": str(e)})
+            if u.path == "/api/set/save":
+                if RUN.running:
+                    return self._send(200, {"started": False})
+                L = set_songs(d.get("stars"))
+                if workflow.xml_freshness(_xml(), [s.path for s in L], workflow.last_written(workflow.OUT)):
+                    return self._send(200, {"stale": True})          # it could bring old cues back
+                try:
+                    paths, bare = sets.save(d, L)
+                except licence.Refused:
+                    return self._send(200, {"locked": True})
+                go = bare if d.get("pads") else []
+                return self._send(200, {"started": RUN.start(False, None, False, presets.DEFAULT, go or None, not go), "songs": len(paths), "bare": len(bare)})
+            if u.path == "/api/set/forget":
+                return self._send(200, sets.forget(str(d.get("name", ""))))
+            if u.path == "/api/set/card":
+                f = sets.write_card(d, set_songs(d.get("stars")), SHARED)
+                subprocess.run(["open", f])
+                return self._send(200, {"path": f})
             if u.path == "/api/stop":
                 RUN.stopping = True
                 return self._send(200, {"ok": True})

@@ -27,6 +27,11 @@ HOME = """
 <p>Pick a playlist or your whole collection and press Set my pads. It takes a few seconds per track. Pads 6 and 7 start out free for your own cues. You can change what goes on each pad, or fix a single track by hand.</p>
 <img class="shot" src="app.webp" width="1360" height="832" loading="lazy" alt="{name} with a song playing: its pads, its waveform and a list of tracks"></div></section>
 
+<section class="b" id="sets"><div class="in"><h2>Say what you’re playing. Get the set.</h2>
+<p>Type “2 hours of house, start chill, peak at the end”. {name} picks and orders songs from your own library, tells you which pads to press for every mix, and lets you hear each one before the night. It goes into rekordbox as a playlist.</p>
+<img class="shot" src="set.webp" width="1120" height="712" loading="lazy" alt="A set in {name}: the energy of the night as a curve, the songs in order, and the pads to press between them">
+<p>It can also find drop swaps: songs whose drop fits another song’s build.</p></div></section>
+
 <section class="b" id="price"><div class="in split"><div><h2>{price}</h2>
 <p>One payment, no subscription. Works on {macs} Macs, with all updates to version {major}. 14-day money-back guarantee.</p><p>It needs a Mac with an M1 chip or newer, and rekordbox.</p></div>
 <div class="buy">{buy}</div></div></section>
@@ -39,6 +44,7 @@ HOME = """
 <details name="faq"><summary>How is this different from rekordbox’s own cue feature?</summary><p>rekordbox learns from cues you have already set. {name} needs none, and puts the same parts on the same pads in every track.</p></details>
 <details name="faq"><summary>Is my rekordbox library safe?</summary><p>{name} never writes to the rekordbox database. It creates a separate file that you import yourself. Importing replaces the cues on the tracks you select, so make a backup first.</p></details>
 <details name="faq"><summary>What does it change in rekordbox?</summary><p>Hot cues, and memory cues at the start of each section. It can also fill in a missing key. Memory cues can be turned off.</p></details>
+<details name="faq"><summary>How does it choose the songs for a set?</summary><p>By the genre tags in rekordbox, key, tempo and how much energy it hears in each song. It works on your Mac by fixed rules, so it understands length, genre, tempo, artists and mood, but not everything you could type. It says which words it didn’t use.</p></details>
 <details name="faq"><summary>Does it work with streaming tracks?</summary><p>No. {name} analyses audio files, so tracks from Spotify, TIDAL or Beatport streaming are not supported.</p></details>
 <details name="faq"><summary>Why does macOS ask me to confirm the app?</summary><p>{name} is not yet notarised by Apple. The first time you open it, macOS asks you to allow it in System Settings, under Privacy &amp; Security. The <a href="help.html">Help page</a> has the steps.</p></details>
 <details name="faq"><summary>What is the refund policy?</summary><p>If {name} isn’t right for you, write to us within 14 days of buying for a full refund.</p></details>

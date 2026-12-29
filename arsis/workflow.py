@@ -320,6 +320,15 @@ def xml_freshness(xml: str, tracks: list[str], last_run: float = 0.0) -> list[st
     return w
 
 
+SETS = "Arsis sets"
+
+
+def read_sets(out_dir: str) -> list[dict]:
+    """The sets he saved: [{"name", "paths", "text", "at"}], newest first."""
+    L = _load(os.path.join(out_dir, "sets.json"), [])
+    return [x for x in L if isinstance(x, dict) and x.get("name") and isinstance(x.get("paths"), list)] if isinstance(L, list) else []
+
+
 def last_written(out_dir: str) -> float:
     try:
         return float(_load(os.path.join(out_dir, "written.json"), {}).get("at", 0))
@@ -353,10 +362,10 @@ def tag_line(f: dict) -> str:
 
 def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, config_path=None,
         opt: Options | None = None, progress=None, out_dir: str = OUT, preset: str | None = None,
-        only: list[str] | None = None, stop=lambda: False) -> dict:
+        only: list[str] | None = None, stop=lambda: False, write_only: bool = False) -> dict:
     """The whole workflow. progress(event: dict) is called per track (for the Studio app).
     preset: which points get pads on the tracks of this run (default: Same pads; a track's own setting wins).
-    only: "Redo this track": just these files, hand-finished or not. Returns a summary dict."""
+    only: "Redo this track": just these files, hand-finished or not. write_only: listen to nothing, just write the file again (a new set). Returns a summary dict."""
     say = progress or (lambda e: None)
     cfg = config.load(config_path)
     rules = config.rules_hash(config_path)
@@ -483,6 +492,8 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
                 todo.append((p, spec))
         else:
             summary["unchanged"] += 1
+    if write_only:
+        todo = []
     say({"type": "start", "todo": [os.path.basename(p) for p, _ in todo], "total": len(todo)})
 
     results, specs = [], {}
@@ -594,6 +605,11 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
         skipped = {p for p, _ in summary["skipped"]}
         ok = lambda p: p in rb_tracks and rb_tracks[p].grid is not None and p not in skipped and os.path.exists(p)
         trees = [t for r in roots if (t := library.folder_tree(r, lib, ok))]
+
+    fine = lambda p: p in rb_tracks and rb_tracks[p].grid is not None and os.path.exists(p) and within(p, roots)
+    sets = {x["name"]: {"name": x["name"], "tracks": [p for p in x["paths"] if fine(p)], "folders": {}} for x in read_sets(out_dir)}
+    if sets:
+        trees.append({"name": SETS, "tracks": [], "folders": sets})
 
     def flat(t, prefix=""):
         if t["tracks"]:
