@@ -20,7 +20,7 @@ HOME = """
 <div><ol class="do">
 <li><div><h3>Export your collection</h3><p>In rekordbox: File, Export Collection in xml format. Make a new export each time, or cues you set since then get lost.</p><p id="xs" role="status"></p></div><button class="btn" id="b1">Choose the xml</button></li>
 <li><div><h3>Add the tracks</h3><p id="free"></p><p id="ys" role="status"></p></div><button class="btn" id="b2" disabled>Choose tracks</button></li>
-<li><div><h3>Get the file and import it</h3><p>Cues you set yourself are kept.</p></div><button class="btn main" id="b3" disabled>Get the file</button></li></ol>
+<li><div><h3>Get the file and import it</h3><p>Cues you set yourself are kept, and pads 6 and 7 stay free.</p></div><button class="btn main" id="b3" disabled>Get the file</button></li></ol>
 <input type="file" id="fx" accept=".xml" hidden><input type="file" id="fs" accept="audio/*,.aiff,.aif,.flac,.m4a" multiple hidden>
 <div class="songs" id="mine" aria-live="polite"></div>
 <div class="note" id="imp" hidden><h3>Importing it into rekordbox</h3><ol><li>Back up first: File, Library, Backup Library. An import replaces the cues of the tracks you select.</li><li>Preferences, Advanced, Database, rekordbox xml, Imported Library: choose the file you just got.</li><li>Open “rekordbox xml” in the left column, then the {name} playlist. Select the tracks, right-click, Import To Collection.</li></ol></div>

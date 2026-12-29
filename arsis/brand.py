@@ -4,7 +4,7 @@ import os
 import shutil
 
 NAME = "Arsis"
-VERSION = "1.7.5"
+VERSION = "1.7.6"
 # Everything the app remembers. Never inside the app itself: replacing the app keeps your history.
 DATA = os.environ.get("ARSIS_DATA") or os.path.expanduser("~/Library/Application Support/Arsis")
 LOGS = os.environ.get("ARSIS_LOGS") or os.path.expanduser("~/Library/Logs/Arsis")

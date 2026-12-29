@@ -29,8 +29,8 @@ def _levels(y, n=600):
     return out
 
 
-# the same pads as in the demo songs of the page (site/songs/pack.py)
-presets.PADS[:] = ["Intro", "Build 1", "Build 2", "Drop 1", "Outro", "Break 1", "Break 2", "Drop 2"]
+# On the record a song shows the same pads as the demo songs (site/songs/pack.py). The file for rekordbox keeps the app's own layout.
+SHOW = ["Intro", "Build 1", "Build 2", "Drop 1", "Outro", "Break 1", "Break 2", "Drop 2"]
 
 
 def _view(a, name, y):
@@ -50,10 +50,13 @@ def _hear(buf):
 def song(buf, name):
     """Any song, no rekordbox: the tempo and the first beat are worked out here, so they can be wrong."""
     y = _hear(buf)
+    was, presets.PADS[:] = list(presets.PADS), SHOW
     try:
         a = pipeline.process(name, None, pipeline.Options(standalone=True), presets.resolve(None, None))
     except (safety.Skip, RuntimeError) as e:
         return json.dumps(dict(name=name, refused=str(e)))
+    finally:
+        presets.PADS[:] = was
     return json.dumps(_view(a, name, y))
 
 
