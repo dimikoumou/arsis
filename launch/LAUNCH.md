@@ -4,8 +4,7 @@
 
 The browser version is the way in: no download, no Apple warning, and it works on Windows. The Mac app is what you sell.
 
-1. **Make a Google account for Arsis.** Its address goes into `arsis/shop.json` as `support_email`. The one in there now
-   (hello@arsis.example) is made up and reaches nobody.
+1. **Google account for Arsis:** arsis.app@gmail.com. It is on the website, so look in there every day.
 2. **Put the website online.** Free account at netlify.com, then drag the folder `site/public` onto the page. In the project,
    open Forms and press "Enable form detection", then drag the folder in once more. Send yourself a test sign-up. If it
    doesn't arrive under Forms, tell me before you post anything.
@@ -78,7 +77,7 @@ for payouts. Sort that out with them first, including who reports the income.
 5. **Website address (about $10 to $15 a year, or free).** A free address from the host works to start.
 6. **Fill in `arsis/shop.json`**: site, buy_url (Gumroad link), gumroad_product_id, support_email, seller (the name that
    sells it), download_url (from step 8). Or send me the values and I fill them in. None of them is a password.
-7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.7.1.dmg`.
+7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.7.2.dmg`.
 8. **Put the download online.** A public GitHub repository with only a README, then Releases, attach the .dmg. Free.
    Its link is download_url.
 9. **Put the website online.** Run `python3 site/build.py`, then drag the folder `site/public` onto app.netlify.com/drop.
