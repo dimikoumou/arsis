@@ -1,6 +1,6 @@
 """The finished songs -> what the website needs: mp3, the pads the app finds in them, and the colours of the waveform.
 
-    python3 site/songs/pack.py /tmp/remix/house.wav=House "/tmp/remix/dnb.wav=Drum and bass" /tmp/remix/techno.wav=Techno
+    python3 site/songs/pack.py "/tmp/remix/house.wav=House Demo" "/tmp/remix/dnb.wav=Drum and Bass Demo" "/tmp/remix/techno.wav=Techno Demo"
 """
 import json
 import os
