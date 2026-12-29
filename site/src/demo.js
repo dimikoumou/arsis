@@ -64,4 +64,4 @@ const looks=()=>{const d=D;if(d.b){B=d.b;return}fetch(d.file+'.bin').then(r=>r.a
 const mark=()=>{document.querySelectorAll('#pick button').forEach((b,i)=>b.setAttribute('aria-pressed',D===SONGS[i]));$('wave').setAttribute('aria-valuemax',Math.round(D.duration))};
 function choose(i){if(busy||D===SONGS[i])return;which();const was=on||waiting,k=nowPad;pause();D=SONGS[i];buf=null;B=null;pos=0;turn=0;document.body.classList.remove('own');fillPads();$('songname').textContent=D.name;looks();cover();size();mark();hint();if(was)start((by[k]||by[3]).t);else ready().catch(()=>{})}
 $('pick').onclick=e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.s)};looks();mark();
-$('buy').addEventListener('click',()=>{tally('buy');if(!$('buy').href)$('bought').textContent='The shop isn’t open yet.'});
+$('buy').addEventListener('click',()=>{tally('buy');if(!$('buy').href)$('bought').innerHTML='Not on sale yet. Write to <a href="mailto:__MAIL__?subject=Arsis">__MAIL__</a> and you’ll hear when it is.'});

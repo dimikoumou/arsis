@@ -72,7 +72,7 @@ def fill(s, **kw):
 
 
 count = '<form name="count" data-netlify="true" hidden><input name="what"></form>'
-js = (read(os.path.join(HERE, "../arsis/vinyl.js")) + read(os.path.join(SRC, "demo.js")) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
+js = (read(os.path.join(HERE, "../arsis/vinyl.js")) + read(os.path.join(SRC, "demo.js")).replace("__MAIL__", shop["support_email"]) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
 DESC = f"{NAME} finds the intro, builds and drops in your tracks and sets the same rekordbox hot cues on every one. Try it in your browser, free."
 P = {"index.html": page(f"{NAME}: hot cues for your whole rekordbox library", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js + "</script>", True)}
 for f, t, b in (("help.html", "Help", pages.HELP), ("terms.html", "Terms and refunds", pages.TERMS), ("privacy.html", "Privacy", pages.PRIVACY)):
@@ -88,7 +88,8 @@ APP, ENG = os.path.join(HERE, "../arsis"), os.path.join(HERE, "engine")
 eng = {f"arsis/{f}.py": read(os.path.join(APP, f + ".py")) for f in ("__init__", "brand", "gridfix", "analysis", "mixbars", "edm", "presets", "pipeline", "safety", "rekordbox", "key")}
 eng.update({f: read(os.path.join(ENG, f)) for f in ("web.py", "librosa.py", "scipy/__init__.py", "scipy/ndimage.py", "scipy/signal.py")})
 json.dump(eng, open(os.path.join(OUT, "engine.json"), "w", encoding="utf-8"))
-json.dump({"version": VERSION, "url": shop["download_url"]}, open(os.path.join(OUT, "version.json"), "w"))
+# the newest version people can really get: the app tells its users about it
+json.dump({"version": shop["released"], "url": shop["download_url"]}, open(os.path.join(OUT, "version.json"), "w"))
 if mail.endswith(".example"):
     print("PLACEHOLDER: the contact address is made up. Put the real one in arsis/shop.json before this goes online.")
 empty = [k for k in ("site", "buy_url", "download_url", "support_email", "seller") if not shop[k]]

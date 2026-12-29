@@ -47,7 +47,7 @@
 <details name="faq"><summary>What is the refund policy?</summary><p>If Arsis isn’t right for you, write to us within 14 days of buying for a full refund.</p></details>
 </div></div></section></main>
 <form name="count" data-netlify="true" hidden><input name="what"></form>
-<footer><div class="in"><nav aria-label="More"><a href="help.html">Help</a><a href="terms.html">Terms and refunds</a><a href="privacy.html">Privacy</a></nav><p>Arsis 1.8.0. An independent app, not connected with AlphaTheta or rekordbox.</p></div></footer><script>/* The record: a small product shot, lit and drawn live. Its grooves are the song: loud parts shine wider, drops catch the light's colour. */
+<footer><div class="in"><nav aria-label="More"><a href="help.html">Help</a><a href="terms.html">Terms and refunds</a><a href="privacy.html">Privacy</a></nav><p>Arsis 1.8.1. An independent app, not connected with AlphaTheta or rekordbox.</p></div></footer><script>/* The record: a small product shot, lit and drawn live. Its grooves are the song: loud parts shine wider, drops catch the light's colour. */
 function Vinyl(cv,opt={}){
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});if(!gl)return null;
 const VS=`#version 300 es
@@ -253,7 +253,7 @@ const looks=()=>{const d=D;if(d.b){B=d.b;return}fetch(d.file+'.bin').then(r=>r.a
 const mark=()=>{document.querySelectorAll('#pick button').forEach((b,i)=>b.setAttribute('aria-pressed',D===SONGS[i]));$('wave').setAttribute('aria-valuemax',Math.round(D.duration))};
 function choose(i){if(busy||D===SONGS[i])return;which();const was=on||waiting,k=nowPad;pause();D=SONGS[i];buf=null;B=null;pos=0;turn=0;document.body.classList.remove('own');fillPads();$('songname').textContent=D.name;looks();cover();size();mark();hint();if(was)start((by[k]||by[3]).t);else ready().catch(()=>{})}
 $('pick').onclick=e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.s)};looks();mark();
-$('buy').addEventListener('click',()=>{tally('buy');if(!$('buy').href)$('bought').textContent='The shop isn’t open yet.'});
+$('buy').addEventListener('click',()=>{tally('buy');if(!$('buy').href)$('bought').innerHTML='Not on sale yet. Write to <a href="mailto:arsis.app@gmail.com?subject=Arsis">arsis.app@gmail.com</a> and you’ll hear when it is.'});
 
 /* your own songs: decoded here, analysed in the worker above, never sent anywhere */
 const MAX=5,KEY='pads',mem=(()=>{try{return JSON.parse(localStorage[KEY])}catch{return{}}})();mem.used??=[];mem.ledger??={};

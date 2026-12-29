@@ -77,6 +77,7 @@ for payouts. Sort that out with them first, including who reports the income.
 8. **Put the download online.** A public GitHub repository with only a README, then Releases, attach the .dmg. Free.
    Its link is download_url.
 9. **Put the website online.** Run `python3 site/build.py`, then drag the folder `site/public` onto app.netlify.com/drop.
+   Before you upload the website for a new download: put its version in "released" in `arsis/shop.json`, so people with an older copy are told.
 10. **Buy it yourself.** Make a 100% off code, buy it, unlock the app with the key on a second Mac or a friend's.
     Then ask 3 DJ friends to install it from the website while you watch and say nothing.
 
