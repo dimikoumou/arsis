@@ -14,7 +14,7 @@ TABLES = {
                        "FileSize int, Rating int, ReleaseYear int, StockDate, ColorID, DJPlayCount, BitRate int, SampleRate int, DiscNo int, TrackNo int, "
                        "Commnt, Subtitle, AnalysisDataPath",
     "djmdArtist": C + ", Name", "djmdAlbum": C + ", Name", "djmdGenre": C + ", Name", "djmdLabel": C + ", Name", "djmdKey": C + ", ScaleName",
-    "djmdCue": C + ", ContentID, InMsec int, OutMsec int, Kind int, Comment",
+    "djmdCue": C + ", ContentID, InMsec int, OutMsec int, Kind int, Comment, ColorTableIndex int",
     "djmdPlaylist": C + ", Seq int, Name, Attribute int, ParentID", "djmdSongPlaylist": C + ", PlaylistID, ContentID, TrackNo int"}
 
 
@@ -194,3 +194,13 @@ def test_coming_from_an_export_changes_nothing(lib):
     lib[1].execute("update djmdCue set InMsec = 31000 where ID = 'c5'")          # and a real change is one
     lib[1].commit()
     assert any(m["Start"] == "31.000" for m in read(lib)[1][p].marks)
+
+
+def test_the_colour_kept_in_the_library_wins(lib):
+    """On a real Mac the analysis files hold no colours: only the library does, as a number (seen 30 Dec 2026)."""
+    os.remove(lib[2] / "share/PIONEER/USBANLZ/a/ANLZ0000.EXT")
+    lib[1].execute("update djmdCue set ColorTableIndex = 38 where ID = 'c5'")
+    lib[1].commit()
+    m = {x["Name"]: x for x in read(lib)[1]["/Users/x/Música/A (Mix) #1.mp3"].marks}
+    assert (m["Drop"]["Red"], m["Drop"]["Green"], m["Drop"]["Blue"]) == ("224", "100", "27") and "Red" not in m["Start"]
+    assert len(rbdb.PALETTE) == 62 and rbdb.PALETTE[42] == (255, 55, 111)

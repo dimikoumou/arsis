@@ -27,6 +27,13 @@ PASS = b"402fd482c38817c35ffa8ffb8c7d93143b749e7d315df7a81732a1ff43608497"      
 PAGE, TAIL = 4096, 80                    # every page ends with 16 bytes of iv and a 64-byte seal
 KINDS = {1: "MP3 File", 4: "M4A File", 5: "FLAC File", 11: "WAV File", 12: "AIFF File"}
 COLOURS = {1: "0xFF007F", 2: "0xFF0000", 3: "0xFFA500", 4: "0xFFFF00", 5: "0x00FF00", 6: "0x25FDE9", 7: "0x0000FF", 8: "0x660099"}
+# the pad colours by their number in the library (checked on a real one against its own export)
+PALETTE = [tuple(bytes.fromhex(x)) for x in (
+           "305aff 5073ff 508cff 50a0ff 50b4ff 50b0f2 50aee8 45acdb 00e0ff 19daf0 32d2e6 21b4b9 20aaa0 1fa392 19a08c "
+           "14a584 14aa7d 10b176 30d26e 37de5a 3ceb50 28e214 7dc13d 8cc832 9bd723 a5e116 a5dc0a aad208 b4c805 b4be04 "
+           "bab404 c3af04 e1aa00 ffa000 ff9600 ff8c00 ff7500 e0641b e0461e e0301e e02823 e62828 ff376f ff2d6f ff127b "
+           "f51e8c eb2da0 e637b4 de44cf de448d e630b4 e619dc e600ff dc00ff cc00ff b432ff b93cff c542ff aa5aff aa72ff "
+           "8272ff 6473ff").split()]
 PADS = {1: 0, 2: 1, 3: 2, 5: 3, 6: 4, 7: 5, 8: 6, 9: 7}        # 4 is not used; 10-17 are the second bank, I to P
 _SAFE = "/()!$&'*+,;=:@~"
 _LOCK = threading.Lock()
@@ -208,7 +215,7 @@ def _tempos(beats) -> list[dict]:
     """The grid as rekordbox writes it: a new line wherever the beats stop following the last one."""
     out, t0, k, bpm, b0 = [], 0.0, 0, 0, 0
     for i, (b, t, ms) in enumerate(beats):
-        ok = out and t == bpm and (b0 + k) % 4 + 1 == b and abs(t0 + k * 6000000 / bpm - ms) <= 1.5 if t else False
+        ok = out and t == bpm and (b0 + k) % 4 + 1 == b and abs(t0 + k * 6000000 / bpm - ms) <= .5 + 1e-6 if t else False
         if not ok:
             if not t:
                 continue
@@ -269,7 +276,8 @@ def _text(x) -> str:
 
 
 def _location(p: str) -> str:
-    return "file://localhost" + ("" if p.startswith("/") else "/") + urllib.parse.quote(p, safe=_SAFE)
+    s = urllib.parse.quote(p, safe=_SAFE)
+    return "file://localhost" + ("" if p.startswith("/") else "/") + re.sub(r"%[0-9A-F]{2}", lambda m: m[0].lower(), s)
 
 
 def _path(location: str) -> str:
@@ -395,7 +403,8 @@ def to_xml(path: str, out: str) -> dict:
             m["Num"] = str(PADS[k]) if k else "-1"
             if k:                                          # a colour that can't be read this once is still the colour
                 at = f"{q['ID']} {k} {_n(q['InMsec'])}"
-                if rgb := colour.get((PADS[k], _n(q["InMsec"]))) or colours.get(at):
+                n = _n(q["ColorTableIndex"]) if "ColorTableIndex" in q.keys() else 0
+                if rgb := (PALETTE[n - 1] if 0 < n <= len(PALETTE) else None) or colour.get((PADS[k], _n(q["InMsec"]))) or colours.get(at):
                     colours[at] = list(rgb)
                     m.update(zip(("Red", "Green", "Blue"), map(str, rgb)))
             marks.append(m)
