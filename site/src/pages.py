@@ -3,8 +3,8 @@
 HOME = """
 <header class="stage" id="stage"><canvas id="deck" aria-hidden="true"></canvas>
 <div class="in">{nav}
-<div class="first"><h1>Hot cues for your whole library</h1>
-<p class="lead">Fully customize your pads. {name} does the boring part and finds the intro, builds, drops and outro in your tracks for you. For rekordbox and Serato.</p>
+<div class="first"><h1>Learn to DJ on your own songs</h1>
+<p class="lead">{name} sets the hot cues in your library, then teaches you to mix with them. You press, it listens and tells you how far off you were. For rekordbox and Serato.</p>
 <div class="cta"><button class="btn main" id="own">Try it with a song</button>{second}<button class="btn main" id="send" hidden>Send this to my computer</button></div>
 <input type="file" id="fo" accept="audio/*,.aiff,.aif,.flac,.m4a" hidden>
 <div class="unit"><div class="pick" id="pick" role="group" aria-label="Demo song">{pick}</div><div class="pads" id="pads" role="group" aria-label="Hot cues"></div>
@@ -12,6 +12,18 @@ HOME = """
 <div class="strip"><canvas id="wave" tabindex="0" role="slider" aria-label="Position in the song" aria-valuemin="0" aria-valuemax="183" aria-valuenow="0"></canvas></div>
 </header>
 <main>
+<section class="b" id="how"><div class="in"><h2>See it work</h2>
+<div class="reel"><div class="tabs" role="group" aria-label="Pick a video">
+<button data-v="learn" aria-pressed="true"><b>Learn on your own songs</b><span>30 lessons. You press, it listens and says how far off you were.</span></button>
+<button data-v="pads" aria-pressed="false"><b>Set your pads</b><span>Every song in your library, a few seconds each. Yours to change.</span></button>
+<button data-v="set" aria-pressed="false"><b>Build a set</b><span>Say what you’re playing. It picks from songs you own.</span></button>
+<button data-v="gear" aria-pressed="false"><b>On your gear</b><span>Choose what goes on each pad, on the kind of gear you play.</span></button></div>
+<video id="reel" src="learn.mp4" poster="learn.webp" width="1440" height="900" muted playsinline preload="none" aria-label="{name} on a Mac. No sound."></video></div>
+<p class="under">Recorded in {name}, with demo songs. The waiting is sped up.</p></div></section>
+
+<section class="b" id="learn"><div class="in split"><div><h2>It hears you play</h2></div><div class="ask0"><p>Most courses are videos you watch. Here you play. {name} knows where every beat and every drop in your songs is, so it can tell you that you were half a beat late.</p>
+<p>It starts at finding the first beat and ends at your first club booth: beatmatching by ear, clean mixes, loops, drop swaps, picking the next song, keeping a floor full. Each lesson has 25 exercises, most of them on your own songs.</p></div></div></section>
+
 <section class="b" id="try"><div class="in split"><div><h2>Try it on {web} of your own tracks</h2>
 <p>Works in this browser on Mac and Windows. The tracks are read on your computer and don’t get uploaded.</p></div>
 <div><ol class="do">
@@ -21,19 +33,7 @@ HOME = """
 <input type="file" id="fx" accept=".xml" hidden><input type="file" id="fs" accept="audio/*,.aiff,.aif,.flac,.m4a" multiple hidden>
 <div class="songs" id="mine" aria-live="polite"></div>
 <div class="note" id="imp" hidden><h3>Importing it into rekordbox</h3><ol><li>Back up first: File, Library, Backup Library. An import replaces the cues of the tracks you select.</li><li>Preferences, Advanced, Database, rekordbox xml, Imported Library: choose the file you just got.</li><li>Open “rekordbox xml” in the left column, then the {name} playlist. Select the tracks, right-click, Import To Collection.</li></ol></div>
-<div class="note" id="more" hidden><h3>That’s all {web} free tracks</h3><p>The Mac app does the rest of your library. It’s {price}, once.</p><a class="btn main" href="#price">Buy the app</a></div></div></div></section>
-
-<section class="b" id="how"><div class="in"><h2>See it work</h2>
-<div class="reel"><div class="tabs" role="group" aria-label="Pick a video">
-<button data-v="pads" aria-pressed="true"><b>Set your pads</b><span>Every song in your library, a few seconds each. Yours to change.</span></button>
-<button data-v="learn" aria-pressed="false"><b>Learn on your own songs</b><span>30 lessons. You press, it listens and says how far off you were.</span></button>
-<button data-v="set" aria-pressed="false"><b>Build a set</b><span>Say what you’re playing. It picks from songs you own.</span></button>
-<button data-v="gear" aria-pressed="false"><b>On your gear</b><span>Choose what goes on each pad, on the kind of gear you play.</span></button></div>
-<video id="reel" src="pads.mp4" poster="pads.webp" width="1440" height="900" muted playsinline preload="none" aria-label="{name} on a Mac. No sound."></video></div>
-<p class="under">Recorded in {name}, with demo songs. The waiting is sped up.</p></div></section>
-
-<section class="b" id="learn"><div class="in split"><div><h2>Learn to DJ on your own songs</h2></div><div class="ask0"><p>Most courses are videos you watch. Here you play. {name} knows where every beat and every drop in your songs is, so it can tell you that you were half a beat late.</p>
-<p>It starts at finding the first beat and ends at your first club booth: beatmatching by ear, clean mixes, loops, drop swaps, picking the next song, keeping a floor full. Each lesson has 25 exercises, most of them on your own songs.</p></div></div></section>
+<div class="note" id="more" hidden><h3>That’s all {web} free tracks</h3><p>The Mac app does the rest of your library. From {price}, once.</p><a class="btn main" href="#price">Buy the app</a></div></div></div></section>
 
 <section class="b" id="price"><div class="in"><h2>Pay once. Every song, for good.</h2>
 <div class="plans"><div><h3>Free</h3><p class="amt">$0</p><ul><li>Pads on {free} songs</li><li>The first 5 lessons</li><li>Library check: fake lossless files, doubles, missing songs</li></ul></div>

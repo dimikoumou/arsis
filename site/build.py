@@ -39,7 +39,7 @@ contact = f'Write to <a href="mailto:{esc(mail)}">{esc(mail)}</a>.' if mail else
 V = dict(name=NAME, price=shop["price"], price_learn=shop["price_learn"], free=shop["free_songs"], macs=shop["macs"], major=VERSION.split(".")[0],
          seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), first=esc(DEMOS[0]["name"]),
          pick="".join(f'<button data-s="{i}" aria-pressed="{"true" if not i else "false"}">{esc(d["name"])}</button>' for i, d in enumerate(DEMOS)),
-         web=WEB, second=f'<a class="btn" href="#price">Buy the app, {shop["price"]}</a>',
+         web=WEB, second=f'<a class="btn" href="#price">Buy the app, from {shop["price"]}</a>',
          buy=BUY)
 
 
@@ -74,7 +74,7 @@ def fill(s, **kw):
 count = '<form name="count" data-netlify="true" hidden><input name="what"></form>'
 js = (read(os.path.join(HERE, "../arsis/vinyl.js")) + read(os.path.join(SRC, "demo.js")).replace("__MAIL__", shop["support_email"]) + read(os.path.join(SRC, "reel.js")) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
 DESC = f"{NAME} finds the intro, builds and drops in your tracks and sets the same hot cues on every one, in rekordbox and Serato. Then learn to DJ on your own songs. Try it in your browser, free."
-P = {"index.html": page(f"{NAME}: hot cues for your whole library, in rekordbox and Serato", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js + "</script>", True)}
+P = {"index.html": page(f"{NAME}: learn to DJ on your own songs, with your hot cues set for you", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js + "</script>", True)}
 for f, t, b in (("help.html", "Help", pages.HELP), ("terms.html", "Terms and refunds", pages.TERMS), ("privacy.html", "Privacy", pages.PRIVACY)):
     P[f] = page(f"{t}, {NAME}", DESC, f'<div class="in">{nav(False)}</div>' + fill(b))
 os.makedirs(OUT, exist_ok=True)
