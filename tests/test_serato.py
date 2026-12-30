@@ -205,3 +205,68 @@ def test_crates_only_touches_its_own(tmp_path, monkeypatch):
     assert sorted(os.listdir(d)) == ["Arsis playlists%%Sets%%Fri-day.crate", "Arsis playlists%%Sets.crate", "Arsis playlists.crate", "Mine.crate"]
     b = dict(S._tree((d / "Arsis playlists%%Sets%%Fri-day.crate").read_bytes()))
     assert S._txt(dict(S._tree(b["otrk"]))["ptrk"]) == "M/é.mp3"
+
+
+def _sent(tmp_path, n=2):
+    P = []
+    for i in range(n):
+        d = tmp_path / str(i)
+        d.mkdir()
+        P.append(sound(".mp3", d))
+    x = tmp_path / "Arsis.xml"
+    x.write_text("<DJ_PLAYLISTS><COLLECTION>" + "".join(f'<TRACK TrackID="{i}" Location="{rbdb._location(p)}"><POSITION_MARK Name="Drop" Type="0" Start="1.0" Num="3" Red="1" Green="2" Blue="3"/></TRACK>' for i, p in enumerate(P)) + "</COLLECTION></DJ_PLAYLISTS>", encoding="utf-8")
+    keep = str(tmp_path / "keep")
+    assert S.send(str(x), set(P), keep)["done"] == n
+    return P, keep
+
+
+def test_undo_waits_for_a_file_that_is_away_and_happens_once(tmp_path):
+    P, keep = _sent(tmp_path)
+    os.rename(P[0], P[0] + ".away")
+    r = S.put_back(keep)
+    assert r["done"] == 1 and len(r["left"]) == 1
+    os.rename(P[0] + ".away", P[0])
+    with open(glob.glob(os.path.join(keep, "serato *.jsonl"))[0], "a") as f:
+        f.write('{"path": "/cut o')
+    assert S.put_back(keep) == {"done": 1, "left": []}
+    assert not S._one(P[0])["cues"] and not S._one(P[1])["cues"]
+    assert S.put_back(keep)["done"] == 0
+
+
+def test_undo_keeps_what_he_added_since(tmp_path):
+    P, keep = _sent(tmp_path, 1)
+    m2 = S.fields(P[0])[S.M2]
+    his = {"num": 5, "ms": 777, "rgb": (9, 9, 9), "name": "mine"}
+    S._swap(P[0], {S.M2: S.with_cues(m2, S.cues(m2) + [his])}, lambda g: True)
+    assert S.put_back(keep)["done"] == 1 and S._one(P[0])["cues"] == [his]
+
+
+def test_links(tmp_path):
+    p = sound(".mp3", tmp_path)
+    os.symlink(p, tmp_path / "l.mp3")
+    S.write(str(tmp_path / "l.mp3"), CUES)
+    assert os.path.islink(tmp_path / "l.mp3") and S._one(p)["cues"] == CUES
+    os.link(p, tmp_path / "h.mp3")
+    with pytest.raises(S.Cannot):
+        S.write(p, CUES[:1])
+
+
+def test_a_field_written_in_utf16_is_found_not_doubled(tmp_path):
+    from mutagen.id3 import GEOB, ID3
+    p = sound(".mp3", tmp_path)
+    t = ID3(p)
+    t.add(GEOB(encoding=1, mime="application/octet-stream", filename="", desc=S.M2, data=real("saved-loops")[S.M2]))
+    t.save()
+    assert S.fields(p)[S.M2] == real("saved-loops")[S.M2]
+    S.write(p, CUES)
+    g = [x for x in ID3(p).getall("GEOB") if x.desc == S.M2]
+    assert len(g) == 1 and [e for e in S.entries(g[0].data) if e[0] == "LOOP"]
+
+
+def test_a_broken_aiff_is_left_alone(tmp_path):
+    p = sound(".aiff", tmp_path)
+    d = open(p, "rb").read()
+    bad = d[:12] + b"NAME" + struct.pack(">I", 3) + b"abc" + d[12:]
+    open(p, "wb").write(b"FORM" + struct.pack(">I", len(bad) - 8) + bad[8:])
+    with pytest.raises(S.Cannot):
+        S.write(p, CUES)

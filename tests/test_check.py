@@ -59,6 +59,6 @@ def test_a_copy_of_the_library_before_every_import(tmp_path, monkeypatch):
         live.write_text(f"{i}")
         W.keep_copy(str(live), str(d))
     L = sorted(d.iterdir())
-    assert len(L) == 20 and L[-1].read_text() == "24"
+    assert len(L) == 20 and L[-1].read_text() == "24" and any(x.read_text() == "one" for x in L), "the first one is never thrown away"
     assert W.keep_copy(str(tmp_path / "an export.xml"), str(d)) is None
     assert any(s in str(L[0]) for s in finder.SKIP), "never offered as an export of his"

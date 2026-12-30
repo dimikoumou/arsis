@@ -160,12 +160,22 @@ def _id3(d: bytes) -> tuple[int, int, list[tuple[bytes, bytes]]]:
 
 
 def _geob(f: bytes) -> tuple[str, bytes] | None:
-    if f[:4] != b"GEOB" or f[9]:
+    if f[:4] != b"GEOB":
+        return None
+    if f[9]:
+        if b"Serato" in f or "Serato".encode("utf-16-le") in f:
+            raise Cannot("its Serato fields are packed in an unusual way")
         return None
     b, enc = f[11:], f[10]
     mime, b = b.split(b"\0", 1)
-    if enc in (1, 2):
-        return None                                                 # Serato's own are plain
+    if enc in (1, 2):                                               # written by another program: two bytes a letter
+
+        def cut(x):
+            i = next((i for i in range(0, len(x) - 1, 2) if x[i:i + 2] == b"\0\0"), len(x))
+            return x[:i], x[i + 2:]
+        _, b = cut(b)
+        desc, data = cut(b)
+        return desc.decode("utf-16-be" if enc == 2 else "utf-16", "replace"), data
     name, desc, data = b.split(b"\0", 2)
     return desc.decode("latin-1"), data
 
@@ -191,8 +201,12 @@ def _chunks(d: bytes) -> list[tuple[bytes, int, int]]:
     i, out = 12, []
     while i + 8 <= len(d):
         n = struct.unpack(">I", d[i + 4:i + 8])[0]
-        out.append((d[i:i + 4], i + 8, min(n, len(d) - i - 8)))
+        if not re.match(rb"^[ -~]{4}$", d[i:i + 4]) or i + 8 + n > len(d):
+            raise Cannot("it isn’t a clean AIFF file")
+        out.append((d[i:i + 4], i + 8, n))
         i += 8 + n + n % 2
+    if d[i:].strip(b"\0"):
+        raise Cannot("it isn’t a clean AIFF file")
     return out
 
 
@@ -597,7 +611,10 @@ def write(path: str, new: list[dict]) -> dict:
 
 
 def _swap(path: str, change: dict, good) -> None:
-    ext, was = os.path.splitext(path)[1].lower(), os.stat(path)
+    ext, path = os.path.splitext(path)[1].lower(), os.path.realpath(path)      # a link stays a link
+    was = os.stat(path)
+    if was.st_nlink > 1:
+        raise Cannot("the same file is in two places at once (a hard link)")
     with open(path, "rb") as f:
         d = f.read()
     try:
@@ -647,10 +664,29 @@ def wanted(xml: str) -> dict[str, list[dict]]:
     return out
 
 
+def _log(p: str, row: dict) -> None:
+    with open(p, "a", encoding="utf-8") as g:
+        g.write(json.dumps(row) + "\n")
+        g.flush()
+        os.fsync(g.fileno())
+
+
+def _asis(f: dict) -> dict:
+    return {k: base64.b64encode(f[k]).decode() if k in f else None for k in (M2, M1)}
+
+
+def _tidy(paths) -> None:
+    """Half-made copies of ours from a run that was cut off (power, crash)."""
+    for d in {os.path.dirname(os.path.realpath(p)) for p in paths}:
+        for f in glob.glob(os.path.join(glob.escape(d), ".arsis-*")):
+            if time.time() - os.path.getmtime(f) > 3600:
+                os.remove(f)
+
+
 def send(xml: str, only: set[str], keep: str, progress=lambda i, n: None) -> dict:
     """Write the cues of these songs into them. What was there goes to `keep` first, song by song."""
     todo = {p: L for p, L in wanted(xml).items() if p in only and L}
-    said, before = {"done": 0, "same": 0, "left": []}, {}
+    said = {"done": 0, "same": 0, "left": []}
     os.makedirs(keep, exist_ok=True)
     log = os.path.join(keep, time.strftime("serato %Y-%m-%d %H%M%S.jsonl"))
     for i, (p, L) in enumerate(todo.items()):
@@ -659,17 +695,14 @@ def send(xml: str, only: set[str], keep: str, progress=lambda i, n: None) -> dic
             if _one(p)["cues"] == [{**c, "name": c["name"].encode()[:50].decode("utf-8", "ignore")} for c in L]:
                 said["same"] += 1
                 continue
-            f = fields(p)
-            before = {k: base64.b64encode(f[k]).decode() if k in f else None for k in (M2, M1)}
-            with open(log, "a", encoding="utf-8") as g:
-                g.write(json.dumps({"path": p, "before": before}) + "\n")
-                g.flush()
-                os.fsync(g.fileno())
+            _log(log, {"path": p, "before": _asis(fields(p))})
             write(p, L)
+            _log(log, {"path": p, "after": _asis(fields(p))})
             said["done"] += 1
         except (Cannot, OSError) as e:
             said["left"].append([os.path.basename(p), str(e)])
-    for old in sorted(glob.glob(os.path.join(glob.escape(keep), "serato *.jsonl")))[:-20]:
+    _tidy(todo)
+    for old in sorted(glob.glob(os.path.join(glob.escape(keep), "serato *")))[:-20]:
         os.remove(old)
     return said
 
@@ -720,21 +753,45 @@ def send_crates(xml: str) -> int:
 
 
 def put_back(keep: str) -> dict:
-    """Undo the last send()."""
-    L = sorted(glob.glob(os.path.join(glob.escape(keep), "serato *.jsonl")))
+    """Undo the last send(), once. What he did in Serato since stays: then only our cues go, and his old ones come back."""
+    logs = sorted(glob.glob(os.path.join(glob.escape(keep), "serato *")))
     said = {"done": 0, "left": []}
-    if not L:
+    if not logs or not logs[-1].endswith(".jsonl"):
         return said
-    rows = [json.loads(x) for x in open(L[-1], encoding="utf-8") if x.strip()]
-    for r in rows:
-        ext = os.path.splitext(r["path"])[1].lower()
-        b = {k: base64.b64decode(v) if v else None for k, v in r["before"].items() if not (ext == ".flac" and k == M1)}
+    rows: dict[str, dict] = {}
+    with open(logs[-1], encoding="utf-8", errors="replace") as f:
+        for x in f:
+            try:
+                r = json.loads(x)
+                rows.setdefault(r["path"], {}).update(r)
+            except (ValueError, KeyError, TypeError):                # the line a crash cut off
+                pass
+    raw = lambda d: {k: base64.b64decode(v) if v else None for k, v in (d or {}).items()}
+    again = []
+    for p, r in rows.items():
+        was, ours = raw(r.get("before")), raw(r.get("after"))
         try:
-            if ext != ".m4a" and b.get(M1) is None and M1 not in fields(r["path"]):
-                b.pop(M1, None)
-            _swap(r["path"], b, lambda g, b=b: all(g.get(k) == v for k, v in b.items()))
+            with open(p, "rb"):                                       # gone or locked is not the same as empty
+                pass
+            f = fields(p)
+            now = {k: f.get(k) for k in (M2, M1)}
+            if now == was:
+                continue
+            if not ours or now == ours:
+                b = {k: v for k, v in was.items() if k == M2 or not (p.lower().endswith(".flac") or v is None and M1 not in f)}
+                _swap(p, b, lambda g, b=b: all(g.get(k) == v for k, v in b.items()))
+            else:
+                old, mine = cues(was.get(M2)), cues(ours.get(M2))
+                his = [c for c in cues(now[M2]) if c not in mine or c in old]
+                write(p, his + [c for c in old if c["num"] not in {x["num"] for x in his}])
             said["done"] += 1
-        except (Cannot, OSError) as e:
-            said["left"].append([os.path.basename(r["path"]), str(e)])
-    os.replace(L[-1], L[-1] + ".undone")
+        except (Cannot, OSError, ValueError, IndexError, struct.error, binascii.Error) as e:
+            said["left"].append([os.path.basename(p), str(e) if isinstance(e, Cannot) else "the file isn’t there or can’t be opened"])
+            again.append(r)
+    if again:                                                         # these can still be put back later
+        with open(logs[-1] + ".tmp", "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(r) + "\n" for r in again)
+        os.replace(logs[-1] + ".tmp", logs[-1])
+    else:
+        os.replace(logs[-1], logs[-1] + ".undone")
     return said

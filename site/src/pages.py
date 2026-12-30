@@ -33,7 +33,7 @@ HOME = """
 <p class="under">Recorded in {name}, with demo songs. The waiting is sped up.</p></div></section>
 
 <section class="b" id="learn"><div class="in split"><div><h2>Learn to DJ on your own songs</h2></div><div class="ask0"><p>Most courses are videos you watch. Here you play. {name} knows where every beat and every drop in your songs is, so it can tell you that you were half a beat late.</p>
-<p>It starts at finding the first beat and ends at your first club booth: beatmatching by ear, clean mixes, loops, drop swaps, picking the next song, keeping a floor full. Each lesson has 25 exercises, on songs you’d really play.</p></div></div></section>
+<p>It starts at finding the first beat and ends at your first club booth: beatmatching by ear, clean mixes, loops, drop swaps, picking the next song, keeping a floor full. Each lesson has 25 exercises, most of them on your own songs.</p></div></div></section>
 
 <section class="b" id="price"><div class="in"><h2>Pay once. Every song, for good.</h2>
 <div class="plans"><div><h3>Free</h3><p class="amt">$0</p><ul><li>Pads on {free} songs</li><li>The first 5 lessons</li><li>Library check: fake lossless files, doubles, missing songs</li></ul></div>
@@ -60,9 +60,11 @@ HOME = """
 HELP = """
 <main class="in text"><h1>Help</h1>
 <h2>Open it for the first time</h2><p>Open the disk image and drag {name} into Applications. Open it. Your Mac will say it can’t check {name} for malware, because it hasn’t been through Apple’s paid check. Press Done, then go to System Settings, Privacy &amp; Security, scroll down and press Open Anyway. You only do this once. If it asks to look into Desktop, Documents or Downloads, say yes: that’s how it finds your export.</p>
-<h2>Set your first pads</h2><ol><li>In rekordbox, let your tracks be analysed so they have a beat grid.</li><li>Choose File, then Export Collection in xml format, and save it anywhere.</li><li>Open {name}, press Connect rekordbox, and pick your music folder.</li><li>Press Set my pads.</li></ol>
+<h2>Set your first pads</h2><ol><li>In rekordbox, let your tracks be analysed so they have a beat grid.</li><li>Open {name}, press Connect my library, and pick your music folder.</li><li>Press Set my pads.</li></ol>
 <h2>Bring them into rekordbox</h2><ol><li>Back up first: File, Library, Backup Library.</li><li>Only the first time: Preferences, Advanced, Database, rekordbox xml, Imported Library. Browse to Music, then {name}, and choose {name}.xml.</li><li>Open “rekordbox xml” in the left column and press its refresh arrow. If you don’t see it, turn it on in Preferences, View, Layout.</li><li>Open the {name} playlist, select every track, right-click, Import To Collection.</li></ol>
-<h2>A pad is in the wrong place</h2><p>Double-click the song and drag the pad’s marker, or pick another moment from the list. If the cues are all slightly off the beat, fix the beat grid in rekordbox and export again.</p>
+<h2>Bring them into Serato</h2><ol><li>Let Serato analyse your tracks first, so they have a beat grid.</li><li>Close Serato.</li><li>In {name}, press Send to Serato. The hot cues go into the song files, where Serato keeps them.</li><li>Open Serato and load a song.</li></ol><p>To take it back, open Settings and press Put back.</p>
+<h2>Go back to how rekordbox was</h2><p>{name} saves your cues, grids and playlists before every import. Open Settings, press Go back, pick a day and import that file. Hot cues on the second bank (I to P) aren’t in it, so make rekordbox’s own backup too.</p>
+<h2>A pad is in the wrong place</h2><p>Double-click the song and drag the pad’s marker, or pick another moment from the list. If the cues are all slightly off the beat, fix the beat grid in rekordbox or Serato and set the pads again.</p>
 <h2>A song got no pads</h2><p>It needs one steady tempo in 4/4 and has to be between 1 and 15 minutes long. The list says why each song was left out.</p>
 <h2>Unlock it</h2><p>Your licence key is in the receipt email. Press the button that shows how many free songs are left, paste the key and press Unlock. You need the internet for that moment, not afterwards.</p>
 <h2>Still stuck?</h2><p>{contact}</p></main>
@@ -73,9 +75,9 @@ TERMS = """
 <h2>What you buy</h2><p>A licence to use {name}, version {major}, for yourself on up to {macs} Macs you own or use, including when you’re paid to DJ. A free copy works on one Mac. It doesn’t run out. Please don’t share your key, resell it, or remove the licence check. A key that gets passed around can be switched off. The app stays the property of {seller}.</p>
 <h2>Refunds</h2><p>Write within 14 days of buying and you get your money back, no reason needed. The key stops working within about a month. Rights the law gives you in your country stay as they are.</p>
 <h2>Who takes the payment</h2><p>Gumroad sells the licence, takes the payment and adds sales tax where it’s due. Its own terms cover the payment.</p>
-<h2>What we can and can’t promise</h2><p>{name} makes suggestions, and some will be wrong. Check your cues before you play them out, and back up your rekordbox library before every import. The app is provided as it is. As far as the law allows, {seller} isn’t liable for lost data, lost work or a gig that went wrong, and never for more than you paid.</p>
+<h2>What we can and can’t promise</h2><p>{name} makes suggestions, and some will be wrong. Check your cues before you play them out, and back up your library before you change it. With Serato, {name} writes hot cues into your music files, so keep a copy of music you can’t get again. The app is provided as it is. As far as the law allows, {seller} isn’t liable for lost data, lost work or a gig that went wrong, and never for more than you paid.</p>
 <h2>A new Mac</h2><p>If you’ve used up your {macs} Macs, write to us and we’ll free one up.</p>
-<h2>Other people’s work</h2><p>rekordbox is a trademark of AlphaTheta Corporation. {name} is an independent app and isn’t made, checked or endorsed by them. The open-source parts inside the app, with their licences, are listed in CREDITS.txt inside it.</p>
+<h2>Other people’s work</h2><p>rekordbox is a trademark of AlphaTheta Corporation, and Serato is a trademark of Serato Limited. {name} is an independent app and isn’t made, checked or endorsed by either of them. The open-source parts inside the app, with their licences, are listed in CREDITS.txt inside it.</p>
 <h2>Questions</h2><p>{contact}</p></main>
 """
 

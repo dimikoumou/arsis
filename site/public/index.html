@@ -29,19 +29,19 @@
 <section class="b" id="how"><div class="in"><h2>See it work</h2>
 <div class="reel"><div class="tabs" role="group" aria-label="Pick a video">
 <button data-v="pads" aria-pressed="true"><b>Set your pads</b><span>Every song in your library, a few seconds each. Yours to change.</span></button>
-<button data-v="learn" aria-pressed="false"><b>Learn on your own songs</b><span>29 lessons. You press, it listens and says how far off you were.</span></button>
+<button data-v="learn" aria-pressed="false"><b>Learn on your own songs</b><span>30 lessons. You press, it listens and says how far off you were.</span></button>
 <button data-v="set" aria-pressed="false"><b>Build a set</b><span>Say what you’re playing. It picks from songs you own.</span></button>
 <button data-v="gear" aria-pressed="false"><b>On your gear</b><span>Choose what goes on each pad, on the kind of gear you play.</span></button></div>
 <video id="reel" src="pads.mp4" poster="pads.webp" width="1440" height="900" muted playsinline preload="none" aria-label="Arsis on a Mac. No sound."></video></div>
 <p class="under">Recorded in Arsis, with demo songs. The waiting is sped up.</p></div></section>
 
 <section class="b" id="learn"><div class="in split"><div><h2>Learn to DJ on your own songs</h2></div><div class="ask0"><p>Most courses are videos you watch. Here you play. Arsis knows where every beat and every drop in your songs is, so it can tell you that you were half a beat late.</p>
-<p>It starts at finding the first beat and ends at your first club booth: beatmatching by ear, clean mixes, loops, drop swaps, picking the next song. Each lesson has 25 exercises, on songs you’d really play.</p></div></div></section>
+<p>It starts at finding the first beat and ends at your first club booth: beatmatching by ear, clean mixes, loops, drop swaps, picking the next song, keeping a floor full. Each lesson has 25 exercises, most of them on your own songs.</p></div></div></section>
 
 <section class="b" id="price"><div class="in"><h2>Pay once. Every song, for good.</h2>
 <div class="plans"><div><h3>Free</h3><p class="amt">$0</p><ul><li>Pads on 20 songs</li><li>The first 5 lessons</li><li>Library check: fake lossless files, doubles, missing songs</li></ul></div>
 <div><h3>Arsis</h3><p class="amt">$29</p><ul><li>Pads on every song, no limit</li><li>Playlists and sets</li><li>rekordbox and Serato</li></ul></div>
-<div><h3>Arsis + Learn</h3><p class="amt">$49</p><ul><li>Everything in Arsis</li><li>All 29 lessons, 725 exercises</li></ul></div></div>
+<div><h3>Arsis + Learn</h3><p class="amt">$49</p><ul><li>Everything in Arsis</li><li>All 30 lessons, 750 exercises</li></ul></div></div>
 <div class="buy"><button class="btn main" id="buy">Buy Arsis</button><p>You pick with or without Learn, and pay on Gumroad. Right after that you get the download and your licence key, on the page and by email.</p><p role="status" id="bought"></p></div><p class="small">No subscription. Works on 3 Macs, with all updates to version 2. 14-day money-back guarantee. It needs a Mac with an M1 chip or newer.</p></div></section>
 
 <section class="b" id="questions"><div class="in split"><h2>Frequently asked questions</h2><div class="ask">
@@ -59,7 +59,7 @@
 <details name="faq"><summary>What is the refund policy?</summary><p>If Arsis isn’t right for you, write to us within 14 days of buying for a full refund.</p></details>
 </div></div></section></main>
 <form name="count" data-netlify="true" hidden><input name="what"></form>
-<footer><div class="in"><nav aria-label="More"><a href="help.html">Help</a><a href="terms.html">Terms and refunds</a><a href="privacy.html">Privacy</a></nav><p>Arsis 2.0.0. An independent app, not connected with AlphaTheta, rekordbox or Serato.</p></div></footer><script>/* The record: a small product shot, lit and drawn live. Its grooves are the song: loud parts shine wider, drops catch the light's colour. */
+<footer><div class="in"><nav aria-label="More"><a href="help.html">Help</a><a href="terms.html">Terms and refunds</a><a href="privacy.html">Privacy</a></nav><p>Arsis 2.1.0. An independent app, not connected with AlphaTheta, rekordbox or Serato.</p></div></footer><script>/* The record: a small product shot, lit and drawn live. Its grooves are the song: loud parts shine wider, drops catch the light's colour. */
 function Vinyl(cv,opt={}){
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});if(!gl)return null;
 const VS=`#version 300 es

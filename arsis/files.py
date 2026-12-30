@@ -10,7 +10,7 @@ def _collect(paths):
             for root, dirs, files in os.walk(p):
                 dirs[:] = [d for d in dirs if not d.startswith(".")]
                 for f in sorted(files):
-                    if f.lower().endswith(AUDIO) and not f.startswith("._"):
+                    if f.lower().endswith(AUDIO) and not f.startswith("."):
                         yield os.path.join(root, f)
         else:
             yield p

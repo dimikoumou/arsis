@@ -334,7 +334,7 @@ def keep_copy(xml: str, folder: str, keep: int = 20) -> str | None:
     with open(dst + ".tmp", "wb") as f:
         f.write(now)
     os.replace(dst + ".tmp", dst)
-    for f in old[:max(0, len(old) + 1 - keep)]:
+    for f in old[1:max(1, len(old) + 2 - keep)]:                 # the very first one stays: before Arsis
         os.remove(os.path.join(folder, f))
     return dst
 
