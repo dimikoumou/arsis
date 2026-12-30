@@ -641,7 +641,7 @@ def state_json():
         warnings += workflow.xml_freshness(xml, [r["path"] for r in rows], workflow.last_written(workflow.OUT))
     roots = config.library_folders(cfg)
     in_pl = _RB_CACHE.get("in_pl", {}) if xml_info else {}
-    return {"version": __version__, "shop": licence.status(), "xml": xml_info, "warnings": warnings, "playlists": playlists,
+    return {"version": __version__, "shop": licence.status(), "xml": xml_info, "direct": not (xml_info and xml_info["live"]) and bool(rbdb.library()), "warnings": warnings, "playlists": playlists,
             "playlist_tracks": in_pl, "roots": roots, "tracks": rows, "running": RUN.running,
             "last": workflow._load(LAST(), None),
             "out": next((f for f in (os.path.join(SHARED, "Arsis.xml"),) if os.path.exists(f)), os.path.join(workflow.OUT, "Arsis.xml")),
