@@ -320,9 +320,6 @@ def xml_freshness(xml: str, tracks: list[str], last_run: float = 0.0) -> list[st
     return w
 
 
-SETS = "Arsis sets"
-
-
 def read_sets(out_dir: str) -> list[dict]:
     """The sets he saved: [{"name", "paths", "text", "at"}], newest first."""
     L = _load(os.path.join(out_dir, "sets.json"), [])
@@ -607,9 +604,12 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
         trees = [t for r in roots if (t := library.folder_tree(r, lib, ok))]
 
     fine = lambda p: p in rb_tracks and rb_tracks[p].grid is not None and os.path.exists(p) and within(p, roots)
-    sets = {x["name"]: {"name": x["name"], "tracks": [p for p in x["paths"] if fine(p)], "folders": {}} for x in read_sets(out_dir)}
-    if sets:
-        trees.append({"name": SETS, "tracks": [], "folders": sets})
+    from . import lists
+    here = {p: rb for p, rb in rb_tracks.items() if fine(p)}
+    ours = lists.tree(lists.every(lists.genre_of({p: (rb.attrs.get("Genre") or "").strip() for p, rb in here.items()}, settings, out_dir),
+                                  {p: rb.grid.bpm for p, rb in here.items()}, out_dir), fine)
+    if ours:
+        trees.append(ours)
 
     def flat(t, prefix=""):
         if t["tracks"]:
@@ -634,7 +634,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     # otherwise be imported again and undo cues set since
     # a refused song only goes in for its "Check cues" note
     write_xml([a for a in results if rekordbox.WRITE_COMMENTS or not a.refused], out, existing=rb_tracks, fills=fills, as_is=as_is, trees=trees)
-    _dump({"at": time.time()}, os.path.join(out_dir, "written.json"))
+    _dump({"at": time.time(), "lists": lists.sign(ours)}, os.path.join(out_dir, "written.json"))
     for a in results:
         p = norm_path(a.path)
         rb = rb_tracks[p]

@@ -19,7 +19,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import __version__, analysis, config, finder, gridfix, library, licence, presets, rekordbox, sets, viewer, workflow
+from . import __version__, analysis, config, finder, gridfix, library, licence, lists, presets, rekordbox, sets, setlist, viewer, workflow
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, again
@@ -348,6 +348,35 @@ def set_songs(stars=False) -> list:
     return sets.songs(t, _RB_CACHE.get("in_pl") or {}, bool(stars))
 
 
+def lists_json() -> dict:
+    """His playlists, with every song they can hold."""
+    S = set_songs()
+    by = {s.path: s for s in S}
+    L = lists.every({s.path: s.genre for s in S}, {s.path: s.bpm for s in S})
+    now = lists.sign(lists.tree(L, lambda p: p in by))
+    ours = lists.names()
+    L += [{"kind": "rb", "id": n, "name": n, "paths": list(P)} for n, P in (_RB_CACHE.get("in_pl") or {}).items() if setlist.plain(n) not in ours and any(p in by for p in P)]
+    for x in L:
+        x["gone"] = sum(p not in by for p in x["paths"])
+        x["paths"] = [p for p in x["paths"] if p in by]
+    return {"lists": L, "sent": now == workflow._load(os.path.join(workflow.OUT, "written.json"), {}).get("lists", ""), "any": bool(now),
+            "songs": {s.path: {"path": s.path, "title": s.title, "artist": s.artist, "bpm": round(s.bpm, 1), "key": s.key, "e": s.energy, "length": s.length,
+                               "genre": lists.first(s.genre), "audio": "/audio/" + _token(s.path)} for s in S}}
+
+
+LISTS = threading.Lock()
+
+
+def change_lists(d: dict) -> dict:
+    with LISTS:
+        S = set_songs()
+        old = d.get("id")
+        r = lists.do(d, lists.every({s.path: s.genre for s in S}, {s.path: s.bpm for s in S}), {s.path for s in S})
+        if d.get("kind") == "set" and d.get("do") == "rename":
+            licence.renamed(old, r["id"])
+    return {**lists_json(), **r}
+
+
 def _rb_track(p: str):
     xml = _xml()
     try:
@@ -638,6 +667,11 @@ class Handler(BaseHTTPRequestHandler):
                 name, kind = ("mona.woff2", "font/woff2") if u.path == "/font.woff2" else ("vinyl.js", "text/javascript; charset=utf-8")
                 with open(os.path.join(HERE, name), "rb") as f:
                     return self._send(200, f.read(), kind)
+            if u.path == "/api/lists":
+                try:
+                    return self._send(200, lists_json())
+                except ValueError as e:
+                    return self._send(200, {"error": str(e)})
             if u.path == "/api/sets":
                 return self._send(200, sets.saved())
             if u.path.startswith("/audio/"):
@@ -714,6 +748,22 @@ class Handler(BaseHTTPRequestHandler):
                         return self._send(200, sets.fit(d, L))
                     sets.listen(L, lambda: RUN.running)
                     return self._send(200, sets.choices(d, L))
+                except ValueError as e:
+                    return self._send(200, {"error": str(e)})
+            if u.path in ("/api/lists/do", "/api/lists/send"):
+                try:
+                    if u.path.endswith("do"):
+                        return self._send(200, change_lists(d))
+                    if RUN.running:
+                        return self._send(200, {"started": False})
+                    if workflow.xml_freshness(_xml(), [s.path for s in set_songs()], workflow.last_written(workflow.OUT)):
+                        return self._send(200, {"stale": True})
+                    return self._send(200, {"started": RUN.start(False, None, False, presets.DEFAULT, None, True)})
+                except ValueError as e:
+                    return self._send(200, {"error": str(e)})
+            if u.path == "/api/set/shape":
+                try:
+                    return self._send(200, sets.shape(d))
                 except ValueError as e:
                     return self._send(200, {"error": str(e)})
             if u.path == "/api/set/sort":

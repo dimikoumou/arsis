@@ -13,7 +13,7 @@ import time
 
 import numpy as np
 
-from . import byear, config, licence, setlist, workflow
+from . import byear, config, licence, lists, setlist, workflow
 from .rekordbox import norm_path
 
 _CACHE: dict = {}
@@ -51,37 +51,13 @@ def _loudness(page: str, js: dict, known: dict, path: str) -> dict:
     return known[path]
 
 
-def _genres_file() -> str:
-    return os.path.join(workflow.OUT, "genres.json")
-
-
-def _genres() -> dict:
-    d = workflow._load(_genres_file(), {})
-    return d if isinstance(d, dict) else {}
-
-
-def sorted_by_him() -> dict:
-    """{path: genre}: what he chose himself in Sort songs."""
-    d = _genres().get("songs")
-    return {p: g for p, g in d.items() if isinstance(g, str) and g} if isinstance(d, dict) else {}
-
-
-def trusted(tag: dict) -> bool:
-    """Whether the genres in rekordbox count. They come with the download or from another program, so a library where only
-    a few songs have one was never sorted by its owner: they count from three in five on, or when he says so."""
-    on = _genres().get("tags")
-    if isinstance(on, bool):
-        return on
-    return bool(tag) and sum(bool(byear.useful(g)) for g in tag.values()) >= .6 * len(tag)
-
-
 STARTERS = ["House", "Tech House", "Deep House", "Bass House", "Techno", "Trance", "Disco", "Drum and Bass"]
 
 
 def sort_songs(d: dict, get) -> dict:
     """The page where he puts his songs in genres by ear. d: {"id", "genre"} to file one song, {"tags": bool} to trust rekordbox's."""
     with _SORT:
-        G, mine = _genres(), sorted_by_him()
+        G, mine = lists.genres(), lists.chosen()
         change = False
         if isinstance(d.get("tags"), bool):
             G["tags"], change = d["tags"], True
@@ -89,15 +65,13 @@ def sort_songs(d: dict, get) -> dict:
             if d["id"] not in {s.path for s in get()}:
                 raise ValueError("That song is not in your library any more.")
             g = clean(d.get("genre"))[:40].strip() if d.get("genre") else ""
-            same = next((x for x in [*mine.values(), *STARTERS] if setlist.plain(x) == setlist.plain(g)), g)     # "tech house" is "Tech House"
+            same = next((x for x in [*mine.values(), *STARTERS] if x and setlist.plain(x) == setlist.plain(g)), g)     # "tech house" is "Tech House"
             mine[d["id"]] = same
-            if not same:
-                del mine[d["id"]]
             change = True
         if change:
-            os.makedirs(workflow.OUT, exist_ok=True)
-            workflow._dump({**G, "songs": mine}, _genres_file())
+            lists.write_genres({**G, "songs": mine})
     S = get()
+    mine = {p: g for p, g in mine.items() if g}
     byear.EAR.open(_sound_file(), workflow._load)
     used = [g for g, _ in sorted(collections.Counter(mine.values()).items(), key=lambda x: (-x[1], x[0]))]
     order, hint = byear.EAR.plan(S, mine)
@@ -106,21 +80,27 @@ def sort_songs(d: dict, get) -> dict:
     return {"genres": used + [g for g in STARTERS if g not in used][:max(0, 8 - len(used))], "done": sum(p in by for p in mine),
             "songs": [{"id": p, "name": by[p].title, "by": by[p].artist, "e": by[p].energy, "bpm": round(by[p].bpm, 1), "genre": mine.get(p, ""), "hint": hint.get(p, ""),
                        "at": round(next((x["start"] for x in by[p].parts if x["label"] == "Drop"), by[p].length * .4), 2)} for p in order],
-            "tags": {"on": trusted({s.path: s.tag for s in S}), "n": tags, "of": len(S)}}
+            "tags": {"on": lists.trusted({s.path: s.tag for s in S}), "n": tags, "of": len(S)}}
 
 
 def songs(rb_tracks: dict, playlists: dict, stars: bool = False) -> list[setlist.Song]:
     """Every song that rekordbox knows, that is a file on this Mac, in his music folders and with a beat grid."""
     out = workflow.OUT
     stamp = tuple(os.path.getmtime(p) if os.path.exists(p) else 0 for p in
-                  (os.path.join(out, n) for n in ("state.json", "track_settings.json", "written.json", "genres.json")))
+                  (os.path.join(out, n) for n in ("state.json", "track_settings.json", "written.json", "my_genres.json", "genres.json", "playlists.json", "sets.json")))
     roots = [norm_path(r) for r in config.library_folders(config.load(None))]
     key = (id(rb_tracks), len(rb_tracks), stamp, stars, out, tuple(roots))
     with _LOCK:
         if _CACHE.get("key") == key:
             return _CACHE["songs"]
     where: dict[str, list] = {}
+    ours, home = lists.names(), {}
+    for x in [*lists.read(), *workflow.read_sets(out)]:
+        for p in x["paths"]:
+            home.setdefault(p, []).append(x["name"])
     for name, paths in playlists.items():
+        if setlist.plain(name) in ours:               # one of ours that came back from rekordbox
+            continue
         for p in paths:
             where.setdefault(p, []).append(name)
     hist = workflow.open_history(out)
@@ -129,9 +109,8 @@ def songs(rb_tracks: dict, playlists: dict, stars: bool = False) -> list[setlist
     before = len(memo), str(sorted((k, str(v)) for k, v in memo.items()))
     L, rows = [], []
     here = {p: rb for p, rb in rb_tracks.items() if rb.grid is not None and workflow.within(p, roots) and os.path.exists(p)}
-    mine = {p: x["genre"] for p, x in hist.settings.items() if isinstance(x, dict) and x.get("genre")} | sorted_by_him()
     tag = {p: (rb.attrs.get("Genre") or "").strip() for p, rb in here.items()}
-    trust = trusted(tag)
+    said = lists.genre_of(tag, hist.settings)
     for p, rb in here.items():
         a = rb.attrs
         page = hist.page(p)
@@ -140,14 +119,14 @@ def songs(rb_tracks: dict, playlists: dict, stars: bool = False) -> list[setlist
             js = {}
         num = lambda k: int(float(a.get(k) or 0)) if re.fullmatch(r"\s*\d+(\.\d+)?\s*", a.get(k) or "") else 0
         folder = os.path.relpath(os.path.dirname(p), next(r for r in roots if workflow.within(p, [r])))
-        genre = mine.get(p) or (tag[p] if trust else "")
+        genre = said[p]
         # " | " between the sources: "house" as a whole tag counts more than inside "tech house"
         tags = " | ".join(setlist.plain(x) for x in [*re.split(r"[;,/|]", genre), *(x for x in folder.split(os.sep) if x != "."), *where.get(p, [])] if x.strip())
         s = setlist.Song(p, (rb.name or os.path.splitext(os.path.basename(p))[0]).strip(), (a.get("Artist") or "").strip(), rb.grid.bpm,
                          setlist.camelot(rb.tonality or (js.get("key") or "" if (js.get("key_margin") or 0) >= .1 else "")),
                          js.get("duration") or num("TotalTime") or 300, tags, genre, heard=bool(js.get("sections")))
         s.tag = tag[p]
-        s.lists = [n for n in dict.fromkeys(where.get(p, [])) if n and n.strip()]
+        s.lists = [n for n in dict.fromkeys([*home.get(p, []), *where.get(p, [])]) if n and n.strip()]
         s.stars, s.year, s.added = round(num("Rating") / 51), num("Year"), a.get("DateAdded") or ""
         s.beat0 = js["grid"]["downbeat"] if js.get("grid") else rb.grid.downbeat     # the one the cues were set on
         if js.get("grid") and abs(js["grid"]["bpm"] / s.bpm - 1) < .03:
@@ -197,6 +176,27 @@ def by_ear(d: dict, S: list) -> list:
     return [dataclasses.replace(s, tags=f"{s.tags} | {G[s.path]}", ear=G[s.path]) if s.path in G else s for s in S] if G else S
 
 
+def shapes() -> list[dict]:
+    """The energy lines he drew and named."""
+    L = workflow._load(os.path.join(workflow.OUT, "shapes.json"), [])
+    return [{"id": x["id"], "name": x["name"], "curve": c, "own": True} for x in L if isinstance(x, dict) and x.get("id") and x.get("name") and (c := setlist.line(x.get("curve")))] if isinstance(L, list) else []
+
+
+def shape(d: dict) -> dict:
+    """Keep one ({"name", "curve"}; the same name replaces it) or forget one ({"id"})."""
+    L = [{k: x[k] for k in ("id", "name", "curve")} for x in shapes()]
+    if d.get("id"):
+        L = [x for x in L if x["id"] != d["id"]]
+    else:
+        c, name = setlist.line(d.get("curve")), clean(d.get("name"))[:40].strip()
+        if not c or not str(d.get("name") or "").strip():
+            raise ValueError("Give it a name first.")
+        L = [{"id": "own " + setlist.plain(name), "name": name, "curve": c}] + [x for x in L if setlist.plain(x["name"]) != setlist.plain(name)][:39]
+    os.makedirs(workflow.OUT, exist_ok=True)
+    workflow._dump(L, os.path.join(workflow.OUT, "shapes.json"))
+    return {"shapes": [{"id": k, "name": n, "curve": c} for k, (n, c) in setlist.SHAPES.items()] + shapes()}
+
+
 def choices(d: dict, S: list) -> dict:
     """What there is to choose from: his own genres, artists, playlists, tempos and songs, with how many of each."""
     S = [s for s in by_ear(d, S) if s.bpm]
@@ -221,7 +221,7 @@ def choices(d: dict, S: list) -> dict:
             "artists": sorted((one(n, L, id=a) for a, (L, n) in A.items() if a in whole), key=lambda x: x["name"].lower()),
             "lists": [one(n, L, id=n) for n, L in P.items()],
             "songs": sorted(({"id": s.path, "name": s.title, "by": s.artist, "e": s.energy, "bpm": round(s.bpm, 1), "key": s.key, "heard": s.path in E.mem} for s in S), key=lambda x: x["name"].lower()),
-            "bpm": [round(s.bpm, 1) for s in S], "shapes": [{"id": k, "name": n, "curve": c} for k, (n, c) in setlist.SHAPES.items()],
+            "bpm": [round(s.bpm, 1) for s in S], "shapes": [{"id": k, "name": n, "curve": c} for k, (n, c) in setlist.SHAPES.items()] + shapes(),
             "ear": {"busy": E.busy(), "done": E.done, "total": E.total, "guessed": len(st.get("guess") or {}), "open": st.get("open", 0), "from": st.get("from", 0), "sure": st.get("sure", 0)}}
 
 

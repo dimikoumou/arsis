@@ -113,6 +113,14 @@ def count(song: str) -> None:
             _write("free.json", dict(_read("free.json", {}), songs=have + [song]))
 
 
+def renamed(old: str, new: str) -> None:
+    """The one free set keeps its place under its new name."""
+    with LOCK:
+        f = _read("free.json", {})
+        if str(f.get("set") or "").lower() == str(old or "").lower() != "":
+            _write("free.json", dict(f, set=new))
+
+
 def status() -> dict:
     on = licensed()
     up = _read("update.json", {})

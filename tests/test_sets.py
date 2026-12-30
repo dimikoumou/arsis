@@ -285,15 +285,15 @@ def test_a_kept_song_stays_in_a_shorter_set():
 def test_a_few_downloaded_tags_do_not_count(tmp_path, monkeypatch):
     monkeypatch.setattr(sets.workflow, "OUT", str(tmp_path))
     few = {f"/{i}": "Techno" if i < 8 else "" for i in range(38)}
-    assert not sets.trusted(few) and not sets.trusted({}) and not sets.trusted({f"/{i}": "Dance" for i in range(9)})
-    assert sets.trusted({f"/{i}": "House" if i < 30 else "" for i in range(38)})
+    assert not sets.lists.trusted(few) and not sets.lists.trusted({}) and not sets.lists.trusted({f"/{i}": "Dance" for i in range(9)})
+    assert sets.lists.trusted({f"/{i}": "House" if i < 30 else "" for i in range(38)})
     L = library(12)
     r = sets.sort_songs({"tags": True}, lambda: L)
-    assert r["tags"]["on"] and sets.trusted(few)
+    assert r["tags"]["on"] and sets.lists.trusted(few)
     r = sets.sort_songs({"id": L[0].path, "genre": "tech  house"}, lambda: L)
-    assert sets.sorted_by_him() == {L[0].path: "Tech House"} and r["done"] == 1 and r["genres"][0] == "Tech House"
+    assert {p: g for p, g in sets.lists.chosen().items() if g} == {L[0].path: "Tech House"} and r["done"] == 1 and r["genres"][0] == "Tech House"
     sets.sort_songs({"id": L[1].path, "genre": "Λαϊκά <b>"}, lambda: L)
     r = sets.sort_songs({"id": L[0].path, "genre": ""}, lambda: L)
-    assert list(sets.sorted_by_him()) == [L[1].path] and len(r["songs"]) == len({x["id"] for x in r["songs"]}) == 12
+    assert [p for p, g in sets.lists.chosen().items() if g] == [L[1].path] and len(r["songs"]) == len({x["id"] for x in r["songs"]}) == 12
     with pytest.raises(ValueError):
         sets.sort_songs({"id": "/not/mine", "genre": "House"}, lambda: L)

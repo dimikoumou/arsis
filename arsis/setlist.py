@@ -215,6 +215,13 @@ def wish(text: str, songs: list[Song]) -> Wish:
     return _scaled(read(text, songs), songs, songs)
 
 
+def line(c) -> list[float] | None:
+    """An energy line he drew: 2 to 32 heights from 0 to 1."""
+    if not isinstance(c, list) or not 2 <= len(c) <= 32 or any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) for x in c):
+        return None
+    return [round(min(1.0, max(0.0, float(x))), 3) for x in c]
+
+
 SHAPES = {"build": ("Builds up, then eases off", [.4, .65, .9, .8]), "rise": ("Chill to high energy", [.2, .54, .95]), "peak": ("High energy all the way", [.88, .95, .92]),
           "chill": ("Chill all the way", [.12, .2, .25, .2]), "warm": ("Warm-up", [.25, .4, .55]), "waves": ("Up and down in waves", [.45, .85, .5, .92, .55, .9]),
           "down": ("High energy to chill", [.92, .65, .2])}
@@ -229,6 +236,8 @@ def picked(d: dict, songs: list[Song], near=None) -> Wish:
     w.count = int(num(d.get("count") or 0, 0, 300))
     w.minutes = num(d.get("minutes") or 60, 10, 900)
     w.shape, w.curve = SHAPES.get(d.get("shape"), SHAPES["build"])
+    if own := line(d.get("curve")):
+        w.shape, w.curve = str(d.get("shapeName") or "")[:40] or "Your own energy", own
     w.genres = [plain(g) for g in txt("genres")]
     w.phases = bool(d.get("turns")) and len(w.genres) > 1
     w.must = [p for p in txt("songs") if p in by]
