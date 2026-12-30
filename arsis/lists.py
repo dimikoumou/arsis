@@ -117,6 +117,34 @@ def tree(L: list[dict], fine) -> dict | None:
     return {"name": FOLDER, "tracks": [], "folders": {k: {"name": k, "tracks": [], "folders": v} for k, v in top.items()}} if top else None
 
 
+def files(t: dict | None, folder: str) -> list[dict]:
+    """Each playlist as a file of its own (m3u8), which rekordbox takes in with File, Import, Import Playlist: nothing to set
+    up first. Only files we wrote ourselves are ever replaced or taken away."""
+    os.makedirs(folder, exist_ok=True)
+    book = os.path.join(folder, ".arsis.json")
+    old = [f for f in workflow._load(book, []) if isinstance(f, str) and os.path.basename(f) == f]
+    out, used = [], {f.lower() for f in os.listdir(folder)} - {f.lower() for f in old}
+    for part, d in ((t or {}).get("folders") or {}).items():
+        for name, x in d["folders"].items():
+            safe, n = re.sub(r'[/:\\\0-\x1f]+', " ", name).strip(" .")[:80] or "Playlist", 2
+            f = safe
+            while (f + ".m3u8").lower() in used:
+                f, n = f"{safe} {n}", n + 1
+            used.add((f + ".m3u8").lower())
+            p = os.path.join(folder, f + ".m3u8")
+            with open(p + ".tmp", "w", encoding="utf-8", newline="\n") as h:
+                h.write("#EXTM3U\n" + "".join(q + "\n" for q in x["tracks"]))
+            os.replace(p + ".tmp", p)
+            out.append({"name": name, "part": part, "file": p, "paths": x["tracks"]})
+    for f in set(old) - {os.path.basename(x["file"]) for x in out}:
+        try:
+            os.remove(os.path.join(folder, f))
+        except OSError:
+            pass
+    workflow._dump([os.path.basename(x["file"]) for x in out], book)
+    return out
+
+
 def sign(t: dict | None) -> str:
     """Changes when the playlists do: tells whether rekordbox's file has the latest."""
     if not t:

@@ -51,7 +51,8 @@ def _loudness(page: str, js: dict, known: dict, path: str) -> dict:
     return known[path]
 
 
-STARTERS = ["House", "Tech House", "Deep House", "Bass House", "Techno", "Trance", "Disco", "Drum and Bass"]
+STARTERS = ["House", "Tech House", "Deep House", "Bass House", "Techno", "Disco", "Drum and Bass",
+            "Afro House", "Melodic House", "UK Garage", "Trance"]
 
 
 def sort_songs(d: dict, get) -> dict:
@@ -77,7 +78,7 @@ def sort_songs(d: dict, get) -> dict:
     order, hint = byear.EAR.plan(S, mine)
     tags = sum(bool(byear.useful(s.tag)) for s in S)
     by = {s.path: s for s in S}
-    return {"genres": used + [g for g in STARTERS if g not in used][:max(0, 8 - len(used))], "done": sum(p in by for p in mine),
+    return {"genres": used + [g for g in STARTERS if g not in used][:max(0, 12 - len(used))], "done": sum(p in by for p in mine),
             "songs": [{"id": p, "name": by[p].title, "by": by[p].artist, "e": by[p].energy, "bpm": round(by[p].bpm, 1), "genre": mine.get(p, ""), "hint": hint.get(p, ""),
                        "at": round(next((x["start"] for x in by[p].parts if x["label"] == "Drop"), by[p].length * .4), 2)} for p in order],
             "tags": {"on": lists.trusted({s.path: s.tag for s in S}), "n": tags, "of": len(S)}}

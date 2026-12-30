@@ -606,6 +606,23 @@ def lists_json() -> dict:
                                "genre": s.filed, "audio": "/audio/" + _token(s.path)} for s in S}}
 
 
+def list_files() -> dict:
+    """His playlists as files for rekordbox, and which of them rekordbox has by now."""
+    S = set_songs()
+    by = {s.path for s in S}
+    L = lists.files(lists.tree(lists.every({s.path: s.filed for s in S}, {s.path: s.bpm for s in S}), lambda p: p in by), os.path.join(SHARED, "Playlists"))
+    live = workflow.is_live(_xml())
+    there: dict[str, list] = {}
+    for n, P in rekordbox.there(_xml()) if live else []:
+        there.setdefault(n.strip().lower(), []).append([norm_path(p) for p in P])
+    for x in L:
+        P = x.pop("paths")
+        mine = there.get(os.path.splitext(os.path.basename(x["file"]))[0].lower(), []) + there.get(x["name"].lower(), [])
+        x["songs"] = len(P)
+        x["state"] = "" if not live else "in" if any(list(m) == P or x["part"] == lists.PARTS["genre"] and set(m) == set(P) for m in mine) else "old" if mine else "no"
+    return {"files": L, "live": live}
+
+
 def change_lists(d: dict) -> dict:
     with workflow.HIS:
         S = set_songs()
@@ -1027,7 +1044,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, habits_json())
             if u.path == "/api/learn":
                 return self._send(200, learn_json())
-            if u.path in ("/font.woff2", "/vinyl.js", "/learn.js", "/lessons.js", "/gear.js", "/three.js"):
+            if u.path in ("/font.woff2", "/vinyl.js", "/learn.js", "/lessons.js", "/gear.js", "/room.js", "/three.js"):
                 name, kind = ("mona.woff2", "font/woff2") if u.path == "/font.woff2" else (u.path[1:], "text/javascript; charset=utf-8")
                 with open(os.path.join(HERE, name), "rb") as f:
                     return self._send(200, f.read(), kind)
@@ -1181,6 +1198,13 @@ class Handler(BaseHTTPRequestHandler):
                     CHECK.stop = True
                     return self._send(200, {"ok": True})
                 return self._send(200, start_check())
+            if u.path == "/api/lists/files":
+                return self._send(200, list_files())
+            if u.path == "/api/show-list":                # one of the files we just wrote, in Finder
+                f = os.path.join(SHARED, "Playlists", os.path.basename(str(d.get("file") or "x")))
+                if f.endswith(".m3u8") and os.path.isfile(f):
+                    subprocess.run(["open", "-R", f])
+                return self._send(200, {"ok": os.path.isfile(f)})
             if u.path == "/api/show":                     # a file of his library, in Finder
                 p = _rb_track(d.get("path", "")) and norm_path(d["path"])
                 if p:

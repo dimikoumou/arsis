@@ -265,6 +265,15 @@ def all_playlists(xml_path: str) -> dict[str, list[str]]:
     return out
 
 
+def there(xml_path: str) -> list[tuple[str, list[str]]]:
+    """Every playlist in rekordbox, ours and doubles too: to see what has arrived."""
+    root = ET.parse(xml_path).getroot()
+    by_id = {t.get("TrackID"): location_to_path(t.get("Location")) for t in root.iter("TRACK") if t.get("Location") and t.get("TrackID")}
+    pl = root.find("PLAYLISTS")
+    return [(n.get("Name") or "", [p for t in n.findall("TRACK") if (p := location_to_path(t.get("Key", "")) if n.get("KeyType") == "1" else by_id.get(t.get("Key", "")))])
+            for n in (pl.iter("NODE") if pl is not None else []) if n.get("Type") == "1"]
+
+
 def playlist_names(xml_path: str) -> list[str]:
     root = ET.parse(xml_path).getroot()
     pl = root.find("PLAYLISTS")
