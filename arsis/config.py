@@ -89,6 +89,7 @@ def reset() -> None:
     presets.PADS[:] = presets.DEFAULT_PADS
     presets.HABITS.clear()
     presets.SURE_ONLY = False
+    analysis.WARN = 0
 
 
 def resolve(path: str | None = None) -> str | None:
@@ -174,6 +175,14 @@ def library_folders(cfg: dict) -> list[str]:
 
 
 def load(path: str | None = None) -> dict:
+    cfg = _load(path)
+    from . import workflow
+    if workflow.is_serato(workflow._load(workflow.PREFS, {}).get("xml")):     # it has no memory cues, and its grid stays Serato's
+        analysis.MEMORY_MAX, gridfix.FIX, rekordbox.WRITE_COMMENTS = 0, False, False
+    return cfg
+
+
+def _load(path: str | None = None) -> dict:
     reset()
     path = resolve(path)
     if not path:
@@ -199,4 +208,6 @@ def load(path: str | None = None) -> dict:
         analysis.PADS_FREE = max(0, min(8, int(hc["keep_free"])))
     if "max" in cfg.get("memory_cues", {}):
         analysis.MEMORY_MAX = max(0, int(cfg["memory_cues"]["max"]))
+    if cfg.get("memory_cues", {}).get("warn") in (8, 16):
+        analysis.WARN = cfg["memory_cues"]["warn"]
     return cfg

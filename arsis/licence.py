@@ -80,6 +80,19 @@ def _seal(key: str, machine: str) -> str:
     return hashlib.sha256(f"arsis|{key}|{machine}".encode()).hexdigest()
 
 
+def learn() -> bool:
+    """Does the key include every lesson? (The first stage is free for everybody.)"""
+    if developer():
+        return True
+    d, here = _read("licence.json", {}), _machine()
+    return licensed() and d.get("learn") == _seal(d["key"] + "|learn", here or "") if here else bool(d.get("learn"))
+
+
+def _with_learn(purchase: dict) -> bool:
+    """The bigger of the two: the version he picked in the shop says so. A key that was given away has everything."""
+    return purchase.get("price") == 0 or "learn" in json.dumps(purchase.get("variants") or "").lower()
+
+
 def licensed() -> bool:
     if developer():
         return True
@@ -125,7 +138,7 @@ def status() -> dict:
     on = licensed()
     up = _read("update.json", {})
     return {"licensed": on, "developer": developer(), "free": FREE, "used": min(len(used()), FREE), "macs": MACS,
-            "price": SHOP["price"], "buy": bool(buy_url()), "support": SHOP["support_email"],
+            "price": SHOP["price"], "price_learn": SHOP["price_learn"], "learn": learn(), "buy": bool(buy_url()), "support": SHOP["support_email"],
             "key": ("…" + _read("licence.json", {}).get("key", "")[-4:]) if on and not developer() else "",
             "update": up.get("version", "") if _newer(up.get("version", "")) else ""}
 
@@ -211,7 +224,8 @@ def activate(key: str) -> dict:
         _check(key, True)                        # counts this Mac
     except Refused:                              # the key is good (see above): a lost answer must not cost a try
         pass
-    _write("licence.json", {"key": key, "seal": _seal(key, here), "checked": time.time(), "gift": gift})
+    _write("licence.json", {"key": key, "seal": _seal(key, here), "checked": time.time(), "gift": gift,
+                            **({"learn": _seal(key + "|learn", here)} if _with_learn(d.get("purchase") or {}) else {})})
     return status()
 
 

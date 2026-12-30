@@ -1,0 +1,139 @@
+{
+ "match": [
+  {
+   "id": "HGqG8tCDP-g",
+   "name": "Off The Rack Jack",
+   "title": "How to Beatmatch by EAR",
+   "len": "20 min"
+  }
+ ],
+ "keys": [
+  {
+   "id": "q1eCtkmy_JM",
+   "name": "Club Ready DJ School",
+   "title": "How To Mix In Key",
+   "len": "14 min"
+  }
+ ],
+ "pads": [
+  {
+   "id": "vG5U8tGo_28",
+   "name": "Crossfader",
+   "title": "I found the perfect hot cue setup",
+   "len": "31 min"
+  }
+ ],
+ "loop": [
+  {
+   "id": "j9Ky8zpsqvY",
+   "name": "Crossfader",
+   "title": "I Used to HATE Looping",
+   "len": "8 min"
+  }
+ ],
+ "roll": [
+  {
+   "id": "6hXc_oClj24",
+   "name": "DJ Mag",
+   "title": "James Hype, How I DJ",
+   "len": "from 6:25",
+   "at": 385
+  },
+  {
+   "id": "I5NEQS9kg6w",
+   "name": "DJ Carlo",
+   "title": "How to do DJ Tricks like James Hype",
+   "len": "from 10:04",
+   "at": 604
+  }
+ ],
+ "cuts": [
+  {
+   "id": "XGB3MPOANns",
+   "name": "The Higher Fidelity",
+   "title": "How to: Fader Cuts",
+   "len": "1 min"
+  },
+  {
+   "id": "4ZE0s2dNSiQ",
+   "name": "James Hype",
+   "title": "How I use the cross fader",
+   "len": "17 sec"
+  }
+ ],
+ "drum": [
+  {
+   "id": "sqd1X0YH0xE",
+   "name": "Crossfader",
+   "title": "Hot Cue Play DJ Tutorial",
+   "len": "25 min"
+  }
+ ],
+ "echo": [
+  {
+   "id": "hAWc4PQG6gM",
+   "name": "Digital DJ Tips",
+   "title": "You’re Doing The Echo Out Wrong",
+   "len": "13 min"
+  },
+  {
+   "id": "nrpp5AU5kSA",
+   "name": "Crossfader",
+   "title": "How To Transition EASILY Between Different BPMs",
+   "len": "9 min"
+  }
+ ],
+ "drop": [
+  {
+   "id": "FxGgM5BqTKg",
+   "name": "Crossfader",
+   "title": "How to perform Drop Mixing",
+   "len": "10 min"
+  }
+ ],
+ "routine": [
+  {
+   "id": "ZlT14gVR3ys",
+   "name": "James Hype",
+   "title": "Practising DJ Transitions for 1 Hour Straight",
+   "len": "59 min"
+  }
+ ],
+ "order": [
+  {
+   "id": "3bS8lso9eis",
+   "name": "James Hype",
+   "title": "Planning a DJ set",
+   "len": "8 min"
+  }
+ ],
+ "room": [
+  {
+   "id": "7JAoRPqQZYw",
+   "name": "Digital DJ Tips",
+   "title": "How DJs Know Which Song To Pick",
+   "len": "from 16:57",
+   "at": 1017
+  },
+  {
+   "id": "8jamViKFocY",
+   "name": "Crossfader",
+   "title": "What Makes a Good Warm Up DJ?",
+   "len": "6 min"
+  }
+ ],
+ "club": [
+  {
+   "id": "9LcYwArJ4Sk",
+   "name": "Crossfader",
+   "title": "5 MAJOR Differences Between Controllers and CDJs",
+   "len": "10 min"
+  },
+  {
+   "id": "ME1SOrim9-Q",
+   "name": "Crossfader",
+   "title": "3 Mistakes To AVOID On CDJs and Club Setups",
+   "len": "11 min"
+  }
+ ]
+}

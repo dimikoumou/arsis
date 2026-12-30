@@ -13,7 +13,7 @@ from .files import AUDIO
 
 HOME = os.path.expanduser("~")
 COMMON = ("Music", "Desktop", "Documents", "Downloads")        # where people save things
-SKIP = ("/node_modules/", "/site-packages/", "/.git/", "/Library/", "/.Trash/", ".app/")
+SKIP = ("/Arsis/Backups/", "/node_modules/", "/site-packages/", "/.git/", "/Library/", "/.Trash/", ".app/")
 NOT_MUSIC = ("/rekordbox/Sampler/", "/PioneerDJ/Demo Tracks/", "/PioneerDJ/Sampler/")
 _SEEN: dict = {}
 
@@ -26,7 +26,7 @@ def look_at(path: str) -> dict | None:
         if key not in _SEEN:
             with open(path, "rb") as f:
                 head = f.read(4096).decode("utf-8", "ignore")
-            ok = "<DJ_PLAYLISTS" in head and re.search(r'<PRODUCT\s+Name="rekordbox"', head)
+            ok = "<DJ_PLAYLISTS" in head and re.search(r'<PRODUCT\s+Name="(?:rekordbox|Serato)"', head)
             n = re.search(r'<COLLECTION\s+Entries="(\d+)"', head)
             _SEEN[key] = dict(path=path, tracks=int(n.group(1)), mtime=st.st_mtime) if ok and n else None
         return _SEEN[key]

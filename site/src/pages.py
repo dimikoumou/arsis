@@ -3,8 +3,8 @@
 HOME = """
 <header class="stage" id="stage"><canvas id="deck" aria-hidden="true"></canvas>
 <div class="in">{nav}
-<div class="first"><h1>Hot cues for your whole rekordbox library</h1>
-<p class="lead">Fully customize your pads. {name} does the boring part and finds the intro, builds, drops and outro in your tracks for you.</p>
+<div class="first"><h1>Hot cues for your whole library</h1>
+<p class="lead">Fully customize your pads. {name} does the boring part and finds the intro, builds, drops and outro in your tracks for you. For rekordbox and Serato.</p>
 <div class="cta"><button class="btn main" id="own">Try it with a song</button>{second}<button class="btn main" id="send" hidden>Send this to my computer</button></div>
 <input type="file" id="fo" accept="audio/*,.aiff,.aif,.flac,.m4a" hidden>
 <div class="unit"><div class="pick" id="pick" role="group" aria-label="Demo song">{pick}</div><div class="pads" id="pads" role="group" aria-label="Hot cues"></div>
@@ -23,27 +23,32 @@ HOME = """
 <div class="note" id="imp" hidden><h3>Importing it into rekordbox</h3><ol><li>Back up first: File, Library, Backup Library. An import replaces the cues of the tracks you select.</li><li>Preferences, Advanced, Database, rekordbox xml, Imported Library: choose the file you just got.</li><li>Open “rekordbox xml” in the left column, then the {name} playlist. Select the tracks, right-click, Import To Collection.</li></ol></div>
 <div class="note" id="more" hidden><h3>That’s all {web} free tracks</h3><p>The Mac app does the rest of your library. It’s {price}, once.</p><a class="btn main" href="#price">Buy the app</a></div></div></div></section>
 
-<section class="b" id="how"><div class="in"><h2>The Mac app</h2>
-<p>Pick a playlist or your whole collection and press Set my pads. It takes a few seconds per track. Pads 6 and 7 start out free for your own cues. You can change what goes on each pad, or fix a single track by hand.</p>
-<img class="shot" src="app.webp" width="1360" height="832" loading="lazy" alt="{name} with a song playing: its pads, its waveform and a list of tracks"></div></section>
+<section class="b" id="how"><div class="in"><h2>See it work</h2>
+<div class="reel"><div class="tabs" role="group" aria-label="Pick a video">
+<button data-v="pads" aria-pressed="true"><b>Set your pads</b><span>Every song in your library, a few seconds each. Yours to change.</span></button>
+<button data-v="learn" aria-pressed="false"><b>Learn on your own songs</b><span>30 lessons. You press, it listens and says how far off you were.</span></button>
+<button data-v="set" aria-pressed="false"><b>Build a set</b><span>Say what you’re playing. It picks from songs you own.</span></button>
+<button data-v="gear" aria-pressed="false"><b>On your gear</b><span>Choose what goes on each pad, on the kind of gear you play.</span></button></div>
+<video id="reel" src="pads.mp4" poster="pads.webp" width="1440" height="900" muted playsinline preload="none" aria-label="{name} on a Mac. No sound."></video></div>
+<p class="under">Recorded in {name}, with demo songs. The waiting is sped up.</p></div></section>
 
-<section class="b" id="sets"><div class="in"><h2>Say what you’re playing. Get the set.</h2>
-<p>Choose from your own genres, artists and playlists, or just type it. {name} builds the set from songs you own and you change whatever you like, down to drawing the energy of the night yourself.</p>
-<p>Your genres, playlists and sets live together in the app.</p>
-<img class="shot" src="set.webp" width="1120" height="712" loading="lazy" alt="A set in {name}: the energy of the night as a curve, and the songs in order">
-</div></section>
+<section class="b" id="learn"><div class="in split"><div><h2>Learn to DJ on your own songs</h2></div><div class="ask0"><p>Most courses are videos you watch. Here you play. {name} knows where every beat and every drop in your songs is, so it can tell you that you were half a beat late.</p>
+<p>It starts at finding the first beat and ends at your first club booth: beatmatching by ear, clean mixes, loops, drop swaps, picking the next song, keeping a floor full. Each lesson has 25 exercises, on songs you’d really play.</p></div></div></section>
 
-<section class="b" id="price"><div class="in split"><div><h2>{price}</h2>
-<p>One payment, no subscription. Works on {macs} Macs, with all updates to version {major}. 14-day money-back guarantee.</p><p>It needs a Mac with an M1 chip or newer, and rekordbox.</p></div>
-<div class="buy">{buy}</div></div></section>
+<section class="b" id="price"><div class="in"><h2>Pay once. Every song, for good.</h2>
+<div class="plans"><div><h3>Free</h3><p class="amt">$0</p><ul><li>Pads on {free} songs</li><li>The first 5 lessons</li><li>Library check: fake lossless files, doubles, missing songs</li></ul></div>
+<div><h3>{name}</h3><p class="amt">{price}</p><ul><li>Pads on every song, no limit</li><li>Playlists and sets</li><li>rekordbox and Serato</li></ul></div>
+<div><h3>{name} + Learn</h3><p class="amt">{price_learn}</p><ul><li>Everything in {name}</li><li>All 30 lessons, 750 exercises</li></ul></div></div>
+<div class="buy">{buy}</div><p class="small">No subscription. Works on {macs} Macs, with all updates to version {major}. 14-day money-back guarantee. It needs a Mac with an M1 chip or newer.</p></div></section>
 
 <section class="b" id="questions"><div class="in split"><h2>Frequently asked questions</h2><div class="ask">
-<details name="faq"><summary>What are the system requirements?</summary><p>A Mac with an M1 chip or newer, macOS 14 or later, and rekordbox. {name} reads mp3, wav, aiff, flac and m4a files.</p></details>
+<details name="faq"><summary>What are the system requirements?</summary><p>A Mac with an M1 chip or newer, macOS 14 or later, and rekordbox or Serato. {name} reads mp3, wav, aiff, flac and m4a files. With Serato, wav files are left out for now.</p></details>
 <details name="faq"><summary>Is there a Windows version?</summary><p>Not at the moment. The free trial on this page runs in the browser and works on Windows.</p></details>
 <details name="faq"><summary>Can I try {name} before buying?</summary><p>Yes. You can process {web} of your own tracks on this page and import the result into rekordbox.</p></details>
 <details name="faq"><summary>How accurate is it?</summary><p>{name} performs best on house and tech house. Tracks whose kick never fully drops out are the most likely to need a correction, and any pad can be adjusted by hand in the app. The demo songs were made for this page, so your own tracks are the best test.</p></details>
 <details name="faq"><summary>How is this different from rekordbox’s own cue feature?</summary><p>rekordbox learns from cues you have already set. {name} needs none, and puts the same parts on the same pads in every track.</p></details>
-<details name="faq"><summary>Is my rekordbox library safe?</summary><p>{name} never writes to the rekordbox database. It creates a separate file that you import yourself. Importing replaces the cues on the tracks you select, so make a backup first.</p></details>
+<details name="faq"><summary>Is my library safe?</summary><p>With rekordbox, {name} reads your library and never writes to it. It makes a separate file that you import yourself. Importing replaces the cues on the tracks you select, so make a backup first.</p><p>Serato keeps hot cues inside the song files, so there {name} writes them into your songs when you press Send. The sound isn’t touched, what was there before is saved first, and one button puts it back.</p></details>
+<details name="faq"><summary>Do I need to know anything to start with Learn?</summary><p>No. It starts with tapping along to the beat. You need songs on your Mac and headphones, no gear. Each lesson also says how to do it on a controller and on club players.</p></details>
 <details name="faq"><summary>What does it change in rekordbox?</summary><p>Hot cues, and memory cues at the start of each section. It can also fill in a missing key. Memory cues can be turned off.</p></details>
 <details name="faq"><summary>How does it choose the songs for a set?</summary><p>By genre, key, tempo and how much energy it hears in each song. It works on your Mac by fixed rules, so it understands length, genre, tempo, artists and mood, but not everything you could type. It says which words it didn’t use. You can also choose from lists instead of typing. Genres are the ones you give your songs in {name}, or the tags in rekordbox if most of your songs have one.</p></details>
 <details name="faq"><summary>Does it work with streaming tracks?</summary><p>No. {name} analyses audio files, so tracks from Spotify, TIDAL or Beatport streaming are not supported.</p></details>

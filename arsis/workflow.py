@@ -26,7 +26,7 @@ import sys
 import threading
 import time
 
-from . import gridfix, __version__, config, library, licence, presets, rbdb, rekordbox
+from . import gridfix, __version__, config, library, licence, presets, rbdb, rekordbox, serato
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, Skip, again, process
@@ -36,6 +36,7 @@ from .rekordbox import (CHECK, STRUCT, apply_ledger, marked, structure_string, n
 from .brand import DATA as HOME, LOGS as LOG_DIR  # noqa: E402
 PREFS = os.path.join(HOME, "prefs.json")
 LIVE = os.path.join(HOME, "rekordbox library.xml")     # what rbdb.py read from rekordbox itself; not an export of the user's
+SLIVE = os.path.join(HOME, "serato library.xml")       # the same for Serato, made by serato.py
 OUT = os.path.join(HOME, "out")
 BACKUPS = os.path.join(HOME, "backups")
 KEEP_BACKUPS = 20
@@ -316,6 +317,29 @@ def backup(paths: list[str], dest: str | None = None, keep: int = KEEP_BACKUPS) 
     return out
 
 
+def keep_copy(xml: str, folder: str, keep: int = 20) -> str | None:
+    """rekordbox's library as it is right now (cues, grids, tags, playlists), as a file rekordbox can import. Made before
+    anything of ours goes in, and only when something changed since the last copy."""
+    if not is_live(xml) or not os.path.exists(xml):
+        return None
+    os.makedirs(folder, exist_ok=True)
+    old = sorted(f for f in os.listdir(folder) if f.startswith(COPY) and f.endswith(".xml"))
+    with open(xml, "rb") as f:
+        now = f.read()
+    if old:
+        last = os.path.join(folder, old[-1])
+        if os.path.getsize(last) == len(now) and open(last, "rb").read() == now:
+            return last
+    dst = os.path.join(folder, COPY + time.strftime("%Y-%m-%d %H.%M.%S") + ".xml")
+    with open(dst + ".tmp", "wb") as f:
+        f.write(now)
+    os.replace(dst + ".tmp", dst)
+    for f in old[:max(0, len(old) + 1 - keep)]:
+        os.remove(os.path.join(folder, f))
+    return dst
+
+
+COPY = "rekordbox before "
 RB_DB = os.path.expanduser("~/Library/Pioneer/rekordbox/master.db")     # only its date is looked at
 
 
@@ -331,9 +355,15 @@ def is_live(xml) -> bool:
     return bool(xml) and norm_path(xml) == norm_path(LIVE)
 
 
+def is_serato(xml) -> bool:
+    return bool(xml) and norm_path(xml) == norm_path(SLIVE)
+
+
 def xml_freshness(xml: str, tracks: list[str], last_run: float = 0.0) -> list[str]:
     """Warnings if the exported XML is probably stale. An import brings back the cues as they were in the
     export: anything set in rekordbox after it would be lost. last_run: when Arsis.xml was last written."""
+    if is_serato(xml):
+        return []
     if is_live(xml):
         why = rbdb.trouble()                     # read a moment ago; a run and an import look again themselves
         return [f"rekordbox could not be read just now ({why}): what you see is from before"] if why else []
@@ -432,6 +462,8 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
 
     prefs = _load(PREFS, {})
     xml = norm_path(xml) if xml else prefs.get("xml")
+    if is_serato(xml):
+        serato.refresh(xml, roots)
     if is_live(xml):
         try:
             rbdb.refresh(xml)
@@ -632,6 +664,10 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
         say({"type": "track", "i": -1, "name": os.path.basename(p), "path": p, "state": "flagged" if a.flags else "done",
              "why": "not imported yet: the same cues again"})
 
+    if is_serato(xml):                            # it has no memory cues
+        for a in results:
+            a.cues = [c for c in a.cues if c.hot is not None]
+
     # Feedback round 4 rule 4: 3+ drops, only the first two have pads: the user checks those by ear
     for a in results:
         n = sum(s_.label == "Drop" for s_ in a.sections)
@@ -797,6 +833,54 @@ def _write_track_pages(a, out_dir, rb=None, page=None, fp=None, spec=None):
         write_viewer(a, os.path.join(out_dir, stem + ".wave"))
     except Exception:
         log().exception("pages failed: %s", a.path)
+
+
+def _heard_as_before(hist, out_dir, rb_tracks, rules, paths) -> list:
+    """Songs whose results still count: writing tags must not make Arsis listen to them again."""
+    return [p for p in paths if p in rb_tracks and isinstance(hist.state.get(p), dict) and os.path.exists(p)
+            and hist.state[p].get("fp") == fingerprint(p, rb_tracks[p], rules, (hist.settings.get(p) or {}).get("cues"))]
+
+
+def _known(out_dir, hist, xml):
+    t = read_tracks(xml)
+    apply_ledger(t, known_cues(hist.ledger), _load(os.path.join(out_dir, "legacy.json"), []), hist.settings)
+    return t
+
+
+def into_serato(out_dir: str = OUT, config_path=None, undo=False, progress=lambda i, n: None) -> dict:
+    """The last step for Serato: the cues of Arsis.xml go into the songs themselves. undo: the way they were before the last time."""
+    if serato.running():
+        raise RuntimeError("Close Serato first. It writes to the same songs.")
+    roots = config.library_folders(config.load(config_path))
+    rules, keep = config.rules_hash(config_path), os.path.join(BACKUPS, "serato")
+    serato.refresh(SLIVE, roots)
+    hist = open_history(out_dir)
+    rb = _known(out_dir, hist, SLIVE)
+    was = _load(os.path.join(out_dir, "written.json"), {}).get("was") or {}
+    todo = [p for p, st in hist.state.items() if p in rb and p in was and isinstance(st, dict) and st.get("wrote") == "cues" and cue_status(rb[p], st) in ("", "old", "redo")]
+    changed = [p for p in todo if as_it_is(rb[p]) != was[p]]
+    good = _heard_as_before(hist, out_dir, rb, rules, list(hist.state))
+    if undo:
+        said = serato.put_back(keep)
+    else:
+        said = serato.send(os.path.join(out_dir, "Arsis.xml"), set(todo) - set(changed), keep, progress)
+        said["left"] += [[os.path.basename(p), "you changed it in Serato since. Press Set my pads again"] for p in changed]
+        said["crates"] = serato.send_crates(os.path.join(out_dir, "Arsis.xml"))
+    serato.refresh(SLIVE, roots)
+    now = _known(out_dir, hist, SLIVE)
+    for p in good:
+        if p not in now:
+            continue
+        st, page = hist.state[p], os.path.join(out_dir, hist.page(p) + ".json")
+        fp = fingerprint(p, now[p], rules, (hist.settings.get(p) or {}).get("cues"))
+        if fp != st["fp"]:
+            js = _load(page, None)
+            if js and js.get("fp") == st["fp"]:
+                js.update(fp=fp, heard=audio_print(p, now[p]))
+                _dump(js, page)
+            st["fp"] = fp
+    hist.save()
+    return said
 
 
 IMPORT_STEPS = """In rekordbox:

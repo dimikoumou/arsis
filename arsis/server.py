@@ -19,7 +19,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import __version__, analysis, config, finder, gridfix, habits, library, licence, lists, presets, rbdb, rekordbox, sets, viewer, workflow
+from . import __version__, analysis, check, config, finder, gridfix, habits, library, licence, lists, presets, rbdb, rekordbox, serato, sets, viewer, workflow
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, again
@@ -79,6 +79,7 @@ class Runner:
         s["preset"] = preset or presets.DEFAULT
         self.summary = s
         if not dry_run:
+            save_copy()
             s["out"] = share_result(s["out"])
             workflow._dump(s, LAST())
 
@@ -95,6 +96,7 @@ RUN = Runner()
 # --------------------------------------------------------------------------- state for the page
 
 _READ = {"at": 0.0}
+SENDING = {"on": False, "i": 0, "n": 0}
 LIVE_EVERY = 10.0             # s: rekordbox writes to its library all the time while it plays
 
 
@@ -105,6 +107,12 @@ def _xml():
             rbdb.refresh(p)
         except (rbdb.Unreadable, OSError) as e:
             log().warning("rekordbox library: %s", e)
+        _READ["at"] = time.time()
+    if workflow.is_serato(p) and time.time() - _READ["at"] > LIVE_EVERY and not SENDING["on"]:
+        try:
+            serato.refresh(p, config.library_folders(config.load(None)))
+        except (OSError, ValueError) as e:
+            log().warning("Serato library: %s", e)
         _READ["at"] = time.time()
     return p if p and os.path.exists(p) else None
 
@@ -293,6 +301,11 @@ def learn_json() -> dict:
         cfg = config.load(None)
         h = workflow.open_history(workflow.OUT)
         roots = [norm_path(r) for r in config.library_folders(cfg)]
+        try:
+            heat = {s.path: round(float(s.energy), 2) for s in set_songs()}
+        except Exception:                               # only the lesson about energy needs it
+            log().exception("energy of the songs")
+            heat = {}
         for p, rb in _rb_tracks_cached(xml).items():
             if not workflow.within(p, roots) or not os.path.exists(p):
                 continue
@@ -303,9 +316,9 @@ def learn_json() -> dict:
             out.append({"id": p, "title": rb.name or os.path.basename(p), "artist": rb.attrs.get("Artist", ""), "bpm": g["bpm"], "key": sets.setlist.camelot(rb.tonality),
                         "first": S[0]["start"], "duration": js.get("duration") or S[-1]["end"], "audio": "/pcm/" + _token(p),
                         "sections": [{"label": s["label"], "start": s["start"], "end": s["end"], "bars": s["end_bar"] - s["start_bar"]} for s in S],
-                        "sure": not js.get("flags")})
+                        "e": heat.get(p), "sure": not js.get("flags")})
     out.sort(key=lambda s: (not s["sure"], s["title"].lower()))
-    return {"songs": out, "done": workflow._load(LEARNT(), {}), "teachers": _teachers()}
+    return {"songs": out, **_learnt(workflow._load(LEARNT(), {})), "teachers": _teachers()}
 
 
 LEARNT = lambda: os.path.join(workflow.OUT, "learnt.json")
@@ -321,14 +334,33 @@ def _teachers() -> dict:
 
 
 def learnt(d: dict) -> dict:
-    """Keeps the best result of a lesson."""
-    k, v = str(d.get("lesson", ""))[:24], max(0, min(100, int(d.get("score", 0))))
+    """Keeps the best result of a set, how many he did today, and which stages he skips."""
     done = workflow._load(LEARNT(), {})
-    if k and v >= (done.get(k) or {}).get("best", -1):
-        done[k] = {"best": v, "at": round(time.time())}
+    if isinstance(d.get("skip"), list):
+        done["_skip"] = [str(x)[:12] for x in d["skip"]][:12]
+    k = re.sub(r"[^a-z0-9.]", "", str(d.get("lesson", "")))[:24]
     if k:
-        workflow._dump(done, LEARNT())
-    return {"done": done}
+        v = max(0, min(100, int(d.get("score", 0))))
+        if v >= (done.get(k) or {}).get("best", -1):
+            done[k] = {"best": v, "at": round(time.time())}
+        days = done.setdefault("_days", {})
+        t = time.strftime("%Y-%m-%d")
+        days[t] = int(days.get(t, 0)) + 1
+        done["_days"] = dict(sorted(days.items())[-60:])
+    workflow._dump(done, LEARNT())
+    return _learnt(done)
+
+
+def _learnt(done: dict) -> dict:
+    return {"done": {k: v for k, v in done.items() if not k.startswith("_")}, "days": done.get("_days", {}), "skip": done.get("_skip")}
+
+
+def video(d: dict) -> dict:
+    """Opens one of the videos on our own list, in his browser. Nothing else can be opened this way."""
+    v = next((v for v in _teachers().get(str(d.get("lesson")), []) if v["id"] == d.get("id")), None)
+    if v:
+        subprocess.run(["open", "https://www.youtube.com/watch?v=" + v["id"] + (f"&t={int(v['at'])}s" if v.get("at") else "")])
+    return {"ok": bool(v)}
 
 
 _BRIEF: dict = {}
@@ -601,7 +633,7 @@ def state_json():
             playlists = _RB_CACHE["playlists"]
             t = os.path.getmtime(xml)
             xml_info = {"path": xml, "date": time.strftime("%a %d %b %Y, %H:%M", time.localtime(t)),
-                        "t": t, "age_h": round((time.time() - t) / 3600, 1), "live": workflow.is_live(xml)}
+                        "t": t, "age_h": round((time.time() - t) / 3600, 1), "live": workflow.is_live(xml) or workflow.is_serato(xml), "app": "serato" if workflow.is_serato(xml) else "rekordbox"}
         except Exception as e:
             warnings.append(f"could not read the XML: {e}")
     rows = track_rows(cfg, xml, rb_tracks)
@@ -623,7 +655,7 @@ def settings_json():
     config.load(None)
     cfg = config.read(None)
     lib = cfg.get("library", {})
-    return {"hot_max": analysis.HOT_MAX, "keep_free": analysis.PADS_FREE, "memory_max": analysis.MEMORY_MAX, "comments": rekordbox.WRITE_COMMENTS, "grid": gridfix.FIX,
+    return {"hot_max": analysis.HOT_MAX, "keep_free": analysis.PADS_FREE, "memory_max": analysis.MEMORY_MAX, "warn": analysis.WARN, "comments": rekordbox.WRITE_COMMENTS, "grid": gridfix.FIX,
             "presets": presets.all_presets(config.user_presets(cfg)), "builtin": list(presets.BUILTIN),
             "types": presets.TYPES, "last_preset": workflow._load(workflow.PREFS, {}).get("run_preset") or presets.DEFAULT,
             "pads": list(presets.PADS), "default_pads": presets.DEFAULT_PADS,
@@ -726,7 +758,9 @@ def choose_folder():
 
 def connect(xml: str, folders: list[str] | None = None) -> dict:
     """Use this export (or "live": rekordbox's own library), and these music folders (None: keep the ones there are)."""
-    p = norm_path(workflow.LIVE if xml == "live" else xml)
+    p = norm_path({"live": workflow.LIVE, "serato": workflow.SLIVE}.get(xml, xml))
+    if workflow.is_serato(p):
+        serato.refresh(p, folders if folders is not None else config.library_folders(config.load(None)))
     if workflow.is_live(p):
         rbdb.refresh(p)
         old = workflow._load(workflow.PREFS, {}).get("xml")
@@ -756,17 +790,22 @@ def find() -> dict:
     out = []
     for x in finder.exports([os.path.dirname(now)] if now else []):
         out.append(dict(x, when=finder.when(x["mtime"]), now=norm_path(x["path"]) == now))
-    return {"exports": out, "app": bool(finder.rekordbox_app()), "library": bool(rbdb.library())}
+    return {"exports": out, "app": bool(finder.rekordbox_app()), "library": bool(rbdb.library()), "serato": serato.found()}
 
 
 def ready() -> dict:
     """Before he imports: did a song in the file change in rekordbox since it was written? Then the file is written again without it."""
-    if not workflow.is_live(workflow._load(workflow.PREFS, {}).get("xml")) or RUN.running:
+    if RUN.running:
+        return {"late": 0}
+    if os.path.exists(ours := os.path.join(workflow.OUT, "Arsis.xml")):      # an earlier copy may be lying in its place
+        share_result(ours)
+    if not workflow.is_live(workflow._load(workflow.PREFS, {}).get("xml")):
         return {"late": 0}
     try:
         n = len(workflow.late(workflow.OUT))
     except (rbdb.Unreadable, OSError) as e:
         return {"error": f"rekordbox could not be read ({e}). Don’t import yet: try again in a moment."}
+    save_copy()
     return {"late": n, "started": bool(n) and RUN.start(False, None, False, presets.DEFAULT, None, "again")}
 
 
@@ -781,6 +820,42 @@ def read_library() -> dict:
         return {"ok": False, "why": "this library looks different from the ones Arsis knows"}
     _READ["at"] = time.time()
     return {"ok": True, **rbdb.said(), "folders": finder.music_folders(workflow.LIVE)}
+
+
+def read_serato() -> dict:
+    """What is in Serato's library. Nothing is changed."""
+    try:
+        r = serato.refresh(workflow.SLIVE, [os.path.join(finder.HOME, "Music")])
+    except (OSError, ValueError) as e:
+        log().exception("reading the Serato library")
+        return {"ok": False, "why": str(e)}
+    _READ["at"] = time.time()
+    return {"ok": True, **r, "folders": finder.music_folders(workflow.SLIVE)}
+
+
+CHECK = check.Check()
+
+
+def start_check() -> dict:
+    xml = _xml()
+    if not xml:
+        raise ValueError("Connect your library first.")
+    row = lambda p, rb: {"path": p, "title": rb.name or os.path.splitext(os.path.basename(p))[0], "artist": rb.attrs.get("Artist", "")}
+    t = {p: rb for p, rb in _rb_tracks_cached(xml).items() if not re.match(r"^/(spotify|tidal|soundcloud|beatport)", p, re.I)}
+    here = {p for p in t if os.path.exists(p)}
+    return {"started": CHECK.start([row(p, t[p]) for p in sorted(here)], [row(p, t[p]) for p in sorted(t) if p not in here], os.path.join(workflow.OUT, "check.json"))}
+
+
+def to_serato(undo: bool) -> dict:
+    if RUN.running or not BUSY.acquire(timeout=5):
+        raise RuntimeError("Wait for the run to finish first.")
+    try:
+        SENDING.update(on=True, i=0, n=0)
+        return workflow.into_serato(undo=undo, progress=lambda i, n: SENDING.update(i=i, n=n))
+    finally:
+        SENDING["on"] = False
+        _READ["at"] = time.time()
+        BUSY.release()
 
 
 def save_layout(pads: list) -> dict:
@@ -799,6 +874,38 @@ def save_layout(pads: list) -> dict:
 
 
 SHARED = os.path.join(finder.HOME, "Music", "Arsis")
+
+
+COPIES = os.path.join(SHARED, "Backups")
+
+
+def save_copy() -> None:
+    """Before anything goes into rekordbox: how it was. Trouble here never stops a run."""
+    try:
+        workflow.keep_copy(workflow._load(workflow.PREFS, {}).get("xml") or "", COPIES)
+    except OSError:
+        log().exception("no copy of the library")
+
+
+def copies() -> list[dict]:
+    out = []
+    for f in sorted(os.listdir(COPIES), reverse=True) if os.path.isdir(COPIES) else []:
+        x = finder.look_at(os.path.join(COPIES, f)) if f.startswith(workflow.COPY) and f.endswith(".xml") else None
+        if x:
+            out.append({"name": f, "tracks": x["tracks"], "when": finder.when(x["mtime"])})
+    return out
+
+
+def go_back(name: str) -> dict:
+    """Puts an earlier copy where rekordbox looks for our file. He imports it himself, like everything else."""
+    if name not in {c["name"] for c in copies()}:
+        raise ValueError("That copy isn’t there any more.")
+    save_copy()
+    import shutil
+    dst = os.path.join(SHARED, "Arsis.xml")
+    shutil.copyfile(os.path.join(COPIES, name), dst + ".tmp")
+    os.replace(dst + ".tmp", dst)
+    return {"out": dst}
 
 
 def share_result(src: str) -> str:
@@ -825,7 +932,9 @@ def update(d: dict) -> dict:
     if "grid" in d:
         cfg["grid"] = {"fix": bool(d["grid"])}
     if "memory_max" in d:
-        cfg["memory_cues"] = {"max": max(0, min(10, int(d["memory_max"])))}
+        cfg.setdefault("memory_cues", {})["max"] = max(0, min(10, int(d["memory_max"])))
+    if "warn" in d:
+        cfg.setdefault("memory_cues", {})["warn"] = int(d["warn"]) if int(d["warn"]) in (8, 16) else 0
     _write(cfg)
     return settings_json()
 
@@ -905,11 +1014,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, player(q.get("path", [""])[0]))
             if u.path == "/api/library":
                 return self._send(200, read_library())
+            if u.path == "/api/serato":
+                return self._send(200, read_serato())
+            if u.path == "/api/check":
+                return self._send(200, CHECK.state())
+            if u.path == "/api/copies":
+                return self._send(200, {"copies": copies()})
+            if u.path == "/api/sending":
+                return self._send(200, dict(SENDING))
             if u.path == "/api/habits":
                 return self._send(200, habits_json())
             if u.path == "/api/learn":
                 return self._send(200, learn_json())
-            if u.path in ("/font.woff2", "/vinyl.js", "/learn.js", "/gear.js", "/three.js"):
+            if u.path in ("/font.woff2", "/vinyl.js", "/learn.js", "/lessons.js", "/gear.js", "/three.js"):
                 name, kind = ("mona.woff2", "font/woff2") if u.path == "/font.woff2" else (u.path[1:], "text/javascript; charset=utf-8")
                 with open(os.path.join(HERE, name), "rb") as f:
                     return self._send(200, f.read(), kind)
@@ -1058,6 +1175,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, save_you(d))
             if u.path == "/api/habits":
                 return self._send(200, answer_habit(d))
+            if u.path == "/api/check":
+                if d.get("stop"):
+                    CHECK.stop = True
+                    return self._send(200, {"ok": True})
+                return self._send(200, start_check())
+            if u.path == "/api/show":                     # a file of his library, in Finder
+                p = _rb_track(d.get("path", "")) and norm_path(d["path"])
+                if p:
+                    subprocess.run(["open", "-R", p])
+                return self._send(200, {"ok": bool(p)})
+            if u.path == "/api/go-back":
+                return self._send(200, go_back(str(d.get("name"))))
+            if u.path == "/api/to-serato":
+                return self._send(200, to_serato(bool(d.get("undo"))))
+            if u.path == "/api/video":
+                return self._send(200, video(d))
             if u.path == "/api/ready":
                 return self._send(200, ready())
             if u.path == "/api/learnt":
@@ -1088,7 +1221,7 @@ class Handler(BaseHTTPRequestHandler):
                 cfg = config.load(None)
                 target = {"dj": config.library_folders(cfg)[0],
                           "out": SHARED if os.path.isdir(SHARED) else workflow.OUT,
-                          "backups": workflow.BACKUPS, "logs": workflow.LOG_DIR}.get(d.get("what"))
+                          "backups": COPIES if os.path.isdir(COPIES) and not workflow.is_serato(workflow._load(workflow.PREFS, {}).get("xml")) else workflow.BACKUPS, "logs": workflow.LOG_DIR}.get(d.get("what"))
                 if target:
                     os.makedirs(target, exist_ok=True)
                     subprocess.run(["open", target])

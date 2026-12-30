@@ -30,13 +30,13 @@ DEMOS = json.loads(read(os.path.join(SRC, "demo.json")))      # made by site/son
 
 WEB = 5                                      # songs a visitor can take into rekordbox from the page
 if shop["buy_url"]:                          # Gumroad takes the payment, then hands over the download and the key
-    BUY = f'<a class="btn main" id="buy" href="{esc(shop["buy_url"])}" target="_blank" rel="noopener">Buy it for {shop["price"]}</a>'
+    BUY = f'<a class="btn main" id="buy" href="{esc(shop["buy_url"])}" target="_blank" rel="noopener">Buy {NAME}</a>'
 else:
-    BUY = f'<button class="btn main" id="buy">Buy it for {shop["price"]}</button>'
-BUY += "<p>You pay on Gumroad. Right after that you get the download and your licence key, on the page and by email.</p><p role=\"status\" id=\"bought\"></p>"
+    BUY = f'<button class="btn main" id="buy">Buy {NAME}</button>'
+BUY += "<p>You pick with or without Learn, and pay on Gumroad. Right after that you get the download and your licence key, on the page and by email.</p><p role=\"status\" id=\"bought\"></p>"
 mail = shop["support_email"]
 contact = f'Write to <a href="mailto:{esc(mail)}">{esc(mail)}</a>.' if mail else "The address for help will be here when the app is out."
-V = dict(name=NAME, price=shop["price"], free=shop["free_songs"], macs=shop["macs"], major=VERSION.split(".")[0],
+V = dict(name=NAME, price=shop["price"], price_learn=shop["price_learn"], free=shop["free_songs"], macs=shop["macs"], major=VERSION.split(".")[0],
          seller=esc(shop["seller"] or f"the maker of {NAME}"), contact=contact, date=time.strftime("%-d %B %Y"), first=esc(DEMOS[0]["name"]),
          pick="".join(f'<button data-s="{i}" aria-pressed="{"true" if not i else "false"}">{esc(d["name"])}</button>' for i, d in enumerate(DEMOS)),
          web=WEB, second=f'<a class="btn" href="#price">Buy the app, {shop["price"]}</a>',
@@ -53,7 +53,7 @@ def page(title, desc, body, script="", home=False):
     site = shop["site"].rstrip("/")
     og = f'<meta property="og:image" content="{site}/og.png"><meta property="og:url" content="{site}/">' if site else ""
     foot = ('<footer><div class="in"><nav aria-label="More"><a href="help.html">Help</a><a href="terms.html">Terms and refunds</a>'
-            f'<a href="privacy.html">Privacy</a></nav><p>{NAME} {VERSION}. An independent app, not connected with AlphaTheta or rekordbox.</p></div></footer>')
+            f'<a href="privacy.html">Privacy</a></nav><p>{NAME} {VERSION}. An independent app, not connected with AlphaTheta, rekordbox or Serato.</p></div></footer>')
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><meta name="theme-color" content="#050505">
@@ -72,15 +72,15 @@ def fill(s, **kw):
 
 
 count = '<form name="count" data-netlify="true" hidden><input name="what"></form>'
-js = (read(os.path.join(HERE, "../arsis/vinyl.js")) + read(os.path.join(SRC, "demo.js")).replace("__MAIL__", shop["support_email"]) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
-DESC = f"{NAME} finds the intro, builds and drops in your tracks and sets the same rekordbox hot cues on every one. Try it in your browser, free."
-P = {"index.html": page(f"{NAME}: hot cues for your whole rekordbox library", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js + "</script>", True)}
+js = (read(os.path.join(HERE, "../arsis/vinyl.js")) + read(os.path.join(SRC, "demo.js")).replace("__MAIL__", shop["support_email"]) + read(os.path.join(SRC, "reel.js")) + read(os.path.join(SRC, "try.js")).replace("__FREE__", str(WEB)).replace("__NAME__", NAME)).replace("__DEMO__", read(os.path.join(SRC, "demo.json")).strip())
+DESC = f"{NAME} finds the intro, builds and drops in your tracks and sets the same hot cues on every one, in rekordbox and Serato. Then learn to DJ on your own songs. Try it in your browser, free."
+P = {"index.html": page(f"{NAME}: hot cues for your whole library, in rekordbox and Serato", DESC, fill(pages.HOME, nav=nav(True)) + count, "<script>" + js + "</script>", True)}
 for f, t, b in (("help.html", "Help", pages.HELP), ("terms.html", "Terms and refunds", pages.TERMS), ("privacy.html", "Privacy", pages.PRIVACY)):
     P[f] = page(f"{t}, {NAME}", DESC, f'<div class="in">{nav(False)}</div>' + fill(b))
 os.makedirs(OUT, exist_ok=True)
 for f, h in P.items():
     open(os.path.join(OUT, f), "w", encoding="utf-8").write(h)
-for f in ("style.css", "font.woff2", "app.webp", "set.webp", "icon.png", "og.png", "record.webp", "record-tall.webp", "engine.js", *(d["file"] + x for d in DEMOS for x in (".mp3", ".bin"))):
+for f in ("style.css", "font.woff2", *(v + x for v in ("pads", "learn", "set", "gear") for x in (".mp4", ".webp")), "icon.png", "og.png", "record.webp", "record-tall.webp", "engine.js", *(d["file"] + x for d in DEMOS for x in (".mp3", ".bin"))):
     if os.path.exists(os.path.join(SRC, f)):
         shutil.copyfile(os.path.join(SRC, f), os.path.join(OUT, f))
 # the app's own engine, for the worker (engine.js)

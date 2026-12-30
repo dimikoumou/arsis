@@ -497,6 +497,8 @@ def label_sections(bounds: list[int], F: dict, ref_mode: str = "sections") -> li
 HOT_LABELS: set | None = None    # labels allowed on hot-cue pads (None = the strong points); see config.py
 HOT_MAX = 6                      # Arsis hot cues per track: 4-6 strong points, fewer if the track has fewer
 PADS_FREE = 2                    # pads always left empty for the user's own loops / stabs
+WARN = 0                         # bars before a drop that get a memory cue of their own; 0 = none (config.py sets it)
+SAME_BAR = 0.02
 MEMORY_MAX = 10                  # rekordbox keeps 10 memory cues (+ loops) per track, the user's own included
 LOOP_MAX_BARS = 32
 # Hot cues only go to strong points: the first beat (mix-in), Build starts (the pre-drop cue), Drops,
@@ -610,6 +612,18 @@ MIX_OUT_BARS = 16    # the mix-out phrase length
 SHORT_OUTRO = 16     # an Outro shorter than this gets a "Mix out" cue
 
 
+def ahead_of_drops(sections: list[Section], bar: float) -> list[Cue]:
+    """A memory cue WARN bars before each drop, so nobody has to count while mixing."""
+    out = []
+    for a, b in zip(sections, sections[1:]):
+        t = b.start - WARN * bar
+        if WARN and b.label == "Drop" and a.label != "Drop" and t >= sections[0].start - SAME_BAR * bar:
+            c = Cue(time=round(max(0.0, t), 3), name=f"Drop in {WARN}", label="Drop", hot=None, conf=None, end=None)
+            c.rank = 1070
+            out.append(c)
+    return out
+
+
 def clear_of(cues: list, times) -> list:
     """Without our memory cues that would sit on one of the user's own."""
     return [c for c in cues if c.hot is not None or not any(abs(c.time - t) <= 0.05 for t in times)]
@@ -637,7 +651,7 @@ def cue_again(a: Analysis, pads, taken, user_memory: int, spec, memory_at=()) ->
         if "section" in m:
             c.section, c.title = m["section"], m["title"]
         mem.append(c)
-    a.cues = cap_memory(hot_cues(a.candidates, pads, taken, bar, spec) + clear_of(mem, memory_at), a.sections, MEMORY_MAX - user_memory)
+    a.cues = cap_memory(hot_cues(a.candidates, pads, taken, bar, spec) + clear_of(mem + ahead_of_drops(a.sections, bar), memory_at), a.sections, MEMORY_MAX - user_memory)
     shaky = a.confidence.get("shaky_drops", [])
     if "shaky_drops" in a.confidence and a.backend.endswith("rules-labels"):
         a.confidence["labels_stable"] = not any(round(c.heard, 3) in shaky and c.conf is not None for c in a.cues if c.hot is not None and c.label == "Drop")
@@ -972,7 +986,7 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
                  and not all(any(abs(at.get(round(c.time, 3), -9) - x) <= 1 for x in o) for o in others)]
         label_stable = not any(round(c.heard, 3) in shaky and c.conf is not None for c in cues if c.hot is not None and c.label == "Drop")
 
-    cues = cap_memory(clear_of(cues, memory_at), cue_secs, MEMORY_MAX - user_memory)
+    cues = cap_memory(clear_of(cues + ahead_of_drops(cue_secs, bar), memory_at), cue_secs, MEMORY_MAX - user_memory)
 
     return Analysis(path=path, duration=round(duration, 3), grid=grid, n_bars=len(bar_times),
                     bar_times=[round(float(t), 3) for t in bar_times], sections=sections, cues=cues,
