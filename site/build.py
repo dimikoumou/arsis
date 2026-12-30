@@ -80,7 +80,7 @@ for f, t, b in (("help.html", "Help", pages.HELP), ("terms.html", "Terms and ref
 os.makedirs(OUT, exist_ok=True)
 for f, h in P.items():
     open(os.path.join(OUT, f), "w", encoding="utf-8").write(h)
-for f in ("style.css", "font.woff2", "app.webp", "set.webp", "icon.png", "og.png", "record.webp", "engine.js", *(d["file"] + x for d in DEMOS for x in (".mp3", ".bin"))):
+for f in ("style.css", "font.woff2", "app.webp", "set.webp", "icon.png", "og.png", "record.webp", "record-tall.webp", "engine.js", *(d["file"] + x for d in DEMOS for x in (".mp3", ".bin"))):
     if os.path.exists(os.path.join(SRC, f)):
         shutil.copyfile(os.path.join(SRC, f), os.path.join(OUT, f))
 # the app's own engine, for the worker (engine.js)

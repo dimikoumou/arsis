@@ -117,14 +117,14 @@ function VinylPaper(title,info,side,font){const n=1024,c=document.createElement(
 /* The record on a thread of its own: however long a picture takes, a click on a pad never waits for it.
    Same use as Vinyl(). Where that isn't possible it is drawn the ordinary way. */
 function Deck(cv,opt={}){
- const V={shift:[.32,.06],fov:.62,arm:null,colour:false};let W=null,own=null,busy=false,next=null,song=null,paint=null,paper=null,dead=false,go=false;
+ const V={shift:[.32,.06],fov:.62,arm:null,colour:false,shown:0};let W=null,own=null,busy=false,next=null,song=null,paint=null,paper=null,dead=false,go=false;
  const here=()=>{if(own||dead)return;try{own=Vinyl(cv,opt)}catch(e){console.warn(e)}if(!own){dead=true;cv.style.visibility='hidden';return}own.again=()=>all();all()};
  const all=()=>{if(paint)V.paint(paint);if(song)V.song(...song)};
  const send=s=>{busy=true;W.postMessage({t:'draw',s,go,shift:V.shift,fov:V.fov,arm:V.arm,colour:V.colour,w:cv.clientWidth,h:cv.clientHeight,dp:devicePixelRatio||1});go=false};
  V.paint=a=>{paint=a;V.colour=true;if(own)own.paint(a);else if(W?.ready)W.postMessage({t:'paint',a})};
  V.song=(...a)=>{song=a;if(own)return own.song(...a);if(!W?.ready)return;const[D,title,info,side='A']=a,me=paper=VinylPaper(title,info,side,opt.font);
   W.postMessage({t:'song',D:{duration:D.duration,sections:D.sections,amp:Uint8Array.from(D.amp),low:Uint8Array.from(D.low)}});createImageBitmap(me).then(b=>me===paper&&W.postMessage({t:'paper',b},[b]))};
- V.draw=s=>{if(own){own.shift=V.shift;own.fov=V.fov;own.arm=V.arm;own.colour=V.colour;own.draw(s)}else if(W?.ready)busy?next=s:send(s);else next=s};
+ V.draw=s=>{if(own){own.shift=V.shift;own.fov=V.fov;own.arm=V.arm;own.colour=V.colour;own.draw(s);V.shown++}else if(W?.ready)busy?next=s:send(s);else next=s};
  V.pace=dt=>{own?own.pace(dt):go=true};
  const inside=()=>{let V,cv,st,due=false,last=0,kept={};const put=k=>{const m=kept[k];if(!V||!m)return;if(k==='song')V.song(m.D,null);if(k==='paint')V.paint(m.a);if(k==='paper')V.stick(m.b)};
   const show=()=>{due=false;const m=st;if(!V||!m)return;self.devicePixelRatio=m.dp;size=[m.w,m.h];V.shift=m.shift;V.fov=m.fov;V.arm=m.arm;V.colour=m.colour;const n=performance.now();V.draw(m.s);if(m.go&&last)V.pace((n-last)/1000);last=m.go?n:0;postMessage('drawn')};let size=[0,0];
@@ -135,6 +135,6 @@ function Deck(cv,opt={}){
   w.onerror=e=>{if(!w.ready){clearTimeout(wait);w.terminate();here()}};
   w.onmessage=e=>{if(e.data==='no'){clearTimeout(wait);w.terminate();return here()}
    if(e.data==='hi'){clearTimeout(wait);URL.revokeObjectURL(u);const o=cv.transferControlToOffscreen();w.ready=true;W=w;w.postMessage({t:'init',cv:o,opt},[o]);all();if(next){const s=next;next=null;send(s)}return}
-   if(e.data==='drawn'){busy=false;if(next){const s=next;next=null;send(s)}}}
+   if(e.data==='drawn'){busy=false;V.shown++;if(next){const s=next;next=null;send(s)}}}
  }catch{here()}
  V.thread=()=>!!W;return V}

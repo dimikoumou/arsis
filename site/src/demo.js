@@ -42,7 +42,7 @@ setInterval(()=>{const w=$('wave'),t=now();w.setAttribute('aria-valuenow',Math.r
 if(navigator.share&&matchMedia('(pointer:coarse)').matches){$('send').hidden=false;$('own').classList.remove('main');$('own').parentNode.prepend($('send'));$('send').onclick=()=>navigator.share({title:document.title,url:location.href}).catch(()=>{})}
 $('wave').onpointerdown=e=>start(e.offsetX/$('wave').clientWidth*D.duration);
 /* the record: drag it to scrub */
-const disc=$('deck'),V=(()=>{try{return Deck(disc,{font:'Mona'})}catch(e){console.warn(e);return null}})();if(!V)disc.hidden=true;
+const disc=$('deck'),V=(()=>{try{return Deck(disc,{font:'Mona'})}catch(e){console.warn(e);return null}})();disc.style.opacity=0;const live=()=>{if(V?.shown>3){disc.style.opacity=1;clearInterval(seen)}},seen=setInterval(live,150);
 const place=()=>{const w=disc.clientWidth,h=disc.clientHeight,a=w/h,tall=matchMedia('(max-aspect-ratio:5/4)').matches;if(!V)return;V.arm=null;
  /* tall screens: big, and running off the right edge, with a bit more than half of it showing */
  if(tall){const r=Math.min(.86*w,.80*h);V.shift=[(w/2-.2*r)/h,.02];V.fov=.384*h/r}
@@ -53,10 +53,10 @@ const cover=()=>{if(!V)return;if(B)V.paint(hue(512));V.song(D,$('songname').text
 disc.onpointerdown=e=>{if(e.button||Math.hypot(...off(e))>mid()[2]*.62)return;held={a:ang(e),was:on,moved:0};if(on)pause();disc.setPointerCapture(e.pointerId);disc.classList.add('held')};
 disc.onpointermove=e=>{if(!held)return;let a=ang(e),d=a-held.a;if(d>180)d-=360;if(d<-180)d+=360;held.a=a;held.moved+=Math.abs(d);turn+=d;pos=Math.max(0,Math.min(D.duration-.1,pos+d/200))};
 disc.onpointerup=disc.onpointercancel=()=>{if(!held)return;const h=held;held=null;disc.classList.remove('held');if(h.moved<2)h.was?0:start(pos);else if(h.was)start(pos)};
-let last=0,shown='',born=0,still_=0,beat=0;(function loop(n=0){requestAnimationFrame(loop);const dt=Math.min(.1,(n-last)/1000);last=n;if(!born)born=n;if(document.hidden||scrollY>innerHeight)return;const age=still?9:(n-born)/1000,open=1-Math.pow(1-Math.min(1,age/1.8),3);
+let last=0,shown='',born=0,still_=0,beat=0;(function loop(n=0){requestAnimationFrame(loop);const dt=Math.min(.1,(n-last)/1000);last=n;if(!born)born=n;if(document.hidden||scrollY>innerHeight)return;const age=still?9:(n-born)/1000;
  rpm+=((on?200:0)-rpm)*Math.min(1,dt*(on?3:2));if(!still&&!held)turn+=rpm*dt;const s=at(now());goal=on||held?LV[s.label]:.42;const was=lvl;lvl+=(goal-lvl)*(still?1:.06);beat=on&&!still?Math.max(0,1-(now()*D.bpm/60%1)*2.2):0;
  if(base&&(on||held))paint();const busy=on||held||age<1.9||rpm>.4||Math.abs(lvl-was)>.0005;if(busy)still_=0;else if(still_++)return;                     // the last frame is the sharpest
- V&&(V.draw({turn:turn+18-(1-open)*70,pos:now()/D.duration,lvl,beat,acc:[1,.17,.07],fade:open,best:!busy}),on&&V.pace(dt))})();
+ V&&(V.draw({turn:turn+18,pos:now()/D.duration,lvl,beat,acc:[1,.17,.07],fade:1,best:!busy}),on&&V.pace(dt))})();
 const size=()=>{place();wave();still_=0};addEventListener('resize',size);addEventListener('visibilitychange',()=>still_=0);document.fonts.load('600 90px Mona').then(()=>{cover();size()});cover();size();icon();hint();
 
 /* the three songs. One that plays goes on from the same pad in the next song: the drop stays the drop */

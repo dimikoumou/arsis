@@ -13,7 +13,7 @@ nav{display:flex;align-items:center;gap:32px;padding:32px 0;font-size:14px;line-
 .brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:16px;margin-right:auto;color:var(--ink)!important}.brand svg{width:34px;height:16px}
 /* the stage: one record, one light */
 .stage{position:relative;min-height:max(720px,100svh);display:flex;flex-direction:column;overflow:hidden;isolation:isolate;background:#050505 url(record.webp) 0 0/cover}
-#deck{position:absolute;inset:0;width:100%;height:100%;z-index:-1;cursor:grab;touch-action:pan-y}#deck.held{cursor:grabbing}
+#deck{position:absolute;inset:0;width:100%;height:100%;z-index:-1;cursor:grab;touch-action:pan-y;transition:opacity .5s}#deck.held{cursor:grabbing}
 .stage .in,.first{pointer-events:none}.stage nav a,.cta,.unit,.strip{pointer-events:auto}.stage>.in{flex:1;display:flex;flex-direction:column}
 .first{flex:1;display:flex;flex-direction:column;align-items:flex-start;padding-top:clamp(16px,5vh,56px)}.first h1{max-width:8.6em}.first .lead{margin:24px 0 32px;max-width:34ch}.cta{display:flex;gap:12px;flex-wrap:wrap}
 .unit{margin-top:auto;padding:40px 0 24px;width:min(424px,100%)}
@@ -42,7 +42,7 @@ footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--dim);fon
 body.drop::after{content:"Drop your song";position:fixed;inset:0;z-index:9;background:rgba(5,5,5,.86);display:grid;place-items:center;font-size:56px;line-height:64px;font-weight:500;letter-spacing:-.035em;pointer-events:none}
 body.wait #pads,body.wait #pick{opacity:.35;pointer-events:none}#pads,#pick{transition:opacity .4s}body.wait #go{animation:beat 1s infinite alternate}@keyframes beat{to{opacity:.25}}
 @media(max-width:960px){:root{--page:calc(100vw - 48px)}nav{padding:24px 0;gap:24px}nav a.x{display:none}.split{grid-template-columns:minmax(0,1fr);gap:48px}.song{grid-template-columns:minmax(0,1fr) auto;gap:12px 16px}.song .bar{grid-column:1/-1;grid-row:2}.songs{margin-top:48px}.app dl{grid-template-columns:minmax(0,1fr);gap:24px}.shot{margin-top:48px}}
-@media(max-aspect-ratio:5/4){.stage{background-image:none}#deck{top:auto;bottom:288px;height:min(108vw,52svh);-webkit-mask:linear-gradient(transparent,#000 18% 84%,transparent);mask:linear-gradient(transparent,#000 18% 84%,transparent)}.first .unit{padding-top:calc(min(108vw,52svh) - 24px)}.stage{min-height:0}}
+@media(max-aspect-ratio:5/4){.stage{background-image:none}#deck,.stage::before{top:auto;bottom:288px;height:min(108vw,52svh);-webkit-mask:linear-gradient(transparent,#000 18% 84%,transparent);mask:linear-gradient(transparent,#000 18% 84%,transparent)}.stage::before{content:'';position:absolute;left:0;right:0;z-index:-1;background:url(record-tall.webp) 0 50%/cover}.first .unit{padding-top:calc(min(108vw,52svh) - 24px)}.stage{min-height:0}}
 @media(max-width:560px){.lead{font-size:18px;line-height:28px}.cta .btn{flex:1 1 100%}.cta a.btn{display:none}.do li{grid-template-columns:minmax(0,1fr);gap:16px}.do .btn{justify-self:start}.note{padding:24px}.pad{padding:8px}.pad::after{right:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
 
