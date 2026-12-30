@@ -469,7 +469,8 @@ def track_rows(cfg, xml, rb_tracks):
                          preset=spec["name"] if mine.get("cues") else (st or {}).get("preset", ""),
                          own=bool(mine.get("cues")),
                          bpm=(rb.grid.bpm if rb and rb.grid else None), key=(rb.tonality if rb else ""),
-                         status=status, why=why, sections=secs, pads=pads,
+                         status=status, why=why, sections=secs, pads=pads, audio="/audio/" + _token(p),
+                         drop=next((round(s.start, 2) for s in sections if s.label == "Drop"), 0),
                          user_pads=[{"p": "ABCDEFGH"[int(m["Num"])], "n": m.get("Name", ""),
                                      "c": "rgb(%s,%s,%s)" % (m.get("Red", "120"), m.get("Green", "120"), m.get("Blue", "120"))}
                                     for m in (rb.user_marks if rb else []) if 0 <= int(m.get("Num", "-1")) < 8],
