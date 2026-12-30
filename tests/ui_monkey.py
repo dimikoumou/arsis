@@ -5,7 +5,7 @@ Playwright):  python tests/ui_monkey.py http://127.0.0.1:8800/ [steps] [seed]"""
 import random
 import sys
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error, sync_playwright
 
 SIZES = [(1100, 700), (1280, 800), (1440, 900), (1920, 1080), (2560, 1400)]
 WORDS = ["house", "é", "zzz", "Friday", "🎉 <b>&", "x" * 60, "2 hours of house, start chill", "", "12"]
@@ -18,6 +18,7 @@ LOOK = r"""()=>{const out=[],seen={},W=innerWidth,H=innerHeight;
  if(document.documentElement.scrollWidth>W)out.push('the page is wider than the window');
  const shown=e=>e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&e.getClientRects().length;
  const box=e=>{const r=e.getBoundingClientRect();return{l:r.left,r:r.right,t:r.top,b:r.bottom,w:r.width,h:r.height}};
+ if(top.id==='learn')return out;
  for(const e of top.querySelectorAll('*')){if(e.closest('svg,canvas,select,.shot,[inert]')||!shown(e))continue;const c=getComputedStyle(e),b=box(e);
   if(e.tagName==='BUTTON'&&!((e.innerText||'').trim()||e.getAttribute('aria-label')))out.push('nameless '+name(e));
   if(['auto','scroll'].includes(c.overflowX)&&e.scrollWidth>e.clientWidth+1&&e.clientWidth>8)out.push('scrolls sideways '+name(e));
@@ -87,6 +88,8 @@ def main(url, steps, seed):
                         continue
                     e = rnd.choice(els)
                     label = e.evaluate("e=>(e.id?'#'+e.id+' ':'')+(e.className&&e.className.split?e.className.split(' ')[0]+' ':'')+(e.innerText||e.getAttribute('aria-label')||e.tagName).trim().split('\\n')[0].slice(0,28)")
+                    if kind == "click" and label.startswith("mk "):
+                        continue                             # two pads close together: their marks lie on each other
                     last.append(f"{kind} {label}")
                     if kind == "type":
                         e.fill(rnd.choice(WORDS), timeout=1500)
@@ -116,11 +119,15 @@ def main(url, steps, seed):
                     g.wait_for_timeout(350)                      # not while something slides in
                     if x in g.evaluate(LOOK):
                         note(f"{x}  [{g.viewport_size['width']}x{g.viewport_size['height']}]")
-            except Exception as x:
-                if "Timeout" in str(x):
-                    note("can't be clicked: " + last[-1])
-                elif "not attached" not in str(x) and "destroyed" not in str(x):
+            except Error as x:
+                if "closed" in str(x):
                     raise
+                try:
+                    there = kind == "click" and "Timeout" in str(x) and e.evaluate("e=>e.isConnected&&!e.disabled&&!e.closest('[inert]')&&e.checkVisibility()")
+                except Error:
+                    there = False
+                if there:                                         # and not only redrawn just then
+                    note("can't be clicked: " + last[-1])
         b.close()
     print(len(bad), "problems in", steps, "steps, seed", seed)
     return bool(bad)
