@@ -116,7 +116,7 @@ const LESSONS=[
   ['Turned down','One of them is turned down. Which?',{cut:14}],
   ['Two are gone','Only one is left. Which?',{left:1}],
   ['Too much','One of them is turned up. Which?',{boost:9}],
-  ['Barely','One is a little lower. Hold “Normal” to compare.',{cut:7}]],
+  ['Barely','One is a little lower. Switch to normal to compare.',{cut:7}]],
  l:'Mids gone: it sounds far away. Highs gone: like a blanket over the speaker. Lows gone: like a phone.',w:'Mixing up mids and lows, because a bassline lives in both.',
  c:'Turn each EQ knob all the way down and back, one at a time, on a song you know.',x:'Every mixer cuts differently. Do this in the first minute, in the headphones.'},
 {g:'mix',id:'bass',t:'Swap the bass',songs:2,run:'bass',
@@ -164,7 +164,7 @@ const LESSONS=[
   ['Every bar','A new pad on every one, without a break.',{lead:3,every:4}],
   ['Every half bar','A new pad on every 1 and 3.',{lead:1.5,every:2}]],
  l:'The kick you press with. Your press and that kick are one sound.',w:'Looking for the pad. If your eyes go down, your hand goes late.',
- c:'HOT CUE mode, quantize off for practice, on when you play.',x:'On most club players the buttons sit in a row or at the side, not in a square. Learn where each one is.'},
+ c:'Press HOT CUE first. Quantize moves your press onto the beat: turn it off to practise, and on when you play.',x:'On most club players the buttons sit in a row or at the side, not in a square. Learn where each one is.'},
 {g:'tension',id:'sweep',t:'Sweep it out',songs:2,run:'sweep',
  p:['A filter is one knob that takes a song apart. Turned right it removes the bass, then the middle, until only air is left. Do it slowly before a change and the drop after it feels twice as big.','The trick is patience: arrive exactly on the phrase, not two bars early.'],
  sets:[['Follow the line','Take song 1 out with the filter over 8 bars, so it’s gone exactly on the change. Follow the line.',{line:1}],
@@ -210,7 +210,7 @@ const LESSONS=[
   ['Busy','More notes. Stay loose.',{set:3}],
   ['Off the kick','It never starts on the one.',{set:4}]],
  l:'The pattern as a phrase you can say, not as eight positions. Sing it once before you play it.',w:'Watching the squares. They help once. After that, close your eyes.',
- c:'Cue on the first kick of a drop, quantize off. Start at 100 BPM and go up 5 at a time.',x:'Harder on a row of buttons. Pick two next to each other and alternate.'},
+ c:'Set a hot cue on the first kick of a drop and turn quantize off. Start at 100 BPM and go up 5 at a time.',x:'Harder on a row of buttons. Pick two next to each other and alternate.'},
 {g:'drop',id:'echo',t:'Echo out, change speed',songs:2,run:'echo',
  p:['How do you get from 126 to 100? You don’t mix, you leave. Echo the last beat of song 1, cut it, and while the echo fades you start song 2 at its own speed.','The echo covers the gap, so nobody notices that the beat changed under them.'],
  sets:[['With the count','E on the last beat before the change, then space on the one. The bars are counted for you.',{count:1}],
@@ -240,7 +240,7 @@ const LESSONS=[
  c:'Write down which deck, which button, which beat. Slow both songs down 10% until it’s automatic.',x:'Try it at a practice studio before you try it in front of people.'},
 /* ---- play out ---- */
 {g:'out',id:'misfit',t:'Which one won’t fit?',songs:0,run:'misfit',
- p:['Most of a good mix is decided before you touch anything. Pull a song by 10% and it sounds stretched. Mix two keys that fight and it sounds sour, whatever you do with your hands.','Taste is yours. This is only about what will be hard to make sound good.'],
+ p:['Most of a good mix is decided before you touch anything. Pull a song by 10% and it sounds stretched. Mix two keys that fight and it sounds sour, whatever you do with your hands.','The number on the right of a song is its speed, the coloured code is its key. Taste is yours. This is only about what will be hard to make sound good.'],
  sets:[['Speed','Three of these can follow the song that’s playing. One is too fast or too slow. Which?',{bpm:1}],
   ['Key','The speeds all work. One key fights. Which?',{key:1}],
   ['Both','One won’t work, because of its speed or its key.',{bpm:1,key:1}],
@@ -249,7 +249,7 @@ const LESSONS=[
  l:'Speed first: more than about 6% away starts to sound pulled. Then key: three or more steps on the wheel will fight.',w:'Forgetting half and double time. 87 and 174 are the same speed to your feet.',
  c:'Sort by BPM, then look at the key column inside that range.',x:'Players can filter for songs that match the one playing. Know how to do it without the button.'},
 {g:'out',id:'order',t:'Put five in order',songs:0,run:'order',
- p:['A set is a road, not a pile. The same five songs can feel effortless or like five different parties, only because of the order.','You get five of your own songs. Find an order where speed and key never jump.'],
+ p:['A set is a road, not a pile. The same five songs can feel effortless or like five different parties, only because of the order.','You get five of your own songs. Find an order where speed (the number on the right) and key (the coloured code) never jump.'],
  sets:[['Four songs, by speed','Click them in an order where the speed never jumps.',{n:4,bpm:1}],
   ['Four songs, by key','The speeds are close. Order them so the keys flow.',{n:4,key:1}],
   ['Five songs','Speed and key together.',{n:5}],
@@ -268,20 +268,20 @@ const LESSONS=[
  c:'Make a playlist of ten songs you’d play anyway. Mark each one from 1 to 5 for energy, then look at the row of numbers. If it’s all fives, take three out.',x:'Rate your songs with stars for energy before the night. On a player you see the stars, not your memory of them.'},
 {g:'out',id:'room',t:'Read the room',songs:0,run:'room',
  p:['Technique gets you through a mix. This gets you booked again. These are things that will happen to you, sooner than you think.','There’s often more than one good answer. These are the ones that usually work.'],
- sets:[['Warming up','What do you do?',{q:0}],
-  ['A full floor','What do you do?',{q:1}],
-  ['Something goes wrong','What do you do?',{q:2}],
-  ['People','What do you do?',{q:3}],
-  ['The end of the night','What do you do?',{q:4}]],
+ sets:[['Warming up','Five moments from the first hours. What do you do?',{q:0}],
+  ['A full floor','Five moments with the floor packed. What do you do?',{q:1}],
+  ['Something goes wrong','Five things that will go wrong one day. What do you do?',{q:2}],
+  ['People','Five people who come up to the booth. What do you do?',{q:3}],
+  ['The end of the night','Five moments from the last song to the morning after. What do you do?',{q:4}]],
  l:'Feet, not faces. People smile at anything. They only move if it works.',w:'Playing for the one person who’s shouting at you.',
  c:'Play a friend’s party with no plan beyond the first three songs.',x:'Go to nights you want to play and watch the DJ’s eyes instead of their hands.'},
 {g:'out',id:'club',t:'Your first club booth',songs:0,run:'club',
  p:['It’s dark, it’s loud, someone is still playing, and the gear isn’t yours. None of it is hard if you’ve thought about it once before.'],
- sets:[['Before you leave home','What do you do?',{q:0}],
-  ['Taking over','What do you do?',{q:1}],
-  ['The players','What do you do?',{q:2}],
-  ['The mixer','What do you do?',{q:3}],
-  ['When it goes wrong','What do you do?',{q:4}]],
+ sets:[['Before you leave home','Five things to have right before you go. What do you do?',{q:0}],
+  ['Taking over','Somebody is still playing, and you’re next. What do you do?',{q:1}],
+  ['The players','Five surprises on gear you don’t know. What do you do?',{q:2}],
+  ['The mixer','Five surprises on the club’s mixer. What do you do?',{q:3}],
+  ['When it goes wrong','Five small disasters. What do you do?',{q:4}]],
  l:'Where your song comes out. Headphones first, always.',w:'Arriving five minutes before your set. Come early enough to watch the DJ before you.',
  c:'Practise the hand-over at home: stop one deck, load, check level, EQs, filter, play.',x:'Rent an hour on club players at a practice studio. It takes the fear away for the price of a pizza.'}];
 /* everyday decisions, five sets of five: [what happens, [answers, the first is the usual one], why] */
@@ -301,5 +301,35 @@ const PATTERNS=[
 [[0,8],[0,6,12],[0,3,12],[0,10,12],[0,6,8]],
 [[0,2,4,6,8,12],[0,3,6,10,12,14],[0,2,4,8,10,12,14],[0,3,6,8,11,14],[0,4,6,8,12,13,14]],
 [[2,6,10,14],[4,6,12,14],[2,4,8,14],[3,6,11,14],[2,5,8,11,14]]];
-/* what he heard in his recording -> the lesson that fixes it */
-const HEARD=[['The kicks didn’t stay together','save'],['I needed ages to match the songs','match'],['It got muddy in the middle of a mix','bass'],['A mix came in at an odd moment','start'],['The volume jumped','gain'],['Two melodies fought each other','keys'],['A song ran out before I was ready','loop'],['I rushed the transitions','mix'],['My tricks didn’t land on the beat','roll'],['It all sounded the same','sweep'],['A song didn’t belong there','order']];
+/* what he heard in his recording -> the lesson that fixes it, and where in the drawing of a mix it is: row, place, word */
+const HEARD=[['The kicks didn’t stay together','save',1,13,'slipping'],['I needed ages to match the songs','match',1,8,'late'],['It got muddy in the middle of a mix','bass',0,15,'muddy'],['A mix came in at an odd moment','start',1,10,'odd start'],['The volume jumped','gain',1,18,'jump'],['Two melodies fought each other','keys',0,17,'clash'],['A song ran out before I was ready','loop',0,20,'ran out'],['I rushed the transitions','mix',0,12,'rushed'],['My tricks didn’t land on the beat','roll',0,5,'off the beat'],['It all sounded the same','sweep',1,24,'flat'],['A song didn’t belong there','order',1,28,'wrong song']];
+/* which part of the gear each question of “Your first club booth” is about */
+const CLUBPICS=[[['player','screen'],['player','cues'],['player','screen'],['mixer'],['player']],[['player','screen'],['player','play'],['player','tempo'],['player','cues'],['mixer','eq']],[['old','cues'],['player','tempo'],['player','jog'],['player','tempo'],['player','screen']],[['mixer','meter'],['mixer'],['mixer','cross'],['mixer','fader'],['mixer','master']],[['player','screen'],['player','play'],['player','jog'],['player','cue'],['player']]];
+/* What each exercise looks like when it's right, drawn by chart() in learn.js. n: how long. rows: [name, ...parts], a part being
+   w: song from, to, colour, height (and height at the end) | k: kicks from, to, every, 0 = not there but felt | g: nothing, and why.
+   marks: [row, where he presses, which key]. foot: words underneath. num: count to this number, over and over. */
+const PLANS={
+beat:q=>({n:16,num:4,rows:[['',...(q.mute?[['k',0,4,1],['k',4,8,1,0],['k',8,12,1],['k',12,16,1,0]]:[['k',0,16,1,q.at==='Break'?0:1]])]],marks:[...Array(16).keys()].filter(i=>!q.clap||i%2).map(i=>[0,i])}),
+one:q=>q.four?{n:12,num:4,rows:[['Bars',['w',0,4,'Groove'],['w',4,8,'Drop'],['w',8,12,'Vocal']]],marks:[[0,4],[0,8]]}:{n:16,num:4,rows:[['',['k',0,16,1,q.at==='Break'?0:1]]],marks:(q.n===1?[8]:[0,4,8,12]).map(x=>[0,x])},
+phrase:q=>({n:16,num:8,rows:[['Bars',['w',0,8,q.drop?'Build':q.quiet?'Verse':'Groove',.7],['w',8,16,q.drop?'Drop':q.quiet?'Vocal':'Break',q.drop?1:.6]]],marks:[[0,q.before?7:8]]}),
+parts:()=>({n:18,rows:[['',['w',0,4,'Intro',.6],['w',4,7,'Break',.4],['w',7,10,'Build',.4,.9],['w',10,14,'Drop',1],['w',14,18,'Outro',.6]]],foot:[[2,'Intro'],[5.5,'Break'],[8.5,'Build'],[12,'Drop'],[16,'Outro']]}),
+silence:q=>({n:q.bars+8,rows:[['Bars',['w',0,4,q.drop?'Build':'Groove'],['g',4,4+q.bars,q.busy?'another song here':`${q.bars} bars of silence`],['w',4+q.bars,q.bars+8,q.drop?'Drop':'Vocal']]],marks:[[0,4+q.bars,'press here']]}),
+speed:q=>q.cmp||q.much?{n:6,rows:[['First',['k',0,6,.5]],['Second',['k',0,6,.44]]],foot:[[3,'faster: the kicks are closer together']]}:{n:6,rows:[['90',['k',0,6,60/90]],['125',['k',0,6,60/125]],['174',['k',0,6,60/174]]],foot:[[3,'kicks in six seconds']]},
+ahead:q=>({n:17,rows:[['Song 1',['k',0,8,1],['k',9,17,1]],['Song 2',...(q.lock?[['k',0,8,1],['k',9.24,17,1]]:q.drift?[['k',0,8,.95],['k',9,17,1.06]]:[['k',-.24,7.7,1],['k',9.24,17,1]])]],foot:q.lock?[[3.5,'together'],[12.5,'apart']]:q.drift?[[3.5,'faster'],[12.5,'slower']]:[[3.5,'ahead: its kick comes first'],[12.5,'behind: its kick comes second']]}),
+match:q=>({n:17,rows:[[q.split?'Left ear':'Song 1',['k',0,8,1],['k',9,17,1]],[q.split?'Right ear':'Song 2',...(q.nudge?[['k',.3,8,1]]:[['k',0,8,1.13]]),['k',9,17,1]]],foot:[[3.5,q.nudge?'same speed, but apart':'the gap grows: wrong speed'],[12.5,'locked']]}),
+ear:q=>PLANS.match(q),
+save:()=>({n:20,rows:[['Song 1',['k',0,20,1]],['Song 2',['k',0,6,1],['k',6.12,7,1],['k',7.24,8,1],['k',8.36,9,1],['k',9.3,10,1],['k',10.15,11,1],['k',11,20,1]]],foot:[[2.5,'together'],[8,'it slips'],[14,'you caught it']]}),
+start:q=>q.early?{n:20,rows:[['Song 1',['w',0,12,'Build',.4,.9],['w',12,20,'Drop',1]],['Song 2',['w',4,12,'Build',.4,.9],['w',12,20,'Drop',1]]],marks:[[1,4,'space']],foot:[[12,'both drop']]}:{n:16,rows:[['Song 1',['w',q.lead?4:0,8,q.last?'Drop':'Groove'],['w',8,16,q.last?'Outro':'Drop',q.last?.5:.9]],['Song 2',['w',8,16,'Intro',.7]]],marks:[[1,8,'space']]},
+bands:()=>({n:16,rows:[['Highs',['w',0,16,'Outro',.35]],['Mids',['w',0,16,'Groove',.7]],['Lows',['k',0,16,1]]],foot:[[8,'highs: hats and air. Mids: voices and chords. Lows: kick and bass.']]}),
+bass:q=>{const n=q.n||1,E=8+(n-1)*4+4,o=[8,12,16].slice(0,n),big=i=>o.filter(x=>x<=i).length%2,seg=me=>[0,...o].map((a,j)=>['w',a,o[j]??E,'Drop',(big(a)===me)?1:.3]);return{n:E,rows:[['Bass 1',...seg(0)],['Bass 2',...seg(1)]],marks:o.flatMap((x,i)=>[[0,q.air&&!i?x-.5:x,'1',0],[1,x,q.air?'2':'1 + 2']]).filter(m=>q.air||m[2]!=='1')}},
+gain:()=>({n:16,rows:[['Song 1',['w',0,16,'',.55]],['Song 2',['w',0,8,'',1],['w',8,16,'',.55]]],foot:[[4,'too loud'],[12,'the same']]}),
+pads:()=>({n:10,rows:[['',['w',0,2,'Groove'],['w',2,4,'Drop',1],['w',4,6,'Intro',.6],['w',6,8,'Break',.5],['w',8,10,'Build']]],marks:[[0,2,'3'],[0,4,'1'],[0,6,'4'],[0,8,'2']]}),
+mix:q=>{const s=q.step||8,[,a,b]=q.steps||[0,s,2*s],n=b+10;return{n,rows:[['Song 1',['w',0,4+a,'Drop'],['w',4+a,4+b,'Outro',.4]],['Song 2',['w',4,4+a,'Intro',.4],['w',4+a,n,'Groove']]],marks:[[1,4,'space'],[1,4+a,'B'],[0,4+b,'X']]}},
+sweep:q=>{const b=q.bars||8,n=b+6;return q.open?{n,rows:[['Song 1',['w',0,2+b,'Groove']],['Song 2',['w',2,2+b,'Intro',.06,.9],['w',2+b,n,'Intro',.9]]],foot:[[2,'start opening'],[2+b,'fully open']]}:{n,rows:[['Song 1',['w',0,2,'Groove',.9],['w',2,2+b,'Groove',.9,.06]],['Song 2',['w',2+b,n,'Drop',1]]],foot:[[2,'start turning'],[2+b,'gone']]}},
+loop:q=>q.exit?{n:24,rows:[['',...[0,4,8,12].map(x=>['w',x,x+3.9,'Drop',.8]),['w',16,24,'Groove',.8]]],foot:[[2,'1'],[6,'2'],[10,'3'],[14,'4']],marks:[[0,16,'O']]}:{n:4+q.beats*4,rows:[['',['k',0,4,1],...[0,1,2,3].map(i=>['w',4+i*q.beats,4+(i+.96)*q.beats,'Drop',i?.45:.9])]],marks:[[0,4,'I'],[0,4+q.beats,'O']]},
+cuts:q=>{const st=1/(q.per||1),n=q.ramp?12:q.per===4?4:8,G=q.ramp?[0,1,2,3,4,4.5,5,5.5,6,6.5,7,7.5,...Array.from({length:16},(_,i)=>8+i/4)]:Array.from({length:Math.round(n/st)},(_,i)=>i*st+(q.off?.5:0));return{n,num:4,rows:[['Kick',['k',0,n,1]],['Your cuts',...G.map((x,i)=>['w',x,x+Math.min(st,(G[i+1]??x+st)-x)*.6,'Vocal',.9])]]}},
+roll:(q,steps)=>{const S=steps(q),b=-S[0][0],n=b+5,at=S.map(s=>1+b+s[0]),W=[];S.forEach(([x,l],i)=>{const e=at[i+1]??1+b;for(let y=at[i];y<e-.01;y+=l/4)W.push(['w',y,y+l/4*.92,'Build',.55+i*.1])});return{n,rows:[['',['w',0,1,'Groove'],...W,['w',1+b,n,'Drop',1]]],marks:[...at.map((x,i)=>[0,x,String(i+1)]),[0,1+b,'space']]}},
+drum:q=>{const P=PATTERNS[q.set][0];return{n:33,rows:[['',...P.map(x=>['w',x,x+.9,'',.9]),...P.map(x=>['w',17+x,17.9+x,'Drop',.9])]],foot:[[8,'you hear it'],[25,'you play it']]}},
+echo:q=>{const o=q.two?6:7,s=8+(q.gap?4:0);return{n:s+8,rows:[['Song 1',['w',0,o+(q.two?1:.8),'Groove'],...[0,1,2,3,4,5].map(i=>['w',8+i*.75,8.4+i*.75,'Groove',.7*.7**i])],['Song 2',['w',s,s+8,q.drop?'Drop':'Intro',q.drop?1:.7]]],marks:[[0,o,'E'],[1,s,'space']]}},
+drop:q=>{const O=q.at||[0],e=O.at(-1)+(O[1]||8),n=4+e,on=k=>O.map((x,i)=>i%2===k?['w',4+x,4+(O[i+1]??e),k?'Groove':'Drop',1]:null).filter(Boolean);return{n,rows:[['Song 1',['w',0,4,'Build',.4,.9],...on(1)],['Song 2',...on(0)]],marks:O.map((x,i)=>[i%2?0:1,4+x,O.length<4||i%2===0?'space':''])}},
+routine:(q,steps)=>{const r=PLANS.roll(q,steps),W=r.rows[0],end=W.pop()[1],n=r.n+(q.end?5:0),M=r.marks.pop();return{n,rows:[['Song 1',...W.slice(1)],['Song 2',['w',end,q.end?end+8:n,'Drop',1],...(q.end?[0,1].map(i=>['w',end+8+i*.5,end+8.3+i*.5,'Drop',.5-i*.25]):[])]],marks:[...r.marks,[1,M[1],'space'],...(q.end?[[1,end+8,'E']]:[])]}}};
