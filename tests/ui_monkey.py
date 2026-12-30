@@ -34,10 +34,12 @@ LOOK = r"""()=>{const out=[],seen={},W=innerWidth,H=innerHeight;
   const o=document.elementFromPoint(x,y);if(o&&o!==e&&!e.contains(o)&&!o.contains(e)&&!o.closest('.toast,.foot,.lhd'))out.push('covered: '+name(e)+' by '+name(o))}
  return[...new Set(out)]}"""
 
+PICK = """([top,want,x])=>{const L=[...[...document.querySelectorAll(top)].at(-1)?.querySelectorAll(want)||[]].filter(e=>e.checkVisibility({checkVisibilityCSS:true})&&!e.closest('[inert]'));return L[Math.floor(x*L.length)]||null}"""
+
 WATCH = r"""()=>{window.__n=0;const skip='#lt0,#ltr,#stime,#zp0,#zpt,#toast,[data-prog]';
  new MutationObserver(L=>{for(const m of L){const e=m.target.nodeType===1?m.target:m.target.parentElement;if(e&&!e.closest(skip))window.__n++}}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});
  new MutationObserver(()=>window.__n++).observe(document.getElementById('toast'),{childList:true});
- for(const k of['play','pause','seeking','scroll','focusin'])addEventListener(k,()=>window.__n++,true);
+ for(const k of['play','pause','seeking','scroll','focusin'])addEventListener(k,e=>{if(k!=='focusin'||e.target.tagName!=='BUTTON')window.__n++},true);/* the button taking the focus is no answer */
  const f=window.fetch;window.fetch=(u,o)=>{if(!String(u).includes('/api/note'))window.__n++;return f(u,o)};
  const c=AudioBufferSourceNode.prototype;for(const k of['start','stop']){const was=c[k];c[k]=function(...a){window.__n++;return was.apply(this,a)}}}"""
 
@@ -83,10 +85,9 @@ def main(url, steps, seed):
                             "drag": ".pad,.row,.lr,.zr,.mk,.dp button"}[kind]
                     if top.startswith("#learn"):
                         want = "#xlback"                     # Learn has a test of its own; coming and going is what counts here
-                    els = [e for e in g.locator(top).last.locator(want).element_handles() if e.is_visible() and e.evaluate("e=>!e.closest('[inert]')")]
-                    if not els:
+                    e, z = (g.evaluate_handle(PICK, [top, want, rnd.random()]).as_element() for _ in "ab")
+                    if not e:
                         continue
-                    e = rnd.choice(els)
                     label = e.evaluate("e=>(e.id?'#'+e.id+' ':'')+(e.className&&e.className.split?e.className.split(' ')[0]+' ':'')+(e.innerText||e.getAttribute('aria-label')||e.tagName).trim().split('\\n')[0].slice(0,28)")
                     if kind == "click" and label.startswith("mk "):
                         continue                             # two pads close together: their marks lie on each other
@@ -99,7 +100,7 @@ def main(url, steps, seed):
                         e.select_option(index=rnd.randrange(e.evaluate("e=>e.options.length")), timeout=1500)
                     elif kind == "drag":
                         e.scroll_into_view_if_needed(timeout=1500)
-                        q, z = e.bounding_box(), rnd.choice(els).bounding_box()
+                        q, z = e.bounding_box(), z.bounding_box()
                         if q and z:
                             g.mouse.move(q["x"] + q["width"] / 3, q["y"] + q["height"] / 2)
                             g.mouse.down()
@@ -110,9 +111,9 @@ def main(url, steps, seed):
                         idle = e.evaluate("e=>e.tagName==='BUTTON'&&!e.matches('[aria-pressed=true],.on,.sel,.is')")
                         e.click(timeout=1500, click_count=2 if rnd.random() < .1 else 1)
                         g.wait_for_timeout(120)
-                        if idle and g.evaluate("window.__n") <= was + 1:         # the focus moving is not an answer
+                        if idle and g.evaluate("window.__n") == was:
                             g.wait_for_timeout(700)
-                            if g.evaluate("window.__n") <= was + 1:
+                            if g.evaluate("window.__n") == was:
                                 note("does nothing: " + label)
                 g.wait_for_timeout(rnd.choice([60, 250, 500]))
                 for x in g.evaluate(LOOK):
