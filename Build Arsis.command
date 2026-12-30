@@ -48,6 +48,9 @@ case "$MIN" in 14*|13*|12*|11*|"") ;; *) echo "The audio converter needs macOS $
 
 echo "4/5  App"
 cp -R arsis LICENSES.md "$E/app/"
+# nothing in the app needs to know whose Mac made it
+find "$E/python/bin" -type f ! -name 'python*' -delete
+{ LC_ALL=C grep -rlI "$DIR" "$E" || true; } | while IFS= read -r f; do LC_ALL=C sed -i '' -e "s|$APP|/Arsis.app|g" -e "s|$DIR/build/python|/python|g" -e "s|$DIR|/Arsis|g" "$f"; done
 "$PY" -m compileall -q -f -s "$E" -p "" --invalidation-mode unchecked-hash "$E/app" "$E/python/lib/python3.12" >/dev/null || true    # a quick start
 cp mac/AppIcon.icns "$E/CREDITS.txt" "$R/"
 swiftc -O mac/main.swift -o "$APP/Contents/MacOS/$APP_NAME" -target arm64-apple-macos14.0 -framework Cocoa -framework WebKit
