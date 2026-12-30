@@ -910,8 +910,14 @@ def others(w: Wish, seq: list[Song], i: int, n: int = 6) -> list[dict]:
     return out
 
 
+def drop_at(s: Song) -> float:
+    """Where to start to hear what the song is about."""
+    return round(next((x["start"] for x in s.parts if x["label"] == "Drop"), s.length * .4), 2)
+
+
 def brief(s: Song) -> dict:
-    return {"path": s.path, "title": s.title, "artist": s.artist, "bpm": round(s.bpm, 1), "key": s.key, "energy": s.energy, "heard": s.heard, "genre": s.genre, "ear": _name(s.ear) if s.ear else ""}
+    return {"path": s.path, "title": s.title, "artist": s.artist, "bpm": round(s.bpm, 1), "key": s.key, "energy": s.energy, "heard": s.heard, "genre": s.genre, "ear": _name(s.ear) if s.ear else "",
+            "length": round(s.length, 1), "drop": drop_at(s)}
 
 
 def check(w: Wish, seq: list[Song]) -> dict:

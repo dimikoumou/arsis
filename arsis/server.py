@@ -738,7 +738,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200 if ok else 409, {"started": ok})
             if u.path in ("/api/set/build", "/api/set/check", "/api/set/others"):
                 try:
-                    return self._send(200, {"build": sets.build, "check": sets.check, "others": sets.others}[u.path[9:]](d, set_songs(d.get("stars"))))
+                    r = {"build": sets.build, "check": sets.check, "others": sets.others}[u.path[9:]](d, set_songs(d.get("stars")))
+                    for x in [*r.get("rows", []), *r.get("others", [])]:
+                        x["audio"] = "/audio/" + _token(x["path"])
+                    return self._send(200, r)
                 except ValueError as e:
                     return self._send(200, {"error": str(e)})
             if u.path in ("/api/set/choices", "/api/set/fit"):

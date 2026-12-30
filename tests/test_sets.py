@@ -297,3 +297,11 @@ def test_a_few_downloaded_tags_do_not_count(tmp_path, monkeypatch):
     assert [p for p, g in sets.lists.chosen().items() if g] == [L[1].path] and len(r["songs"]) == len({x["id"] for x in r["songs"]}) == 12
     with pytest.raises(ValueError):
         sets.sort_songs({"id": "/not/mine", "genre": "House"}, lambda: L)
+
+
+def test_a_set_can_be_heard(songs=None):
+    """Every row says how long the song is and where its drop starts, so the page can play it."""
+    from arsis import setlist
+    s = setlist.Song("/a.mp3", "A", length=200.0, parts=[{"label": "Intro", "start": 0}, {"label": "Drop", "start": 61.5}])
+    assert setlist.brief(s)["length"] == 200.0 and setlist.brief(s)["drop"] == 61.5
+    assert setlist.brief(setlist.Song("/b.mp3", "B", length=200.0))["drop"] == 80.0
