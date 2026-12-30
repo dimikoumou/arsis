@@ -12,7 +12,7 @@ import librosa
 import numpy as np
 import scipy.ndimage
 
-from . import gridfix
+from . import gridfix, presets
 from .presets import NEVER, Candidate, pick, slot_pick, vocal_style
 
 SR = 22050
@@ -57,7 +57,12 @@ class Cue:
     label: str
     hot: int | None            # 0..7 = pad A..H, None = memory cue only
     end: float | None = None   # set = a loop (memory loop if hot is None)
-    conf: float | None = None  # confidence 0..1 (boundary strength at a section start)
+    conf: float | None = None  # confidence 0..1 (boundary strength at a section start); None on a pad = he put it there
+    was: float | None = None   # where it was before a habit moved it
+
+    @property
+    def heard(self) -> float:
+        return self.time if self.was is None else self.was
 
 
 @dataclass
@@ -554,7 +559,7 @@ def hot_cues(cands: list[Candidate], pads=range(8), taken=(), bar_period: float 
     """The picked candidates (presets.pick) on the free pads, left to right through the track."""
     cands = [dataclasses.replace(c) for c in cands]
     if spec and spec.get("layout"):                       # Feedback round 4: fixed slots
-        return [Cue(time=round(c.time, 3), name=c.name, label=c.label, hot=pad, conf=c.conf, end=c.end)
+        return [Cue(time=round(c.time, 3), name=c.name, label=c.label, hot=pad, conf=c.conf, end=c.end, was=c.was)
                 for pad, c in slot_pick(cands, spec, pads, taken, bar_period or 0.0)]
     n_free = len(set(pads))
     pads = [p for p in sorted(pads) if p not in NEVER]   # pads 6 / 7 are never ours, in any preset
@@ -610,6 +615,17 @@ def clear_of(cues: list, times) -> list:
     return [c for c in cues if c.hot is not None or not any(abs(c.time - t) <= 0.05 for t in times)]
 
 
+def careful(a: Analysis) -> None:
+    """He said: rather empty than a guess. The Drop pads the app isn't sure of go; the ones he set himself stay."""
+    k = a.confidence
+    if presets.SURE_ONLY and not getattr(presets.PLAIN, "on", False):
+        shaky = k.get("shaky_drops") or []
+        a.cues = [c for c in a.cues if not (c.hot is not None and c.label == "Drop" and c.conf is not None
+                                            and (k.get("drop_guess") or round(c.heard, 3) in shaky))]
+        if any(c.hot is not None for c in a.cues) and "labels_stable" in k:
+            k["labels_stable"] = True
+
+
 def cue_again(a: Analysis, pads, taken, user_memory: int, spec, memory_at=()) -> None:
     """Other pads, a new layout or new cues of the user's own on a track that was analysed before: the
     points are all saved, so nothing has to be listened to again."""
@@ -624,7 +640,7 @@ def cue_again(a: Analysis, pads, taken, user_memory: int, spec, memory_at=()) ->
     a.cues = cap_memory(hot_cues(a.candidates, pads, taken, bar, spec) + clear_of(mem, memory_at), a.sections, MEMORY_MAX - user_memory)
     shaky = a.confidence.get("shaky_drops", [])
     if "shaky_drops" in a.confidence and a.backend.endswith("rules-labels"):
-        a.confidence["labels_stable"] = not any(c.time in shaky for c in a.cues if c.hot is not None and c.label == "Drop")
+        a.confidence["labels_stable"] = not any(round(c.heard, 3) in shaky and c.conf is not None for c in a.cues if c.hot is not None and c.label == "Drop")
 
 
 def mix_out_bar(sections: list[Section], bar_db: np.ndarray, first_bar: int = 0):
@@ -954,7 +970,7 @@ def analyze(path: str, grid: Grid | None = None, w: float = 3.0, beta: float = 1
         at = {round(t_of(b_), 3): b_ for b_ in bounds}
         shaky = [round(c.time, 3) for c in cands if c.type == "Drop"
                  and not all(any(abs(at.get(round(c.time, 3), -9) - x) <= 1 for x in o) for o in others)]
-        label_stable = not any(c.time in shaky for c in cues if c.hot is not None and c.label == "Drop")
+        label_stable = not any(round(c.heard, 3) in shaky and c.conf is not None for c in cues if c.hot is not None and c.label == "Drop")
 
     cues = cap_memory(clear_of(cues, memory_at), cue_secs, MEMORY_MAX - user_memory)
 

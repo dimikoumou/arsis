@@ -32,6 +32,22 @@ def load(path, default):
         raise RuntimeError(f"{path} is damaged: restore the newest copy from the backups folder") from e
 
 
+_OWNERS: dict = {}
+
+
+def _owner(f: str) -> str:
+    """Whose result this file holds, read once per change ("" = nobody's)."""
+    try:
+        s = os.stat(f)
+    except OSError:
+        return ""
+    k = (s.st_mtime_ns, s.st_size)
+    if (_OWNERS.get(f) or (0,))[0] != k:
+        js = load(f, None)
+        _OWNERS[f] = (k, norm_path(js["path"]) if isinstance(js, dict) and js.get("path") else "")
+    return _OWNERS[f][1]
+
+
 def dump(obj, path):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -59,6 +75,7 @@ class History:
     """Per-track memory in out_dir, loaded once per use. sync() makes it follow moved files."""
 
     def __init__(self, out_dir: str):
+        self._stems = ({}, set())
         self.out = out_dir
         p = lambda n: os.path.join(out_dir, n)
         self.ids = load(p("ids.json"), {})                 # path -> {"id", "size", "mtime"}; gone files stay
@@ -171,11 +188,14 @@ class History:
         if path in self.pages:
             return self.pages[path]
         stem = os.path.splitext(os.path.basename(path))[0]
-        js = load(os.path.join(self.out, stem + ".json"), None)
-        owner = norm_path(js["path"]) if isinstance(js, dict) and js.get("path") else path
-        if stem in self.pages.values() or (owner != path and os.path.exists(owner)):
+        owner = _owner(os.path.join(self.out, stem + ".json")) or path
+        if len(self._stems[0]) != len(self.pages):
+            self._stems = (dict(self.pages), set(self.pages.values()))
+        if stem in self._stems[1] or (owner != path and os.path.exists(owner)):
             stem += "-" + hashlib.sha1(path.encode()).hexdigest()[:6]
         self.pages[path] = stem
+        self._stems[0][path] = stem
+        self._stems[1].add(stem)
         return stem
 
 

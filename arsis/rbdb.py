@@ -18,6 +18,7 @@ import struct
 import sys
 import threading
 import time
+import unicodedata
 import urllib.parse
 import xml.etree.ElementTree as ET
 
@@ -241,11 +242,19 @@ def touched(path: str) -> tuple:
 
 # ---------------------------------------------------------------- into the app's format
 
-def _rows(c, sql) -> list:
-    try:
-        return c.execute(sql).fetchall()
-    except sqlite3.OperationalError:                       # a table this version doesn't have
-        return []
+NEEDS = {"djmdCue": ("ID", "ContentID", "InMsec", "OutMsec", "Kind", "Comment", "rb_local_deleted"),
+         "djmdContent": ("ID", "FolderPath", "Title", "AnalysisDataPath", "rb_local_deleted")}
+
+
+def _check(c) -> set:
+    """The tables there are. A library whose cues we can't be sure to understand is not read at all: "no cues" would
+    be taken for free pads."""
+    have = {r[0] for r in c.execute("select name from sqlite_master where type = 'table'")}
+    for t, cols in NEEDS.items():
+        got = {r[1] for r in c.execute(f"pragma table_info({t})")} if t in have else set()
+        if not set(cols) <= got:
+            raise Unreadable("this version of rekordbox stores its cues differently")
+    return have
 
 
 def _n(x) -> int:
@@ -263,14 +272,81 @@ def _location(p: str) -> str:
     return "file://localhost" + ("" if p.startswith("/") else "/") + urllib.parse.quote(p, safe=_SAFE)
 
 
+def _path(location: str) -> str:
+    return unicodedata.normalize("NFC", urllib.parse.unquote(re.sub(r"^file://(localhost)?", "", location)))
+
+
+def _alike(a: list[dict], b: list[dict]) -> bool:
+    """The same cues or tempo lines, give or take the rounding and the colours."""
+    def key(x):
+        return x.get("Num"), x.get("Name"), x.get("Type"), x.get("Battito")
+    near = lambda x, y, k, d: (k in x) == (k in y) and (k not in x or abs(float(x[k]) - float(y[k])) <= d)
+    return len(a) == len(b) and all(key(x) == key(y) and near(x, y, "Start", .0021) and near(x, y, "End", .0021) and near(x, y, "Inizio", .0021)
+                                    and near(x, y, "Bpm", .011) for x, y in zip(a, b))
+
+
+def adopt(export: str, out: str) -> int:
+    """He used an export until now. Where the library says the same, keep the export's exact numbers, so that songs he finished
+    don't look changed. Returns how many songs that is."""
+    def read(f):
+        d = {}
+        for t in ET.parse(f).getroot().iter("TRACK"):
+            if t.get("Location"):
+                d[_path(t.get("Location"))] = [[dict(x.attrib) for x in t.findall(k)] for k in ("TEMPO", "POSITION_MARK")]
+        return d
+    order = lambda L: sorted(L, key=lambda x: (int(x.get("Num", -1)), float(x.get("Start", x.get("Inizio", 0)))))
+    old, now, keep = read(export), read(out), _kept(out)
+    for p, (tempos, marks) in now.items():
+        if p in old:
+            k = {}
+            if tempos and tempos != old[p][0] and _alike(tempos, old[p][0]):
+                k["tempos"] = [tempos, old[p][0]]
+            if marks and marks != old[p][1] and _alike(order(marks), order(old[p][1])):
+                k["marks"] = [marks, old[p][1]]
+            if k:
+                keep["songs"][p] = k
+    _keep(out, keep)
+    return len(keep["songs"])
+
+
+def _kept(out: str) -> dict:
+    try:
+        with open(out + ".kept.json", encoding="utf-8") as f:
+            d = json.load(f)
+        return {"songs": dict(d["songs"]), "colours": dict(d["colours"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"songs": {}, "colours": {}}
+
+
+def _keep(out: str, d: dict) -> None:
+    with open(out + ".kept.json.tmp", "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    os.replace(out + ".kept.json.tmp", out + ".kept.json")
+
+
+def more_pads(out: str) -> dict:
+    """{path: how many} for songs with hot cues on the second bank (I to P). They can't go through the file, so an import could
+    remove them: the app leaves such songs out."""
+    try:
+        with open(out + ".more.json", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
 def to_xml(path: str, out: str) -> dict:
-    """Write what is in the library now to `out`. Returns {"tracks", "cues", "playlists", "no_grid"}."""
+    """Write what is in the library now to `out`. Returns {"tracks", "cues", "playlists", "no_grid", "more"}."""
     c, share = _open(path), os.path.join(os.path.dirname(path), "share")
     alive = "coalesce(rb_local_deleted, 0) = 0"
-    name = {t: {r["ID"]: _text(r[col]) for r in _rows(c, f"select ID, {col} from {t}")}
+    c.text_factory = lambda b: b.decode("utf-8", "replace")      # one odd letter must not hide the rest
+    have = _check(c)
+    _rows = lambda c, sql, t: c.execute(sql).fetchall() if t in have else []
+    keep, more = _kept(out), {}
+    colours = dict(keep["colours"])
+    name = {t: {r["ID"]: _text(r[col]) for r in _rows(c, f"select ID, {col} from {t}", t)}
             for t, col in (("djmdArtist", "Name"), ("djmdAlbum", "Name"), ("djmdGenre", "Name"), ("djmdLabel", "Name"), ("djmdKey", "ScaleName"))}
     cues: dict[str, list] = {}
-    for r in _rows(c, f"select * from djmdCue where {alive} order by InMsec"):
+    for r in _rows(c, f"select * from djmdCue where {alive} order by InMsec", "djmdCue"):
         cues.setdefault(str(r["ContentID"]), []).append(r)
     root = ET.Element("DJ_PLAYLISTS", Version="1.0.0")
     ET.SubElement(root, "PRODUCT", Name="rekordbox", Version="library", Company="AlphaTheta")
@@ -302,30 +378,39 @@ def to_xml(path: str, out: str) -> dict:
                     colour = _pad_colours(ext)
         except (OSError, struct.error):
             pass
-        for x in tempos:
+        was = keep["songs"].get(_path(a["Location"]), {})
+        for x in (was["tempos"][1] if "tempos" in was and was["tempos"][0] == tempos else tempos):
             ET.SubElement(t, "TEMPO", x)
+        marks = []
         said["no_grid"] += not tempos
         for q in sorted(mine, key=lambda q: PADS.get(_n(q["Kind"]), 99)):
             k = _n(q["Kind"])
             if k and k not in PADS:
+                if k > 9:
+                    more[_path(a["Location"])] = more.get(_path(a["Location"]), 0) + 1
                 continue
             m = {"Name": _text(q["Comment"]), "Type": "0", "Start": f"{_n(q['InMsec']) / 1000:.3f}"}
             if _n(q["OutMsec"]) > _n(q["InMsec"]):
                 m.update(Type="4", End=f"{_n(q['OutMsec']) / 1000:.3f}")
             m["Num"] = str(PADS[k]) if k else "-1"
-            if k and (rgb := colour.get((PADS[k], _n(q["InMsec"])))):
-                m.update(zip(("Red", "Green", "Blue"), map(str, rgb)))
-            ET.SubElement(t, "POSITION_MARK", m)
+            if k:                                          # a colour that can't be read this once is still the colour
+                at = f"{q['ID']} {k} {_n(q['InMsec'])}"
+                if rgb := colour.get((PADS[k], _n(q["InMsec"]))) or colours.get(at):
+                    colours[at] = list(rgb)
+                    m.update(zip(("Red", "Green", "Blue"), map(str, rgb)))
+            marks.append(m)
             said["cues"] += 1
+        for m in (was["marks"][1] if "marks" in was and was["marks"][0] == marks else marks):
+            ET.SubElement(t, "POSITION_MARK", m)
         ids.add(str(g("ID")))
         said["tracks"] += 1
     coll.set("Entries", str(said["tracks"]))
     kids: dict[str, list] = {}
-    for r in _rows(c, f"select * from djmdPlaylist where {alive} order by Seq"):
+    for r in _rows(c, f"select * from djmdPlaylist where {alive} order by Seq", "djmdPlaylist"):
         if _n(r["Attribute"]) in (0, 1):                   # lists and folders; not the smart ones, their songs aren't stored
             kids.setdefault(str(r["ParentID"]), []).append(r)
     songs: dict[str, list] = {}
-    for r in _rows(c, f"select PlaylistID, ContentID from djmdSongPlaylist where {alive} order by TrackNo"):
+    for r in _rows(c, f"select PlaylistID, ContentID from djmdSongPlaylist where {alive} order by TrackNo", "djmdSongPlaylist"):
         if str(r["ContentID"]) in ids:
             songs.setdefault(str(r["PlaylistID"]), []).append(str(r["ContentID"]))
 
@@ -346,7 +431,13 @@ def to_xml(path: str, out: str) -> dict:
     ET.indent(root)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     ET.ElementTree(root).write(out + ".tmp", encoding="UTF-8", xml_declaration=True)
+    with open(out + ".more.json.tmp", "w", encoding="utf-8") as f:
+        json.dump(more, f)
+    os.replace(out + ".more.json.tmp", out + ".more.json")       # before the library: never a moment without it
+    if colours != keep["colours"]:
+        _keep(out, {**keep, "colours": colours})
     os.replace(out + ".tmp", out)
+    said["more"] = len(more)
     return said
 
 
@@ -355,17 +446,30 @@ _SEEN: dict = {}
 
 def refresh(out: str, force: bool = False) -> bool:
     """Bring `out` up to date if rekordbox changed anything since. True: it was written again."""
-    path = library()
-    if not path:
-        raise Unreadable("rekordbox's library isn't on this Mac")
-    with _LOCK:
-        now = (path, touched(path))
-        if not force and os.path.exists(out) and _SEEN.get(out) == now:
-            return False
-        said = to_xml(path, out)
-        _SEEN[out] = now
-        _SEEN["said"] = said
-        return True
+    try:
+        path = library()
+        if not path:
+            raise Unreadable("rekordbox's library isn't on this Mac")
+        with _LOCK:
+            now = (path, touched(path))
+            _SEEN["trouble"] = ""
+            if not force and os.path.exists(out) and _SEEN.get(out) == now:
+                return False
+            try:
+                said = to_xml(path, out)
+            except sqlite3.Error as e:
+                raise Unreadable("this library looks different from the ones Arsis knows") from e
+            _SEEN[out] = now
+            _SEEN["said"] = said
+            return True
+    except (Unreadable, OSError) as e:
+        _SEEN["trouble"] = str(e) or "unknown"
+        raise
+
+
+def trouble() -> str:
+    """Why the last look at the library failed; "" = it went well."""
+    return _SEEN.get("trouble", "")
 
 
 def said() -> dict:

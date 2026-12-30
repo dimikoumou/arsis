@@ -16,6 +16,7 @@ never depend on a spec.
 from __future__ import annotations
 
 import dataclasses
+import threading
 from dataclasses import dataclass
 
 TYPES = ["Intro", "Mix in", "Groove", "Verse", "Build", "Drop", "Break", "Outro", "Mix out",
@@ -38,6 +39,7 @@ ROLES = ["Intro", "Drop 1", "Drop 2", "Drop 3", "Build 1", "Build 2", "Break 1",
 DEFAULT_PADS = ["Intro", "Best", "Best", "Drop 1", "Outro", "Free", "Free", "Drop 2"]
 PADS = list(DEFAULT_PADS)     # the user's layout; config.load sets it
 HABITS: dict[str, float] = {}  # {"Drop 1": -1.0}: he always wants this pad a bar earlier (habits.py); config.load sets it
+PLAIN = threading.local()      # PLAIN.on: this thread wants the pads without habits and care (to see what he changes)
 SURE_ONLY = False             # leave a pad empty when the app isn't sure about it
 WEAK = 0.35                   # a boundary weaker than this is one to check
 LABELS = ("Intro", "Groove", "Break", "Build", "Drop", "Verse", "Vocal", "Outro")        # colours a cue can have
@@ -69,6 +71,7 @@ class Candidate:
     conf: float | None = None
     ok: bool = True           # False: only when ticked for this track (tiny outro, a break that keeps its kick)
     first: bool = False       # the track's first section
+    was: float | None = None  # where it was before a habit moved it
 
 
 def clean_pads(pads) -> list[str] | None:
@@ -215,7 +218,7 @@ def pick(cands: list[Candidate], spec: dict | None, n_pads: int, taken, bar: flo
 def slot_pick(cands: list[Candidate], spec: dict, free, taken, bar: float) -> list[tuple[int, Candidate]]:
     """[(pad, candidate)] for a layout: every pad has a role (ROLES). free: the pads the user has not used.
     An empty slot stays empty; a pad holding the user's own cue is his (ours is not moved elsewhere)."""
-    slots = clean_pads(spec.get("slots")) or DEFAULT_PADS
+    slots, plain = clean_pads(spec.get("slots")) or DEFAULT_PADS, getattr(PLAIN, "on", False)
     free = set(free)
     by_t = lambda xs: sorted(xs, key=lambda c: c.time)
     mine = lambda c: any(abs(c.time - t) <= SAME + (bar if c.first else 0.0) for t in taken)
@@ -237,15 +240,15 @@ def slot_pick(cands: list[Candidate], spec: dict, free, taken, bar: float) -> li
     out: list[tuple[int, Candidate]] = []
 
     def put(pad, c):                       # the slot of a point the user already marked stays empty
-        if SURE_ONLY and c is not None and c.conf is not None and c.conf < WEAK and c.label in ("Drop", "Build", "Break"):
+        if SURE_ONLY and not plain and c is not None and c.conf is not None and c.conf < WEAK and c.label in ("Drop", "Build", "Break"):
             return
         if c is not None and pad in free and not mine(c):
             out.append((pad, c))
-    end = max((c.time for c in real), default=0.0)
+    end, habits = max((c.time for c in real), default=0.0), {} if plain else HABITS
     for pad, role in enumerate(slots):
         c = point.get(role)
-        if c is not None and HABITS.get(role) and bar and 0 <= c.time + HABITS[role] * bar <= end + FAR_END * bar:
-            c = dataclasses.replace(c, time=c.time + HABITS[role] * bar, first=False)
+        if c is not None and habits.get(role) and bar and 0 <= c.time + habits[role] * bar <= end + FAR_END * bar:
+            c = dataclasses.replace(c, time=c.time + habits[role] * bar, first=False, was=c.time)
         put(pad, c)
     fixed = [c for pad, c in out]
 

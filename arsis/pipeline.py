@@ -46,10 +46,11 @@ def refused(path: str, duration: float | None, rb, reason: str) -> Analysis:
 
 def again(a: Analysis, rb, spec: dict | None) -> Analysis:
     """Cue an analysed track again from its saved points (another layout, other picks, new cues of yours)."""
-    from .analysis import cue_again
+    from .analysis import careful, cue_again
     from .key import camelot_of
     cue_again(a, [p for p in range(8) if p not in rb.user_pads], rb.user_hot_times, rb.user_memory, spec,
               rb.user_memory_times)
+    careful(a)
     if rb.tonality:
         a.key, a.camelot = rb.tonality, camelot_of(rb.tonality)
     a.flags = [f for f in a.flags if not f.startswith(safety.PAD_FLAGS)] + safety.pad_flags(a, rb)
@@ -78,6 +79,8 @@ def process(path: str, rb, opt: Options, spec: dict | None = None) -> Analysis:
     if rb is not None and rb.tonality:        # rekordbox's key is the one written: show the same
         from .key import camelot_of
         a.key, a.camelot = rb.tonality, camelot_of(rb.tonality)
+    from .analysis import careful
+    careful(a)
     reason, flags = safety.assess(a, rb)
     if reason:
         a.refused, a.cues, a.flags = reason, [], [reason]

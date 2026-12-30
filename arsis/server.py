@@ -172,11 +172,14 @@ def candidates_of(js: dict) -> list[dict]:
 
 def doubt(c: dict, js: dict) -> str:
     """Why the app isn't sure about this cue, in words; "" = sure."""
+    if c.get("conf") is None:                   # he put it there himself
+        return ""
     k = js.get("confidence") or {}
     if c.get("label") == "Drop" and c.get("hot", c.get("pad")) is not None:
         if k.get("drop_guess"):
             return "The beat never stops in this song, so this drop is a guess."
-        if k.get("labels_stable") is False:
+        at = c.get("was") if c.get("was") is not None else c.get("time", c.get("t"))
+        if round(at or 0, 3) in (k.get("shaky_drops") or []) if "shaky_drops" in k else k.get("labels_stable") is False:
             return "This could be the drop or a build. Have a listen."
     if c.get("label") in ("Drop", "Build", "Break") and c.get("conf") is not None and c["conf"] < presets.WEAK:
         return "The change here is subtle. Have a listen."
@@ -186,9 +189,7 @@ def doubt(c: dict, js: dict) -> str:
 def his_changes(xml, rb_tracks) -> list[dict]:
     """What he did with the pads the app chose, song by song (for habits.look)."""
     h, out = workflow.open_history(workflow.OUT), []
-    was, was_sure = dict(presets.HABITS), presets.SURE_ONLY
-    presets.HABITS.clear()
-    presets.SURE_ONLY = False
+    presets.PLAIN.on = True                     # for this thread only: a run going on keeps his habits
     try:
         for p, rb in rb_tracks.items():
             mine = ((h.settings.get(p) or {}).get("cues") or {})
@@ -201,19 +202,22 @@ def his_changes(xml, rb_tracks) -> list[dict]:
             if not mine.get("place") and not hand:
                 continue
             js = workflow._load(os.path.join(workflow.OUT, h.page(p) + ".json"), None) or {}
-            if norm_path(js.get("path") or "/") != p or not js.get("grid", {}).get("bpm"):
+            if norm_path(js.get("path") or "/") != p or not (js.get("grid") or {}).get("bpm"):
                 continue
             view = dataclasses.replace(rb, marks=[m for m in rb.marks if int(m.get("Num", "-1")) not in hand])
             auto = live_pads(js, view, None)
             if auto is None:
                 continue
             a = {c["pad"]: (c["t"], c["label"]) for c in auto}
-            his = {k: (t, a[k][1]) for k, t in hand.items() if k in a}
-            his.update({int(k): (v["t"], v["label"]) for k, v in presets.clean_place(mine.get("place")).items() if v})
-            out.append({"song": p, "bar": 240 / js["grid"]["bpm"], "auto": a, "his": his})
+            bar = 240 / js["grid"]["bpm"]
+            named = ["Build 1", "Build 2", "Break 1", "Break 2"]
+            which = {named[k]: c.time for k, c in presets.slot_pick(workflow._from_json(js).candidates, {"slots": named + ["Free"] * 4}, range(8), (), bar)}
+            role = lambda t: next((r for r, u in which.items() if abs(u - t) < .03), "")
+            his = {k: (t, a[k][1], role(t)) for k, t in hand.items() if k in a}
+            his.update({int(k): (v["t"], v["label"], role(v["t"])) for k, v in presets.clean_place(mine.get("place")).items() if v})
+            out.append({"song": p, "bar": bar, "auto": a, "his": his})
     finally:
-        presets.HABITS.update(was)
-        presets.SURE_ONLY = was_sure
+        presets.PLAIN.on = False
     return out
 
 
@@ -267,6 +271,8 @@ def save_you(d: dict) -> dict:
             you[k] = d[k]
     if d.get("done"):
         you["done"] = True
+    if "in3d" in d:
+        you["in3d"] = bool(d["in3d"])
     if you:
         cfg["you"] = you
     if "sure_only" in d:
@@ -290,7 +296,7 @@ def learn_json() -> dict:
         for p, rb in _rb_tracks_cached(xml).items():
             if not workflow.within(p, roots) or not os.path.exists(p):
                 continue
-            js = workflow._load(os.path.join(workflow.OUT, h.page(p) + ".json"), None)
+            js = _brief(os.path.join(workflow.OUT, h.page(p) + ".json"))
             if not js or js.get("refused") or norm_path(js.get("path") or "/") != p or not js.get("sections"):
                 continue
             S, g = js["sections"], js["grid"]
@@ -325,6 +331,38 @@ def learnt(d: dict) -> dict:
     return {"done": done}
 
 
+_BRIEF: dict = {}
+_KEEP = ("path", "refused", "flags", "sections", "cues", "confidence", "heard", "vocals", "duration", "grid")
+
+
+def _brief(f: str):
+    """What the lists need of a saved song, read once per change: thousands of these files are looked at every time."""
+    try:
+        s = os.stat(f)
+    except OSError:
+        return None
+    k = (s.st_mtime_ns, s.st_size)
+    if (_BRIEF.get(f) or (0,))[0] != k:
+        js = workflow._load(f, None)
+        b = {x: js[x] for x in _KEEP if x in js} if js else None
+        if b:
+            b["memory_all"] = bool(js.get("memory_all"))
+            b["cues"] = [c for c in b.get("cues", []) if c.get("hot") is not None]
+        _BRIEF[f] = (k, b, {})
+    return _BRIEF[f][1]
+
+
+def _pads_cached(f: str, rb, mine):
+    if not _brief(f):
+        return None
+    k = json.dumps([workflow._marks_hash(rb), rb.tonality, mine, presets.PADS, sorted(presets.HABITS.items()), presets.SURE_ONLY], sort_keys=True, default=str)
+    got = _BRIEF[f][2]
+    if k not in got:
+        got.clear()
+        got[k] = live_pads(workflow._load(f, None) or {}, rb, mine)
+    return got[k]
+
+
 def track_rows(cfg, xml, rb_tracks):
     roots = [norm_path(r) for r in config.library_folders(cfg)]
     files = sorted({norm_path(p) for p in _collect(roots) if p.lower().endswith(AUDIO)})
@@ -341,11 +379,12 @@ def track_rows(cfg, xml, rb_tracks):
         if n:
             moved[n] = o
     own = config.user_presets(cfg)
+    more = rbdb.more_pads(xml) if workflow.is_live(xml) else {}
     rows = []
     for p in files:
         rb = rb_tracks.get(p)
         page = hist.page(p)
-        js = workflow._load(os.path.join(workflow.OUT, page + ".json"), None)
+        js = _brief(os.path.join(workflow.OUT, page + ".json"))
         if js and norm_path(js.get("path", "")) != p:
             js = None
         st = state.get(p)
@@ -358,6 +397,8 @@ def track_rows(cfg, xml, rb_tracks):
         if rb is None and p in moved:
             status, why = "moved", f"moved from {os.path.relpath(moved[p], roots[0])}: relocate it in rekordbox " \
                                    "(File > Display All Missing Files > Relocate), then export again"
+        elif p in more:
+            status, why = "refused", workflow.MORE
         elif rb is None:
             status, why = ("inbox", "in the inbox: press Sort, then add it to rekordbox") if inbox else \
                 ("absent", "not in rekordbox yet (add it, let rekordbox analyse, export again)")
@@ -378,7 +419,7 @@ def track_rows(cfg, xml, rb_tracks):
         secs = [{"l": s["label"], "b": s["end_bar"] - s["start_bar"]} for s in (js or {}).get("sections", [])]
         pads = [{"p": "ABCDEFGH"[c["hot"]], "n": c["name"], "l": c["label"], **({"w": w} if (w := doubt(c, js)) else {})}
                 for c in (js or {}).get("cues", []) if c.get("hot") is not None]
-        if status == "changed" and js and (now := live_pads(js, rb, mine.get("cues"))) is not None:
+        if status == "changed" and js and (now := _pads_cached(os.path.join(workflow.OUT, page + ".json"), rb, mine.get("cues"))) is not None:
             pads = [{"p": "ABCDEFGH"[c["pad"]], "n": c["name"], "l": c["label"], **({"w": w} if (w := doubt(c, js)) else {})} for c in now]
         tag = (rb.attrs.get("Genre", "") if rb else "").strip()
         k = hist.ids.get(p, {}).get("id")
@@ -434,7 +475,7 @@ def live_pads(js: dict, rb, mine) -> list | None:
     if not js.get("sections") or not js.get("memory_all") or js.get("refused") or rb is None:
         return None
     a = again(workflow._from_json(json.loads(json.dumps(js))), rb, presets.resolve(None, mine))
-    return [{"pad": c.hot, "t": c.time, "name": c.name, "label": c.label, "conf": c.conf} for c in a.cues if c.hot is not None]
+    return [{"pad": c.hot, "t": c.time, "name": c.name, "label": c.label, "conf": c.conf, "was": c.was} for c in a.cues if c.hot is not None]
 
 
 def pads_now(js: dict, rb, mine) -> dict:
@@ -688,6 +729,13 @@ def connect(xml: str, folders: list[str] | None = None) -> dict:
     p = norm_path(workflow.LIVE if xml == "live" else xml)
     if workflow.is_live(p):
         rbdb.refresh(p)
+        old = workflow._load(workflow.PREFS, {}).get("xml")
+        if old and not workflow.is_live(old) and os.path.exists(old):
+            try:
+                log().info("same as the export: %d songs", rbdb.adopt(old, p))
+                rbdb.refresh(p, force=True)
+            except Exception:
+                log().exception("comparing with the old export")
     if not finder.look_at(p):
         raise ValueError("that file is not a rekordbox export")
     if folders is not None:
@@ -711,11 +759,22 @@ def find() -> dict:
     return {"exports": out, "app": bool(finder.rekordbox_app()), "library": bool(rbdb.library())}
 
 
+def ready() -> dict:
+    """Before he imports: did a song in the file change in rekordbox since it was written? Then the file is written again without it."""
+    if not workflow.is_live(workflow._load(workflow.PREFS, {}).get("xml")) or RUN.running:
+        return {"late": 0}
+    try:
+        n = len(workflow.late(workflow.OUT))
+    except (rbdb.Unreadable, OSError) as e:
+        return {"error": f"rekordbox could not be read ({e}). Don’t import yet: try again in a moment."}
+    return {"late": n, "started": bool(n) and RUN.start(False, None, False, presets.DEFAULT, None, "again")}
+
+
 def read_library() -> dict:
     """Read rekordbox's own library, and say what is in it. Nothing is changed there."""
     try:
         rbdb.refresh(workflow.LIVE, force=True)
-    except rbdb.Unreadable as e:
+    except (rbdb.Unreadable, OSError) as e:
         return {"ok": False, "why": str(e)}
     except Exception:                       # whatever a version we never saw does: the export always works
         log().exception("reading the rekordbox library")
@@ -999,6 +1058,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, save_you(d))
             if u.path == "/api/habits":
                 return self._send(200, answer_habit(d))
+            if u.path == "/api/ready":
+                return self._send(200, ready())
             if u.path == "/api/learnt":
                 return self._send(200, learnt(d))
             if u.path == "/api/connect":

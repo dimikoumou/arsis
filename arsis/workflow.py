@@ -324,6 +324,9 @@ def _rb_touched() -> float:
     return max((os.path.getmtime(p) for p in (RB_DB, RB_DB + "-wal") if os.path.exists(p)), default=0.0)
 
 
+MORE = "it has hot cues on the second bank (I to P), and an import could remove those"
+
+
 def is_live(xml) -> bool:
     return bool(xml) and norm_path(xml) == norm_path(LIVE)
 
@@ -332,11 +335,8 @@ def xml_freshness(xml: str, tracks: list[str], last_run: float = 0.0) -> list[st
     """Warnings if the exported XML is probably stale. An import brings back the cues as they were in the
     export: anything set in rekordbox after it would be lost. last_run: when Arsis.xml was last written."""
     if is_live(xml):
-        try:
-            rbdb.refresh(xml)
-            return []
-        except (rbdb.Unreadable, OSError) as e:
-            return [f"rekordbox could not be read just now ({e}): what you see is from before"]
+        why = rbdb.trouble()                     # read a moment ago; a run and an import look again themselves
+        return [f"rekordbox could not be read just now ({why}): what you see is from before"] if why else []
     w = []
     t = os.path.getmtime(xml)
     rb = _rb_touched()
@@ -353,6 +353,25 @@ def xml_freshness(xml: str, tracks: list[str], last_run: float = 0.0) -> list[st
         w.append(f"the XML was exported {days:.0f} day(s) ago: cues you set in rekordbox since then "
                  f"would be lost on import. Export a fresh one (File > Export Collection in xml format)")
     return w
+
+
+def as_it_is(rb) -> str:
+    """Everything of a song that an import would put back the way it was when the file was written."""
+    skip = ("PlayCount", "TrackID")
+    return hashlib.sha1(json.dumps([sorted((k, v) for k, v in rb.attrs.items() if k not in skip), sorted(sorted(m.items()) for m in rb.user_marks),
+                                    [sorted(t.items()) for t in rb.tempos]]).encode()).hexdigest()[:16]
+
+
+def late(out_dir: str = OUT) -> list[str]:
+    """Songs in the written file that changed in rekordbox since: importing them would undo that."""
+    was = _load(os.path.join(out_dir, "written.json"), {}).get("was") or {}
+    if not was:
+        return []
+    rbdb.refresh(LIVE, force=True)
+    now = read_tracks(LIVE)
+    h = open_history(out_dir)
+    apply_ledger(now, known_cues(h.ledger), _load(os.path.join(out_dir, "legacy.json"), []), h.settings)
+    return [p for p, x in was.items() if p in now and as_it_is(now[p]) != x]
 
 
 def read_sets(out_dir: str) -> list[dict]:
@@ -416,9 +435,8 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     if is_live(xml):
         try:
             rbdb.refresh(xml)
-        except (rbdb.Unreadable, OSError):
-            if not os.path.exists(xml):
-                raise
+        except (rbdb.Unreadable, OSError) as e:       # never write from an old picture of his library
+            raise RuntimeError(f"rekordbox could not be read ({e}). Nothing was changed. Try again in a moment, or connect with an export file.") from e
     if not xml or not os.path.exists(xml):
         raise FileNotFoundError("Need your rekordbox collection XML: in rekordbox, File > Export Collection "
                                 "in xml format, then pass it with --xml (remembered afterwards).")
@@ -484,9 +502,13 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
                 summary["skipped"].append((p, "file not found (moved, renamed or deleted?)"))
     summary["warnings"] += xml_freshness(xml, files, last_written(out_dir))
 
+    more = rbdb.more_pads(xml) if is_live(xml) else {}
     todo, ready = [], []
     for p in files:
         rb = rb_tracks.get(p)
+        if p in more:
+            summary["skipped"].append((p, MORE))
+            continue
         if rb is None:
             if p in moved_to:
                 summary["moved"].append((moved_to[p], p))
@@ -592,7 +614,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     have = {norm_path(a.path) for a in results} | {p for p, _ in ready} | set(only or [])
     for p, st in sorted(state.items()):
         rb = rb_tracks.get(p)
-        if p in have or rb is None or not isinstance(st, dict) or st.get("wrote") != "cues" \
+        if p in have or p in more or rb is None or not isinstance(st, dict) or st.get("wrote") != "cues" \
                 or not os.path.exists(p) or not within(p, roots):
             continue
         cs = cue_status(rb, st)
@@ -649,7 +671,7 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     here = {p: rb for p, rb in rb_tracks.items() if fine(p)}
     # from the first time he sends them, or saves a set, they are in every file: a run for new pads must not drop them
     ours = None
-    if write_only or _load(os.path.join(out_dir, "written.json"), {}).get("lists") or read_sets(out_dir):
+    if write_only is True or _load(os.path.join(out_dir, "written.json"), {}).get("lists") or read_sets(out_dir):
         ours = lists.tree(lists.every(lists.filed({p: (rb.attrs.get("Genre") or "").strip() for p, rb in here.items()}, settings, out_dir),
                                       {p: rb.grid.bpm for p, rb in here.items()}, out_dir), fine)
     if ours:
@@ -665,6 +687,28 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
         say({"type": "end", "summary": summary})
         return summary
 
+    summary["late"] = []
+    if is_live(xml):                              # a run can take an hour: what did he do in rekordbox meanwhile?
+        try:
+            changed = rbdb.refresh(xml)
+        except (rbdb.Unreadable, OSError) as e:
+            raise RuntimeError(f"rekordbox could not be read ({e}), so nothing was written. The pads that were found are kept: start again in a moment.") from e
+        if changed:
+            now = read_tracks(xml)
+            apply_ledger(now, known_cues(ledger), legacy, settings)
+            mine_now = {norm_path(a.path) for a in results}
+            gone = {p for p in rb_tracks if p not in now}
+            moved_on = {p for p in now if p in rb_tracks and as_it_is(now[p]) != as_it_is(rb_tracks[p])}
+            summary["late"] = sorted(mine_now & (gone | moved_on | set(rbdb.more_pads(xml))))
+            results = [a for a in results if norm_path(a.path) not in summary["late"]]
+            for k in ("done", "flagged", "refused", "changes"):
+                summary[k] = [x for x in summary[k] if (x if isinstance(x, str) else x[0]) not in summary["late"]]
+            fills = {p: f for p, f in fills.items() if p not in gone | moved_on}
+            for p in now:
+                if p not in mine_now or p in summary["late"]:
+                    rb_tracks[p] = now[p]
+            for p in gone:
+                rb_tracks.pop(p, None)
     out = os.path.join(out_dir, "Arsis.xml")
     summary["backups"] = backup([xml, out, ledger_p, os.path.join(out_dir, "state.json"),
                                  os.path.join(out_dir, "track_settings.json"),
@@ -674,12 +718,13 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     hist.save()
     done = {norm_path(a.path) for a in results}
     in_tree = [p for t in trees for p in _tree_paths(t)]
-    as_is = sorted({p for p in list(fills) + in_tree if p not in done})
+    as_is = sorted({p for p in list(fills) + in_tree if p not in done and p in rb_tracks})
+    was = {p: as_it_is(rb_tracks[p]) for p in [*done, *as_is] if p in rb_tracks}
     # always rewritten, even with no tracks: an old Arsis.xml left in rekordbox's xml view could
     # otherwise be imported again and undo cues set since
     # a refused song only goes in for its "Check cues" note
     write_xml([a for a in results if rekordbox.WRITE_COMMENTS or not a.refused], out, existing=rb_tracks, fills=fills, as_is=as_is, trees=trees)
-    _dump({"at": time.time(), "lists": lists.sign(ours)}, os.path.join(out_dir, "written.json"))
+    _dump({"at": time.time(), "lists": lists.sign(ours), "was": was}, os.path.join(out_dir, "written.json"))
     for a in results:
         p = norm_path(a.path)
         rb = rb_tracks[p]

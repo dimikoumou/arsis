@@ -123,7 +123,7 @@ def test_a_tempo_change_is_seen(lib):
 
 
 def test_never_writes_next_to_the_library(lib):
-    look = lambda: {f: (os.stat(os.path.join(r, f)).st_mtime_ns, os.path.getsize(os.path.join(r, f))) for r, _, F in os.walk(lib[2]) for f in F if f != "o.xml"}
+    look = lambda: {f: (os.stat(os.path.join(r, f)).st_mtime_ns, os.path.getsize(os.path.join(r, f))) for r, _, F in os.walk(lib[2]) for f in F if not f.startswith("o.xml")}
     a = look()
     read(lib)
     assert look() == a
@@ -150,3 +150,47 @@ def test_reads_again_only_after_a_change(lib, monkeypatch):
     lib[1].execute("update djmdContent set Title='B' where ID='10'")
     lib[1].commit()
     assert rbdb.refresh(out)
+
+
+# ---- found by a reviewer in 2.0: each of these could have cost somebody his cues
+
+def test_one_odd_letter_hides_nothing(lib):
+    lib[1].execute("update djmdCue set Comment = cast(x'ff41' as text) where ID = 'c5'")
+    lib[1].commit()
+    assert read(lib)[0]["cues"] == 4
+
+
+def test_a_library_with_other_cue_columns_is_refused(lib):
+    lib[1].execute("alter table djmdCue drop column rb_local_deleted")
+    lib[1].commit()
+    with pytest.raises(rbdb.Unreadable):
+        read(lib)
+
+
+def test_second_bank_is_named(lib):
+    _, _, out = read(lib)
+    assert rbdb.more_pads(out) == {"/Users/x/Música/A (Mix) #1.mp3": 1}
+
+
+def test_a_colour_that_cant_be_read_once_stays(lib):
+    a = read(lib)[1]["/Users/x/Música/A (Mix) #1.mp3"].marks
+    os.remove(lib[2] / "share/PIONEER/USBANLZ/a/ANLZ0000.EXT")
+    assert read(lib)[1]["/Users/x/Música/A (Mix) #1.mp3"].marks == a
+
+
+def test_coming_from_an_export_changes_nothing(lib):
+    """rekordbox rounds and colours a little differently in its export: a finished song must not look changed."""
+    import re
+    _, T, out = read(lib)
+    export = str(lib[2] / "export.xml")
+    x = open(out, encoding="utf-8").read().replace('Start="30.025"', 'Start="30.026"').replace('Red="255"', 'Red="254"')
+    x = re.sub(r'Inizio="0.025"', 'Inizio="0.026"', x)
+    open(export, "w", encoding="utf-8").write(x)
+    p = "/Users/x/Música/A (Mix) #1.mp3"
+    old = rekordbox.read_tracks(export)[p]
+    assert rbdb.adopt(export, out) == 1
+    new = read(lib)[1][p]
+    assert (new.marks, new.tempos) == (old.marks, old.tempos)
+    lib[1].execute("update djmdCue set InMsec = 31000 where ID = 'c5'")          # and a real change is one
+    lib[1].commit()
+    assert any(m["Start"] == "31.000" for m in read(lib)[1][p].marks)
