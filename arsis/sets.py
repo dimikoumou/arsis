@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import collections
 import dataclasses
+import functools
 import os
 import re
 import threading
@@ -18,7 +19,6 @@ from .rekordbox import norm_path
 
 _CACHE: dict = {}
 _LOCK = threading.Lock()
-_SORT = threading.Lock()
 
 
 def _loudness(page: str, js: dict, known: dict, path: str) -> dict:
@@ -56,7 +56,7 @@ STARTERS = ["House", "Tech House", "Deep House", "Bass House", "Techno", "Trance
 
 def sort_songs(d: dict, get) -> dict:
     """The page where he puts his songs in genres by ear. d: {"id", "genre"} to file one song, {"tags": bool} to trust rekordbox's."""
-    with _SORT:
+    with workflow.HIS:
         G, mine = lists.genres(), lists.chosen()
         change = False
         if isinstance(d.get("tags"), bool):
@@ -64,8 +64,8 @@ def sort_songs(d: dict, get) -> dict:
         if d.get("id"):
             if d["id"] not in {s.path for s in get()}:
                 raise ValueError("That song is not in your library any more.")
-            g = clean(d.get("genre"))[:40].strip() if d.get("genre") else ""
-            same = next((x for x in [*mine.values(), *STARTERS] if x and setlist.plain(x) == setlist.plain(g)), g)     # "tech house" is "Tech House"
+            g = lists._clean(d.get("genre"))[:40].strip()
+            same = next((x for x in [*mine.values(), *STARTERS] if x and setlist.tagid(x) == setlist.tagid(g)), g)     # "tech house" is "Tech House"
             mine[d["id"]] = same
             change = True
         if change:
@@ -94,15 +94,10 @@ def songs(rb_tracks: dict, playlists: dict, stars: bool = False) -> list[setlist
         if _CACHE.get("key") == key:
             return _CACHE["songs"]
     where: dict[str, list] = {}
-    ours, home = lists.names(), {}
+    home: dict[str, list] = {}
     for x in [*lists.read(), *workflow.read_sets(out)]:
         for p in x["paths"]:
             home.setdefault(p, []).append(x["name"])
-    for name, paths in playlists.items():
-        if setlist.plain(name) in ours:               # one of ours that came back from rekordbox
-            continue
-        for p in paths:
-            where.setdefault(p, []).append(name)
     hist = workflow.open_history(out)
     memo_f = os.path.join(out, "energy.json")
     memo = workflow._load(memo_f, {})
@@ -110,7 +105,12 @@ def songs(rb_tracks: dict, playlists: dict, stars: bool = False) -> list[setlist
     L, rows = [], []
     here = {p: rb for p, rb in rb_tracks.items() if rb.grid is not None and workflow.within(p, roots) and os.path.exists(p)}
     tag = {p: (rb.attrs.get("Genre") or "").strip() for p, rb in here.items()}
-    said = lists.genre_of(tag, hist.settings)
+    said, own, filed = lists.genre_of(tag, hist.settings), lists.own(hist.settings), lists.filed(tag, hist.settings)
+    back = lists.echoes(playlists, lists.every(filed, {}))
+    for name, paths in playlists.items():
+        if name not in back:
+            for p in paths:
+                where.setdefault(p, []).append(name)
     for p, rb in here.items():
         a = rb.attrs
         page = hist.page(p)
@@ -121,11 +121,11 @@ def songs(rb_tracks: dict, playlists: dict, stars: bool = False) -> list[setlist
         folder = os.path.relpath(os.path.dirname(p), next(r for r in roots if workflow.within(p, [r])))
         genre = said[p]
         # " | " between the sources: "house" as a whole tag counts more than inside "tech house"
-        tags = " | ".join(setlist.plain(x) for x in [*re.split(r"[;,/|]", genre), *(x for x in folder.split(os.sep) if x != "."), *where.get(p, [])] if x.strip())
+        tags = " | ".join(setlist.tagid(x) for x in [*([genre] if p in own else re.split(r"[;,/|]", genre)), *(x for x in folder.split(os.sep) if x != "."), *where.get(p, [])] if x.strip())
         s = setlist.Song(p, (rb.name or os.path.splitext(os.path.basename(p))[0]).strip(), (a.get("Artist") or "").strip(), rb.grid.bpm,
                          setlist.camelot(rb.tonality or (js.get("key") or "" if (js.get("key_margin") or 0) >= .1 else "")),
                          js.get("duration") or num("TotalTime") or 300, tags, genre, heard=bool(js.get("sections")))
-        s.tag = tag[p]
+        s.tag, s.own, s.filed = tag[p], p in own, filed[p]
         s.lists = [n for n in dict.fromkeys([*home.get(p, []), *where.get(p, [])]) if n and n.strip()]
         s.stars, s.year, s.added = round(num("Rating") / 51), num("Year"), a.get("DateAdded") or ""
         s.beat0 = js["grid"]["downbeat"] if js.get("grid") else rb.grid.downbeat     # the one the cues were set on
@@ -176,12 +176,21 @@ def by_ear(d: dict, S: list) -> list:
     return [dataclasses.replace(s, tags=f"{s.tags} | {G[s.path]}", ear=G[s.path]) if s.path in G else s for s in S] if G else S
 
 
+def _mine(f):
+    @functools.wraps(f)
+    def g(*a, **k):
+        with workflow.HIS:
+            return f(*a, **k)
+    return g
+
+
 def shapes() -> list[dict]:
     """The energy lines he drew and named."""
-    L = workflow._load(os.path.join(workflow.OUT, "shapes.json"), [])
-    return [{"id": x["id"], "name": x["name"], "curve": c, "own": True} for x in L if isinstance(x, dict) and x.get("id") and x.get("name") and (c := setlist.line(x.get("curve")))] if isinstance(L, list) else []
+    L = workflow.his(os.path.join(workflow.OUT, "shapes.json"), [])
+    return [{"id": x["id"], "name": x["name"], "curve": c, "own": True} for x in L if isinstance(x, dict) and all(isinstance(x.get(k), str) and x[k] for k in ("id", "name")) and (c := setlist.line(x.get("curve")))]
 
 
+@_mine
 def shape(d: dict) -> dict:
     """Keep one ({"name", "curve"}; the same name replaces it) or forget one ({"id"})."""
     L = [{k: x[k] for k in ("id", "name", "curve")} for x in shapes()]
@@ -191,7 +200,7 @@ def shape(d: dict) -> dict:
         c, name = setlist.line(d.get("curve")), clean(d.get("name"))[:40].strip()
         if not c or not str(d.get("name") or "").strip():
             raise ValueError("Give it a name first.")
-        L = [{"id": "own " + setlist.plain(name), "name": name, "curve": c}] + [x for x in L if setlist.plain(x["name"]) != setlist.plain(name)][:39]
+        L = [{"id": "own " + setlist.tagid(name), "name": name, "curve": c}] + [x for x in L if setlist.tagid(x["name"]) != setlist.tagid(name)][:39]
     os.makedirs(workflow.OUT, exist_ok=True)
     workflow._dump(L, os.path.join(workflow.OUT, "shapes.json"))
     return {"shapes": [{"id": k, "name": n, "curve": c} for k, (n, c) in setlist.SHAPES.items()] + shapes()}
@@ -202,7 +211,7 @@ def choices(d: dict, S: list) -> dict:
     S = [s for s in by_ear(d, S) if s.bpm]
     G, A, P = {}, {}, {}
     for s in S:
-        for g in dict.fromkeys(setlist.SAME.get(x, x).replace(" & ", " and ") for x in ([setlist.plain(x) for x in re.split(r"[;,/|]", s.genre)] + [s.ear] + [x.strip() for x in s.tags.split("|") if x.strip() in setlist.GENRES])):
+        for g in dict.fromkeys(setlist.SAME.get(x, x).replace(" & ", " and ") for x in (setlist.kinds(s) + [s.ear] + [x.strip() for x in s.tags.split("|") if x.strip() in setlist.GENRES])):
             if g:
                 G.setdefault(g, [])
         for i, a in enumerate(setlist.names_of(s.artist)):
@@ -289,6 +298,7 @@ def may_save(name: str) -> bool:
     return mine is None or mine.lower() == name.lower()
 
 
+@_mine
 def save(d: dict, S: list) -> tuple[list, list]:
     """Remember the set; returns (its paths, the ones without pads)."""
     seq, name = _pick(d, S), clean(d.get("name"))
@@ -308,6 +318,7 @@ def save(d: dict, S: list) -> tuple[list, list]:
     return [s.path for s in seq], [s.path for s in seq if not s.heard]
 
 
+@_mine
 def forget(name: str) -> dict:
     L = [x for x in workflow.read_sets(workflow.OUT) if x["name"] != name]
     workflow._dump(L, os.path.join(workflow.OUT, "sets.json"))

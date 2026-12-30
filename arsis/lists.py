@@ -21,8 +21,8 @@ def _f(out, name):
 # ---------------------------------------------------------------------------- genres
 
 def genres(out=None) -> dict:
-    d = workflow._load(_f(out, "my_genres.json"), None)
-    if d is None:
+    d = workflow.his(_f(out, "my_genres.json"), {})
+    if not d:
         d = workflow._load(_f(out, "genres.json"), {})            # where 1.11.0 kept them
         d = d if isinstance(d, dict) and isinstance(d.get("songs"), dict) else {}
     return d if isinstance(d, dict) else {}
@@ -48,9 +48,13 @@ def trusted(tag: dict, out=None) -> bool:
     return bool(tag) and sum(bool(byear.useful(g)) for g in tag.values()) >= .6 * len(tag)
 
 
+def own(settings: dict, out=None) -> dict:
+    return {p: x["genre"] for p, x in settings.items() if isinstance(x, dict) and x.get("genre")} | chosen(out)
+
+
 def genre_of(tag: dict, settings: dict, out=None) -> dict:
     """{path: genre} for all of `tag` ({path: what rekordbox says}): his own word first."""
-    mine = {p: x["genre"] for p, x in settings.items() if isinstance(x, dict) and x.get("genre")} | chosen(out)
+    mine = own(settings, out)
     ok = trusted(tag, out)
     return {p: mine[p] if p in mine else g if ok else "" for p, g in tag.items()}
 
@@ -63,8 +67,8 @@ def first(g: str) -> str:
 # ---------------------------------------------------------------------------- his own playlists
 
 def read(out=None) -> list[dict]:
-    L = workflow._load(_f(out, "playlists.json"), [])
-    return [x for x in L if isinstance(x, dict) and x.get("id") and x.get("name") and isinstance(x.get("paths"), list)] if isinstance(L, list) else []
+    return [x for x in workflow.his(_f(out, "playlists.json"), []) if isinstance(x, dict) and all(isinstance(x.get(k), str) and x[k] for k in ("id", "name"))
+            and isinstance(x.get("paths"), list) and all(isinstance(p, str) for p in x["paths"])]
 
 
 def _write(L, out=None) -> None:
@@ -72,17 +76,27 @@ def _write(L, out=None) -> None:
     workflow._dump(L, _f(out, "playlists.json"))
 
 
-def names(out=None) -> set:
-    """What our playlists are called. Once imported they are in rekordbox too, and must not come back as his tags."""
-    return {setlist.plain(x) for x in ["Arsis", *(g for g in chosen(out).values()), *(x["name"] for x in read(out)), *(x["name"] for x in workflow.read_sets(out or workflow.OUT))] if x}
+def filed(tag: dict, settings: dict, out=None) -> dict:
+    """{path: the one genre it is filed under}: his own words whole, the first useful one of rekordbox's."""
+    mine = own(settings, out)
+    return {p: g if p in mine else first(g) for p, g in genre_of(tag, settings, out).items()}
+
+
+def echoes(playlists: dict, have: list[dict]) -> set:
+    """Playlists in rekordbox that are ours come back: same name, mostly the same songs. (Those still in our folder are never
+    read.) They would show twice, and act as a genre he has since changed. His own "Friday" with other songs is not one."""
+    ours: dict[str, list] = {}
+    for x in have:
+        ours.setdefault(setlist.tagid(x["name"]), []).append(set(x["paths"]))
+    return {n for n, P in playlists.items() if n == "Arsis" or any(len(set(P) & S) >= .6 * max(1, min(len(set(P)), len(S))) and P for S in ours.get(setlist.tagid(n), []))}
 
 
 def every(genre: dict, bpm: dict, out=None) -> list[dict]:
-    """[{"kind", "id", "name", "paths"}]: genres with the most songs first, then his own, then his sets."""
+    """genre: filed(). [{"kind", "id", "name", "paths"}]: genres with the most songs first, then his own, then his sets."""
     G: dict[str, list] = {}
     for p, g in genre.items():
-        if g := first(g):
-            G.setdefault(setlist.plain(g), []).append((g, p))
+        if g:
+            G.setdefault(setlist.tagid(g), []).append((g, p))
     L = [{"kind": "genre", "id": k, "name": max({n for n, _ in x}, key=[n for n, _ in x].count), "paths": [p for _, p in sorted(x, key=lambda y: (bpm.get(y[1], 0), y[1]))]}
          for k, x in sorted(G.items(), key=lambda y: (-len(y[1]), y[0]))]
     L += [{"kind": "mine", "id": x["id"], "name": x["name"], "paths": x["paths"]} for x in read(out)]
@@ -105,17 +119,21 @@ def tree(L: list[dict], fine) -> dict | None:
 
 def sign(t: dict | None) -> str:
     """Changes when the playlists do: tells whether rekordbox's file has the latest."""
-    return hashlib.sha1(json.dumps(t, sort_keys=True).encode()).hexdigest()[:12] if t else ""
+    if not t:
+        return ""
+    # the order inside a genre is only by tempo, which the app may have corrected since
+    rows = sorted([k, n, sorted(v["tracks"]) if k == PARTS["genre"] else v["tracks"]] for k, f in t["folders"].items() for n, v in f["folders"].items())
+    return hashlib.sha1(json.dumps(rows).encode()).hexdigest()[:12]
 
 
 # ---------------------------------------------------------------------------- changing them
 
 def _clean(s) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[^\x20-\ud7ff\ue000-\ufdcf\ufdf0-\ufffd\U00010000-\U0001fffd]", " ", str(s or ""))).strip()[:80]
+    return re.sub(r"\s+", " ", re.sub(r"[^\x20-\ud7ff\ue000-\ufdcf\ufdf0-\ufffd\U00010000-\U0001fffd]", " ", str(s or "")).replace("|", "/")).strip()[:80]
 
 
 def do(d: dict, have: list[dict], known: set) -> dict:
-    """One change: d = {"do", "kind", "id", "paths", "name", "to"}. have: every() as it is now; known: songs in his library.
+    """One change, with workflow.HIS held since `have` was read: d = {"do", "kind", "id", "paths", "name", "to"}. have: every() as it is now; known: songs in his library.
     Returns {"id"} of the playlist it is about."""
     kind, act = d.get("kind"), d.get("do")
     P = [p for p in dict.fromkeys(str(p) for p in d.get("paths") or []) if p in known][:5000]
@@ -140,12 +158,12 @@ def do(d: dict, have: list[dict], known: set) -> dict:
         elif act in ("remove", "delete"):
             songs |= {p: "" for p in (cur["paths"] if act == "delete" else P) if p in cur["paths"]}
         elif act == "rename" and name:
-            into = next((x["name"] for x in have if x["kind"] == "genre" and x["id"] == setlist.plain(name) != cur["id"]), name)
+            into = next((x["name"] for x in have if x["kind"] == "genre" and x["id"] == setlist.tagid(name) != cur["id"]), name)
             songs |= {p: into for p in cur["paths"]}
         else:
             raise ValueError("Nothing to change.")
         write_genres({**G, "songs": songs})
-        return {"id": setlist.plain(name) if act == "rename" else cur["id"] if cur else setlist.plain(name)}
+        return {"id": setlist.tagid(name) if act == "rename" else cur["id"] if cur else setlist.tagid(name)}
     if cur is None or kind not in ("mine", "set"):
         raise ValueError("That playlist is gone.")
     L = read() if kind == "mine" else workflow.read_sets(workflow.OUT)

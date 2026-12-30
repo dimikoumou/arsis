@@ -101,6 +101,8 @@ class Song:
     year: int = 0
     added: str = ""
     lists: list = field(default_factory=list)       # his playlists it is in
+    own: bool = False             # the genre is his own word
+    filed: str = ""               # the playlist its genre puts it in
     tag: str = ""                 # what rekordbox says the genre is, trusted or not
     ear: str = ""                 # the genre the app heard, for a song without one
     beat0: float | None = None    # a downbeat: mixes start exactly on the grid
@@ -238,7 +240,7 @@ def picked(d: dict, songs: list[Song], near=None) -> Wish:
     w.shape, w.curve = SHAPES.get(d.get("shape"), SHAPES["build"])
     if own := line(d.get("curve")):
         w.shape, w.curve = str(d.get("shapeName") or "")[:40] or "Your own energy", own
-    w.genres = [plain(g) for g in txt("genres")]
+    w.genres = [tagid(g) for g in txt("genres")]
     w.phases = bool(d.get("turns")) and len(w.genres) > 1
     w.must = [p for p in txt("songs") if p in by]
     L = songs
@@ -484,7 +486,7 @@ def read(text: str, songs: list[Song]) -> Wish:
     cut(r"\b(?:at|in) (?:my|our|his|her|their|a friends?) (?:house|place|home|flat|apartment)\b")
 
     # --- which music
-    have = sorted({g for s in songs for g in re.split(r"[;,/|]", plain(s.genre).replace("&", "and")) if len(g.strip()) > 2}, key=len, reverse=True)
+    have = sorted({g for s in songs for g in (x.replace("&", "and") for x in kinds(s)) if len(g.strip()) > 2}, key=len, reverse=True)
     words = sorted(set(GENRES) | set(SAME) | {h.strip() for h in have}, key=len, reverse=True)
     G = "|".join(re.escape(x) for x in words)
     found = []
@@ -610,6 +612,16 @@ def _say(v: float) -> str:
 def clock_words(m: float) -> str:
     h, r = divmod(int(round(m)), 60)
     return " ".join(x for x in ((f"{h} hour" + ("s" if h != 1 else "")) if h else "", f"{r} min" if r else "") if x)
+
+
+def tagid(x: str) -> str:
+    """How a genre or playlist name is compared; one of only signs and emoji keeps them."""
+    return plain(x) or str(x or "").strip().lower()
+
+
+def kinds(s) -> list[str]:
+    """The genres of a song: his own word whole, rekordbox's taken apart."""
+    return [tagid(s.genre)] if s.own else [plain(x) for x in re.split(r"[;,/|]", s.genre or "")]
 
 
 def _has(tags: str, g: str) -> float:

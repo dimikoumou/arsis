@@ -19,7 +19,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import __version__, analysis, config, finder, gridfix, library, licence, lists, presets, rekordbox, sets, setlist, viewer, workflow
+from . import __version__, analysis, config, finder, gridfix, library, licence, lists, presets, rekordbox, sets, viewer, workflow
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, again
@@ -352,26 +352,26 @@ def lists_json() -> dict:
     """His playlists, with every song they can hold."""
     S = set_songs()
     by = {s.path: s for s in S}
-    L = lists.every({s.path: s.genre for s in S}, {s.path: s.bpm for s in S})
+    L = lists.every({s.path: s.filed for s in S}, {s.path: s.bpm for s in S})
     now = lists.sign(lists.tree(L, lambda p: p in by))
-    ours = lists.names()
-    L += [{"kind": "rb", "id": n, "name": n, "paths": list(P)} for n, P in (_RB_CACHE.get("in_pl") or {}).items() if setlist.plain(n) not in ours and any(p in by for p in P)]
+    rb = _RB_CACHE.get("in_pl") or {}
+    ours = lists.echoes(rb, L)
+    L += [{"kind": "rb", "id": n, "name": n, "paths": list(P)} for n, P in rb.items() if n not in ours and any(p in by for p in P)]
     for x in L:
         x["gone"] = sum(p not in by for p in x["paths"])
         x["paths"] = [p for p in x["paths"] if p in by]
-    return {"lists": L, "sent": now == workflow._load(os.path.join(workflow.OUT, "written.json"), {}).get("lists", ""), "any": bool(now),
+    told, workflow.DAMAGED[:] = list(workflow.DAMAGED), []
+    there = os.path.exists((workflow._load(LAST(), None) or {}).get("out") or "")
+    return {"lists": L, "damaged": told, "sent": there and now == workflow._load(os.path.join(workflow.OUT, "written.json"), {}).get("lists", ""), "any": bool(now),
             "songs": {s.path: {"path": s.path, "title": s.title, "artist": s.artist, "bpm": round(s.bpm, 1), "key": s.key, "e": s.energy, "length": s.length,
-                               "genre": lists.first(s.genre), "audio": "/audio/" + _token(s.path)} for s in S}}
-
-
-LISTS = threading.Lock()
+                               "genre": s.filed, "audio": "/audio/" + _token(s.path)} for s in S}}
 
 
 def change_lists(d: dict) -> dict:
-    with LISTS:
+    with workflow.HIS:
         S = set_songs()
         old = d.get("id")
-        r = lists.do(d, lists.every({s.path: s.genre for s in S}, {s.path: s.bpm for s in S}), {s.path for s in S})
+        r = lists.do(d, lists.every({s.path: s.filed for s in S}, {s.path: s.bpm for s in S}), {s.path for s in S})
         if d.get("kind") == "set" and d.get("do") == "rename":
             licence.renamed(old, r["id"])
     return {**lists_json(), **r}

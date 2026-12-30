@@ -103,12 +103,14 @@ def useful(g: str) -> bool:
 def label(s) -> str:
     """The genre he gave it, in the app's words or his own; "" if there is none, or one that says nothing."""
     own = ""
-    for x in [*re.split(r"[;,/|]", s.genre or ""), *s.tags.split("|")]:
-        g = setlist.plain(x)
+    K = setlist.kinds(s)
+    if s.own and s.genre:                              # his word counts whatever it is, "Dance" too
+        return setlist.SAME.get(K[0], K[0].replace(" & ", " and "))
+    for g in [*K, *(x.strip() for x in s.tags.split("|"))]:
         g = setlist.SAME.get(g, g.replace(" & ", " and "))
         if g in setlist.GENRES and g not in BROAD:
             return g
-        if not own and g not in BROAD and g in {setlist.plain(x) for x in re.split(r"[;,/|]", s.genre or "")}:
+        if not own and g not in BROAD and g in K:
             own = g                                    # "Laiko", "Schlager": never guessed over
     return own
 

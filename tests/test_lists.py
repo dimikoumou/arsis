@@ -15,7 +15,7 @@ def out(tmp_path, monkeypatch):
 
 
 def now():
-    g = lists.genre_of({p: "" for p in SONGS}, {})
+    g = lists.filed({p: "" for p in SONGS}, {})
     return lists.every(g, {p: 120 + i for i, p in enumerate(SONGS)})
 
 
@@ -62,7 +62,7 @@ def test_every_genre_is_a_playlist():
 
 def test_a_genre_from_rekordbox_can_be_taken_off():
     tag = {p: "House; Disco" for p in SONGS}
-    have = lambda: lists.every(lists.genre_of(tag, {}), {})
+    have = lambda: lists.every(lists.filed(tag, {}), {})
     assert [x["name"] for x in have()] == ["House"]
     lists.do({"do": "remove", "kind": "genre", "id": "house", "paths": SONGS[:2]}, have(), set(SONGS))
     assert set(have()[0]["paths"]) == set(SONGS[2:])
@@ -87,7 +87,8 @@ def test_the_folder_for_rekordbox():
     assert {k: {n: v["tracks"] for n, v in f["folders"].items()} for k, f in t["folders"].items()} == {
         "Genres": {"House": SONGS[1:4]}, "My playlists": {"House": [SONGS[1]]}, "Sets": {"Friday": SONGS[1:3], "friday 2": SONGS[1:3]}}
     assert lists.sign(t) != lists.sign(lists.tree(now(), lambda p: True)) and lists.tree([], lambda p: True) is None
-    assert {"house", "friday", "arsis"} <= lists.names()
+    his = {"Arsis": [], "House": SONGS[:4], "Friday": SONGS[8:12], "friday": SONGS[1:3]}
+    assert lists.echoes(his, now()) == {"Arsis", "House", "friday"}
 
 
 def test_an_energy_line_he_drew():
@@ -102,3 +103,43 @@ def test_an_energy_line_he_drew():
     assert not [x for x in sets.shape({"id": own[0]["id"]})["shapes"] if x.get("own")]
     with pytest.raises(ValueError):
         sets.shape({"name": " ", "curve": [.1, .9]})
+
+
+def test_a_damaged_file_is_put_aside_not_written_over(out):
+    do(do="new", kind="mine", name="A", paths=SONGS[:3])
+    f = out / "playlists.json"
+    f.write_text(f.read_text()[:-20])
+    bad = f.read_text()
+    do(do="new", kind="mine", name="B")
+    assert set(names("mine")) == {"B"} and [x.read_text() for x in out.glob("playlists.json.damaged-*")] == [bad] and workflow.DAMAGED
+    workflow.DAMAGED.clear()
+    f.write_text(json.dumps([{"id": "1", "name": 7, "paths": []}, {"id": "2", "name": "C", "paths": SONGS[:1]}]))
+    assert set(names("mine")) == {"C"}
+
+
+def test_his_words_stay_whole():
+    for i, g in enumerate(["Party/Pop", "🎉🎉", "Dance", "Drum, Bass", "a|b"]):
+        do(do="add", kind="genre", id="", name=g, paths=[SONGS[i]])
+    assert names("genre") == {"Party/Pop": [SONGS[0]], "🎉🎉": [SONGS[1]], "Dance": [SONGS[2]], "Drum, Bass": [SONGS[3]], "a/b": [SONGS[4]]}
+    s = setlist.Song("/x", "x", genre="🎉🎉", own=True, bpm=120, length=200, tags=setlist.tagid("🎉🎉") + " | dj songs")
+    assert setlist.picked({"genres": ["🎉🎉"]}, [s]).pool == [s]
+
+
+def test_changes_at_the_same_moment():
+    import threading
+    a = do(do="new", kind="mine", name="All")["id"]
+    def add(p):
+        with workflow.HIS:
+            do(do="add", kind="mine", id=a, paths=[p])
+    T = [threading.Thread(target=add, args=(p,)) for p in SONGS]
+    [t.start() for t in T], [t.join() for t in T]
+    assert sorted(names("mine")["All"]) == sorted(SONGS)
+
+
+def test_our_own_folder_is_not_read_back(tmp_path):
+    from arsis import rekordbox
+    x = tmp_path / "x.xml"
+    x.write_text('<DJ_PLAYLISTS><COLLECTION><TRACK TrackID="1" Location="file://localhost/a.mp3"/></COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT">'
+                 '<NODE Type="0" Name="Arsis playlists"><NODE Type="0" Name="Genres"><NODE Type="1" Name="House" KeyType="0"><TRACK Key="1"/></NODE></NODE></NODE>'
+                 '<NODE Type="0" Name="Mine"><NODE Type="1" Name="Friday" KeyType="0"><TRACK Key="1"/></NODE></NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>')
+    assert list(rekordbox.all_playlists(str(x))) == ["Friday"]

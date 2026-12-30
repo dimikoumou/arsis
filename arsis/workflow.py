@@ -23,6 +23,7 @@ import logging
 import os
 import shutil
 import sys
+import threading
 import time
 
 from . import gridfix, __version__, config, library, licence, presets, rekordbox
@@ -51,8 +52,31 @@ def _load(path, default):
         return default
 
 
+HIS = threading.RLock()                       # his own files (genres, playlists, sets, energy lines): one change at a time
+DAMAGED: list[str] = []
+
+
+def his(path, default):
+    """One of his own files. A damaged one is put aside, never read as empty and written over."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, type(default)):
+            return d
+    except FileNotFoundError:
+        return default
+    except ValueError:
+        pass
+    with HIS:
+        if os.path.exists(path):
+            aside = f"{path}.damaged-{time.strftime('%Y%m%d-%H%M%S')}"
+            os.replace(path, aside)
+            DAMAGED.append(os.path.basename(aside))
+    return default
+
+
 def _dump(obj, path):
-    tmp = path + ".tmp"
+    tmp = f"{path}.{os.getpid()}-{threading.get_ident()}.tmp"
     with open(tmp, "w") as f:
         json.dump(obj, f, indent=2, ensure_ascii=False, sort_keys=True)
     os.replace(tmp, path)
@@ -322,8 +346,8 @@ def xml_freshness(xml: str, tracks: list[str], last_run: float = 0.0) -> list[st
 
 def read_sets(out_dir: str) -> list[dict]:
     """The sets he saved: [{"name", "paths", "text", "at"}], newest first."""
-    L = _load(os.path.join(out_dir, "sets.json"), [])
-    return [x for x in L if isinstance(x, dict) and x.get("name") and isinstance(x.get("paths"), list)] if isinstance(L, list) else []
+    return [x for x in his(os.path.join(out_dir, "sets.json"), []) if isinstance(x, dict) and x.get("name") and isinstance(x["name"], str)
+            and isinstance(x.get("paths"), list) and all(isinstance(p, str) for p in x["paths"])]
 
 
 def last_written(out_dir: str) -> float:
@@ -606,8 +630,11 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
     fine = lambda p: p in rb_tracks and rb_tracks[p].grid is not None and os.path.exists(p) and within(p, roots)
     from . import lists
     here = {p: rb for p, rb in rb_tracks.items() if fine(p)}
-    ours = lists.tree(lists.every(lists.genre_of({p: (rb.attrs.get("Genre") or "").strip() for p, rb in here.items()}, settings, out_dir),
-                                  {p: rb.grid.bpm for p, rb in here.items()}, out_dir), fine)
+    # from the first time he sends them, or saves a set, they are in every file: a run for new pads must not drop them
+    ours = None
+    if write_only or _load(os.path.join(out_dir, "written.json"), {}).get("lists") or read_sets(out_dir):
+        ours = lists.tree(lists.every(lists.filed({p: (rb.attrs.get("Genre") or "").strip() for p, rb in here.items()}, settings, out_dir),
+                                      {p: rb.grid.bpm for p, rb in here.items()}, out_dir), fine)
     if ours:
         trees.append(ours)
 
@@ -623,7 +650,8 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
 
     out = os.path.join(out_dir, "Arsis.xml")
     summary["backups"] = backup([xml, out, ledger_p, os.path.join(out_dir, "state.json"),
-                                 os.path.join(out_dir, "track_settings.json")])
+                                 os.path.join(out_dir, "track_settings.json"),
+                                 *(os.path.join(out_dir, n) for n in ("my_genres.json", "playlists.json", "sets.json", "shapes.json"))])
     # the ledger is the only record of which cues are ours: saved BEFORE the cues can reach rekordbox
     record(ledger, results, rb_tracks)
     hist.save()

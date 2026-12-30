@@ -241,14 +241,23 @@ def playlist_paths(xml_path: str, name: str) -> list[str] | None:
     return None
 
 
+OUR_FOLDERS = ("Arsis playlists", "Arsis sets")
+
+
 def all_playlists(xml_path: str) -> dict[str, list[str]]:
     """{playlist name: paths}, the whole file read once (playlist_paths reads it again for every name)."""
     root = ET.parse(xml_path).getroot()
     by_id = {t.get("TrackID"): location_to_path(t.get("Location"))
              for t in root.iter("TRACK") if t.get("Location") and t.get("TrackID")}
     out, pl = {}, root.find("PLAYLISTS")
-    for node in (pl.iter("NODE") if pl is not None else []):
-        if node.get("Type") != "1" or node.get("Name") in out:
+    def walk(n):                                       # not into the folders we wrote ourselves
+        for c in n.findall("NODE"):
+            if c.get("Type") == "1":
+                yield c
+            elif c.get("Name") not in OUR_FOLDERS:
+                yield from walk(c)
+    for node in (walk(pl) if pl is not None else []):
+        if node.get("Name") in out:
             continue
         ps = (location_to_path(t.get("Key", "")) if node.get("KeyType") == "1" else by_id.get(t.get("Key", ""))
               for t in node.findall("TRACK"))
