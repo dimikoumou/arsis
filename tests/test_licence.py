@@ -144,3 +144,41 @@ def test_a_given_key_is_checked_every_week_a_paid_one_every_month(customer, monk
     calls = shop(monkeypatch, price=price)
     L.background()
     assert bool(calls) == asked and L.licensed()
+
+
+def test_a_copy_from_before_the_shop_opened_can_be_bought_and_unlocked(monkeypatch, tmp_path):
+    import json as J
+    monkeypatch.setattr(L, "DATA", str(tmp_path))
+    monkeypatch.setenv("ARSIS_CUSTOMER", "1")
+    monkeypatch.setitem(L.SHOP, "buy_url", "")
+    monkeypatch.setitem(L.SHOP, "gumroad_product_id", "")
+    monkeypatch.setattr(L, "_machine", lambda: "mac")
+    asked = []
+    monkeypatch.setattr(L, "_post", lambda d: asked.append(d["product_id"]) or {"success": True, "uses": 0, "purchase": {"price": 2900}})
+    monkeypatch.setattr(L, "_site", lambda: {"version": "1.0"})
+    import pytest
+    with pytest.raises(L.Refused, match="isn’t open"):
+        L.activate("K-1")
+    # somebody writes his own product into the file on his Mac: it isn't read
+    (tmp_path / "update.json").write_text(J.dumps({"product": "mine", "buy": "https://evil.example/l/x"}))
+    assert L.buy_url() == "" and not asked
+    monkeypatch.setattr(L, "_site", lambda: {"product": "real=="})
+    assert L.activate("K-1")["licensed"] and set(asked) == {"real=="}
+    (tmp_path / "update.json").write_text(J.dumps({"buy": "https://a.gumroad.com/l/arsis"}))
+    assert L.status()["buy"]
+    (tmp_path / "update.json").write_text(J.dumps({"buy": "https://gumroad.com.evil.example/l/arsis"}))
+    assert not L.status()["buy"]
+
+
+def test_payment_details_are_checked_before_they_are_kept():
+    import importlib.util
+    import os
+    import pytest
+    s = importlib.util.spec_from_file_location("payment", os.path.join(os.path.dirname(__file__), "../site/payment.py"))
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    assert m.clean(" dimi.gumroad.com/l/arsis?x=1 ", "AbC_123-xyz==", " A  B ") == ("https://dimi.gumroad.com/l/arsis", "AbC_123-xyz==", "A B")
+    for bad in (("https://app.gumroad.com/l/x", "abcdefgh12", "A"), ("https://evil.com/l/x", "abcdefgh12", "A"),
+                ("dimi.gumroad.com/l/a", "a b", "A"), ("dimi.gumroad.com/l/a", "abcdefgh12", " ")):
+        with pytest.raises(SystemExit):
+            m.clean(*bad)

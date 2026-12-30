@@ -125,12 +125,43 @@ def status() -> dict:
     on = licensed()
     up = _read("update.json", {})
     return {"licensed": on, "developer": developer(), "free": FREE, "used": min(len(used()), FREE), "macs": MACS,
-            "price": SHOP["price"], "buy": bool(SHOP["buy_url"]), "support": SHOP["support_email"],
+            "price": SHOP["price"], "buy": bool(buy_url()), "support": SHOP["support_email"],
             "key": ("…" + _read("licence.json", {}).get("key", "")[-4:]) if on and not developer() else "",
             "update": up.get("version", "") if _newer(up.get("version", "")) else ""}
 
 
 # --- talking to the shop
+
+def _site() -> dict:
+    """What the website says today: the newest version, and where to buy. So a copy that was handed out before the
+    shop opened can be bought and unlocked too."""
+    import certifi
+    with urllib.request.urlopen(urllib.request.Request(SHOP["site"].rstrip("/") + "/version.json",
+                                headers={"User-Agent": f"Arsis/{VERSION}"}), timeout=10,
+                                context=ssl.create_default_context(cafile=certifi.where())) as r:
+        d = json.load(r)
+    if not isinstance(d, dict):
+        raise ValueError("not a version file")
+    return d
+
+
+def buy_url() -> str:
+    """The shop's page: the one built in, else the one the website named. Only ever a page of Gumroad's."""
+    u = SHOP["buy_url"] or str(_read("update.json", {}).get("buy") or "")
+    p = urllib.parse.urlsplit(u)
+    host = p.hostname or ""
+    return u if p.scheme == "https" and (host == "gumroad.com" or host.endswith(".gumroad.com")) else ""
+
+
+def _product() -> str:
+    """Asked fresh each time and never read from a file on this Mac."""
+    if SHOP["gumroad_product_id"]:
+        return SHOP["gumroad_product_id"]
+    try:
+        return str(_site().get("product") or "") if SHOP["site"] else ""
+    except (OSError, ValueError) as e:
+        raise Refused("Couldn’t reach the shop. Check your internet connection and try again.") from e
+
 
 def _post(data: dict) -> dict:
     import certifi
@@ -148,7 +179,10 @@ def _post(data: dict) -> dict:
 
 
 def _check(key: str, use: bool) -> dict:
-    d = _post({"product_id": SHOP["gumroad_product_id"], "license_key": key,
+    product = _product()
+    if not product:
+        raise Refused("The shop isn’t open yet.")
+    d = _post({"product_id": product, "license_key": key,
                "increment_uses_count": "true" if use else "false"})
     if not d.get("success"):
         raise Unknown("That key isn’t right. Copy it again from your receipt email.")
@@ -162,8 +196,6 @@ def activate(key: str) -> dict:
     key = "".join(key.split()).upper()
     if not key:
         raise Refused("Paste your licence key first.")
-    if not SHOP["gumroad_product_id"]:
-        raise Refused("The shop isn’t open yet.")
     if _read("licence.json", {}).get("key") == key and licensed():
         return status()
     d = _check(key, False)
@@ -208,14 +240,10 @@ def background() -> None:
             except Refused as e:
                 if "refunded" in str(e):          # only a clear no; a hiccup never locks anybody out
                     os.replace(_file("licence.json"), _file("licence-refunded.json"))
-        if SHOP["site"] and time.time() - _read("update.json", {}).get("looked", 0) > 86400:
+        if SHOP["site"] and (time.time() - _read("update.json", {}).get("looked", 0) > 86400 or not buy_url()):
             try:
-                import certifi
-                with urllib.request.urlopen(urllib.request.Request(SHOP["site"].rstrip("/") + "/version.json",
-                                            headers={"User-Agent": f"Arsis/{VERSION}"}), timeout=10,
-                                            context=ssl.create_default_context(cafile=certifi.where())) as r:
-                    v = str(json.load(r).get("version", ""))
-                _write("update.json", {"version": v, "looked": time.time()})
+                d = _site()
+                _write("update.json", {"version": str(d.get("version", "")), "buy": str(d.get("buy") or ""), "looked": time.time()})
             except (OSError, ValueError, AttributeError):
                 pass
     threading.Thread(target=go, daemon=True).start()

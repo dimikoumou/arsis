@@ -818,7 +818,7 @@ class Handler(BaseHTTPRequestHandler):
                 except licence.Refused as e:
                     return self._send(200, {"error": str(e)})
             if u.path == "/api/shop":                     # the browser, but only our own pages
-                url = {"buy": licence.SHOP["buy_url"], "site": licence.SHOP["site"],
+                url = {"buy": licence.buy_url(), "site": licence.SHOP["site"],
                        "mail": "mailto:" + licence.SHOP["support_email"] if licence.SHOP["support_email"] else ""}.get(d.get("what"))
                 if url:
                     subprocess.run(["open", url])

@@ -9,7 +9,7 @@ The browser version is the way in: no download, no Apple warning, and it works o
    open Forms and press "Enable form detection", then drag the folder in once more. Press Buy once yourself: a
    "buy" should turn up under Forms, count.
 3. **Make the Instagram page.** Bio and picture below. Post three videos before you judge anything.
-4. **Gumroad.** See "Selling it". Do this before the new website goes online: until then the Buy button leads nowhere.
+4. **Gumroad.** See "Selling it". Until then the Buy button says it isn't on sale yet, and counts who pressed it.
 
 **Bio**
 > Same pads on every song.
@@ -25,12 +25,16 @@ The browser version is the way in: no download, no Apple warning, and it works o
 **A week later, to people who used it**
 > Would you pay $29 once to have it do your whole library? What would it need first?
 
-### Selling it
+### Selling it: only the payment is left
 
-1. On Gumroad make the product ($29) with a **License key** block (steps below), and put the app's download link in its content.
-2. The product's link goes into `shop.json` as `buy_url`, the product ID as `gumroad_product_id`. Run `python3 site/build.py` and
-   upload the site again. The form on the page then turns into a real Buy button.
-3. Buy it yourself once with a 100% off code and unlock the app with the key, before anybody else pays.
+The download is made: `dist/Arsis-1.12.1.dmg`. It asks the website where to buy, so you don't have to make it again when the shop opens.
+
+1. **With a parent:** make the Gumroad account. They need their details for payouts.
+2. **New product, Digital product, $29.** Copy the name and text from "Gumroad page" below. Pictures: `gumroad-cover.png`, `gumroad-thumbnail.png`.
+3. **Content:** upload `dist/Arsis-1.12.1.dmg` and add a **License key** block. Publish it.
+4. **Double-click `Add payment.command`.** It asks for the link, the product ID and the seller's name, makes the new Website.zip and opens Netlify.
+5. **Drag Website.zip onto "Drop files to deploy".** Now the Buy button works, on the site and in every copy of the app.
+6. **Buy it yourself** with a 100% off code and unlock the app with the key, before anybody else pays.
 
 - Everybody gets a key of their own. A paid one works on **3 Macs**, one you give away (100% off code) on **1**.
 - If a key gets passed around, switch it off in Gumroad (Sales, the customer). The app stops within about five weeks, or within about ten days for a key you gave away.
@@ -66,20 +70,8 @@ for payouts. Sort that out with them first, including who reports the income.
    Then in Xcode or on their site, make a "Developer ID Application" certificate, and once in Terminal:
    `xcrun notarytool store-credentials arsis`
 3. **A support email address.** A new free one, not your private one.
-4. **Gumroad (free).** gumroad.com, New product, Digital product.
-   - Name, price ($29) and text: copy them from "Gumroad page" below. Pictures: `gumroad-cover.png`, `gumroad-thumbnail.png`.
-   - Content: add a **License key** block. Open it and copy the **product ID**.
-   - Also add a line with the download link, so buyers find the app again.
-5. **Website address (about $10 to $15 a year, or free).** A free address from the host works to start.
-6. **Fill in `arsis/shop.json`**: site, buy_url (Gumroad link), gumroad_product_id, support_email, seller (the name that
-   sells it), download_url (from step 8). Or send me the values and I fill them in. None of them is a password.
-7. **Make the download.** Double-click `Release Arsis.command`. It ends with `dist/Arsis-1.7.3.dmg`.
-8. **Put the download online.** A public GitHub repository with only a README, then Releases, attach the .dmg. Free.
-   Its link is download_url.
-9. **Put the website online.** Run `python3 site/build.py`, then drag the folder `site/public` onto app.netlify.com/drop.
-   Before you upload the website for a new download: put its version in "released" in `arsis/shop.json`, so people with an older copy are told.
-10. **Buy it yourself.** Make a 100% off code, buy it, unlock the app with the key on a second Mac or a friend's.
-    Then ask 3 DJ friends to install it from the website while you watch and say nothing.
+4. **Gumroad.** The steps are under "Selling it" above.
+5. **3 DJ friends** install it from the .dmg while you watch and say nothing.
 
 ## The money
 
@@ -149,8 +141,9 @@ a free licence and posts about it, ask them to say it was free. US rules require
 > - Cues you set yourself stay
 > - Runs on your Mac, your music is never uploaded
 > - One payment, up to 3 Macs, all updates to version 1
+> - Sort your songs into playlists and build sets from your own library
 >
-> Try 20 songs free first: arsis-app.netlify.app
+> Try it free on 5 of your own songs first: arsis-app.netlify.app
 >
 > You need a Mac with an Apple chip, macOS 14 or later, and rekordbox. It works on files you own, not on streaming tracks.
 > 14 days to change your mind.
@@ -166,5 +159,5 @@ a free licence and posts about it, ask them to say it was free. US rules require
 
 ## Every update after launch
 
-Raise VERSION in `arsis/brand.py`, run `Release Arsis.command`, upload the new .dmg, change download_url, run `site/build.py`,
-upload the site. The app tells people that a new version is out.
+Raise VERSION in `arsis/brand.py`, run `Release Arsis.command`, replace the file in Gumroad, run `Add payment.command` again (same answers),
+upload Website.zip. The app tells people that a new version is out.

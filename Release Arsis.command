@@ -1,12 +1,12 @@
 #!/bin/bash
 # Makes the download for customers: a disk image, signed and checked by Apple if you have a developer account.
-# Set up once (see launch/LAUNCH.md): fill in arsis/shop.json, then in Terminal
-#   xcrun notarytool store-credentials arsis
-# Without an account it still makes one, but Macs warn before opening it. 20 songs are free; a key opens the rest.
+# Where to buy is asked from the website, so this copy stays good when the shop opens later ("Add payment.command").
+# With an Apple Developer account, once in Terminal:  xcrun notarytool store-credentials arsis
+# Without one it still makes a copy, but Macs warn before opening it. 20 songs are free; a key opens the rest.
 set -euo pipefail
 cd "$(dirname "$0")"
 VER="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' arsis/brand.py)"
-blank="$(/usr/bin/python3 -c 'import json; d=json.load(open("arsis/shop.json")); print(", ".join(k for k in ("site","gumroad_product_id","support_email") if not d[k] or d[k].endswith(".example")))')"
+blank="$(/usr/bin/python3 -c 'import json; d=json.load(open("arsis/shop.json")); print(", ".join(k for k in ("site","support_email") if not d[k] or d[k].endswith(".example")))')"
 ID="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
 KIND="customer"
 if [[ -n "$blank" ]]; then echo "Still empty in arsis/shop.json: $blank"; KIND="test"; fi
@@ -31,5 +31,5 @@ if [[ -n "$ID" ]]; then
   spctl -a -t open --context context:primary-signature -v "$NAME"
 fi
 echo; echo "Done: $NAME ($(du -h "$NAME" | cut -f1 | tr -d ' '))"
-if [[ "$KIND" != test ]]; then echo "Next: upload it where the website's download button points."; fi
+if [[ "$KIND" != test ]]; then echo "This is the file for your Gumroad product, and the one to give to DJs."; fi
 open -R "$NAME"

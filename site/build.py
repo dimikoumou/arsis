@@ -89,7 +89,7 @@ eng = {f"arsis/{f}.py": read(os.path.join(APP, f + ".py")) for f in ("__init__",
 eng.update({f: read(os.path.join(ENG, f)) for f in ("web.py", "librosa.py", "scipy/__init__.py", "scipy/ndimage.py", "scipy/signal.py")})
 json.dump(eng, open(os.path.join(OUT, "engine.json"), "w", encoding="utf-8"))
 # the newest version people can really get: the app tells its users about it
-json.dump({"version": shop["released"], "url": shop["download_url"]}, open(os.path.join(OUT, "version.json"), "w"))
+json.dump({"version": shop["released"], "url": shop["download_url"], "buy": shop["buy_url"], "product": shop["gumroad_product_id"]}, open(os.path.join(OUT, "version.json"), "w"))
 if mail.endswith(".example"):
     print("PLACEHOLDER: the contact address is made up. Put the real one in arsis/shop.json before this goes online.")
 empty = [k for k in ("site", "buy_url", "download_url", "support_email", "seller") if not shop[k]]
