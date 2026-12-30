@@ -608,19 +608,16 @@ def lists_json() -> dict:
 
 def list_files() -> dict:
     """His playlists as files for rekordbox, and which of them rekordbox has by now."""
-    S = set_songs()
-    by = {s.path for s in S}
-    L = lists.files(lists.tree(lists.every({s.path: s.filed for s in S}, {s.path: s.bpm for s in S}), lambda p: p in by), os.path.join(SHARED, "Playlists"))
+    with workflow.HIS:
+        S = {s.path: s for s in set_songs()}
+        rb = _RB_CACHE.get("tracks") or {}
+        spelt = lambda p: urllib.parse.unquote(rb[p].attrs["Location"].replace("file://localhost", "", 1)) if p in rb else p
+        say = {p: (s.length, f"{s.artist} - {s.title}" if s.artist else s.title, spelt(p)) for p, s in S.items()}
+        L = lists.files(lists.tree(lists.every({p: s.filed for p, s in S.items()}, {p: s.bpm for p, s in S.items()}), lambda p: p in S), os.path.join(SHARED, "Playlists"), say)
     live = workflow.is_live(_xml())
-    there: dict[str, list] = {}
-    for n, P in rekordbox.there(_xml()) if live else []:
-        there.setdefault(n.strip().lower(), []).append([norm_path(p) for p in P])
-    for x in L:
-        P = x.pop("paths")
-        mine = there.get(os.path.splitext(os.path.basename(x["file"]))[0].lower(), []) + there.get(x["name"].lower(), [])
-        x["songs"] = len(P)
-        x["state"] = "" if not live else "in" if any(list(m) == P or x["part"] == lists.PARTS["genre"] and set(m) == set(P) for m in mine) else "old" if mine else "no"
-    return {"files": L, "live": live}
+    if live:
+        lists.arrived(L, rekordbox.there(_xml()))
+    return {"files": [{"name": x["name"], "part": x["part"], "file": x["file"], "songs": len(x["paths"]), "state": x.get("state", "")} for x in L], "live": live}
 
 
 def change_lists(d: dict) -> dict:
@@ -1174,7 +1171,7 @@ class Handler(BaseHTTPRequestHandler):
                 except licence.Refused:
                     return self._send(200, {"locked": True})
                 go = bare if d.get("pads") else []
-                return self._send(200, {"started": RUN.start(False, None, False, presets.DEFAULT, go or None, not go), "songs": len(paths), "bare": len(bare)})
+                return self._send(200, {"started": RUN.start(False, None, False, presets.DEFAULT, go or None, not go), "songs": len(paths), "bare": len(bare), "name": sets.clean(d.get("name"))})
             if u.path == "/api/set/forget":
                 return self._send(200, sets.forget(str(d.get("name", ""))))
             if u.path == "/api/stop":
