@@ -17,7 +17,7 @@ MIN_BARS = 32             # at the track's tempo
 MIN_CLARITY = 1.45        # beat_clarity below this: no steady beat (speech, ambient, noise): refused
 LOW_CLARITY = 1.8         # below this: flagged (weak beat; cues may be off)
 DRIFT_MS = 30.0           # the beat moves this far against rekordbox's grid over the track -> flag
-WEAK_CUE = 0.35           # a Drop / Build / Break pad whose boundary strength is below this -> flag
+from .presets import WEAK as WEAK_CUE  # a Drop / Build / Break pad whose boundary strength is below this -> flag
 
 
 class Skip(Exception):

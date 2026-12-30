@@ -26,7 +26,7 @@ import sys
 import threading
 import time
 
-from . import gridfix, __version__, config, library, licence, presets, rekordbox
+from . import gridfix, __version__, config, library, licence, presets, rbdb, rekordbox
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, Skip, again, process
@@ -35,6 +35,7 @@ from .rekordbox import (CHECK, STRUCT, apply_ledger, marked, structure_string, n
 
 from .brand import DATA as HOME, LOGS as LOG_DIR  # noqa: E402
 PREFS = os.path.join(HOME, "prefs.json")
+LIVE = os.path.join(HOME, "rekordbox library.xml")     # what rbdb.py read from rekordbox itself; not an export of the user's
 OUT = os.path.join(HOME, "out")
 BACKUPS = os.path.join(HOME, "backups")
 KEEP_BACKUPS = 20
@@ -323,9 +324,19 @@ def _rb_touched() -> float:
     return max((os.path.getmtime(p) for p in (RB_DB, RB_DB + "-wal") if os.path.exists(p)), default=0.0)
 
 
+def is_live(xml) -> bool:
+    return bool(xml) and norm_path(xml) == norm_path(LIVE)
+
+
 def xml_freshness(xml: str, tracks: list[str], last_run: float = 0.0) -> list[str]:
     """Warnings if the exported XML is probably stale. An import brings back the cues as they were in the
     export: anything set in rekordbox after it would be lost. last_run: when Arsis.xml was last written."""
+    if is_live(xml):
+        try:
+            rbdb.refresh(xml)
+            return []
+        except (rbdb.Unreadable, OSError) as e:
+            return [f"rekordbox could not be read just now ({e}): what you see is from before"]
     w = []
     t = os.path.getmtime(xml)
     rb = _rb_touched()
@@ -402,6 +413,12 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
 
     prefs = _load(PREFS, {})
     xml = norm_path(xml) if xml else prefs.get("xml")
+    if is_live(xml):
+        try:
+            rbdb.refresh(xml)
+        except (rbdb.Unreadable, OSError):
+            if not os.path.exists(xml):
+                raise
     if not xml or not os.path.exists(xml):
         raise FileNotFoundError("Need your rekordbox collection XML: in rekordbox, File > Export Collection "
                                 "in xml format, then pass it with --xml (remembered afterwards).")

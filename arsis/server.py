@@ -19,7 +19,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import __version__, analysis, config, finder, gridfix, library, licence, lists, presets, rekordbox, sets, viewer, workflow
+from . import __version__, analysis, config, finder, gridfix, habits, library, licence, lists, presets, rbdb, rekordbox, sets, viewer, workflow
 from . import genre as G
 from .files import AUDIO, _collect
 from .pipeline import Options, again
@@ -94,8 +94,18 @@ RUN = Runner()
 
 # --------------------------------------------------------------------------- state for the page
 
+_READ = {"at": 0.0}
+LIVE_EVERY = 10.0             # s: rekordbox writes to its library all the time while it plays
+
+
 def _xml():
     p = workflow._load(workflow.PREFS, {}).get("xml")
+    if workflow.is_live(p) and time.time() - _READ["at"] > LIVE_EVERY:
+        try:
+            rbdb.refresh(p)
+        except (rbdb.Unreadable, OSError) as e:
+            log().warning("rekordbox library: %s", e)
+        _READ["at"] = time.time()
     return p if p and os.path.exists(p) else None
 
 
@@ -160,6 +170,161 @@ def candidates_of(js: dict) -> list[dict]:
     return [asdict(x) for x in c]
 
 
+def doubt(c: dict, js: dict) -> str:
+    """Why the app isn't sure about this cue, in words; "" = sure."""
+    k = js.get("confidence") or {}
+    if c.get("label") == "Drop" and c.get("hot", c.get("pad")) is not None:
+        if k.get("drop_guess"):
+            return "The beat never stops in this song, so this drop is a guess."
+        if k.get("labels_stable") is False:
+            return "This could be the drop or a build. Have a listen."
+    if c.get("label") in ("Drop", "Build", "Break") and c.get("conf") is not None and c["conf"] < presets.WEAK:
+        return "The change here is subtle. Have a listen."
+    return ""
+
+
+def his_changes(xml, rb_tracks) -> list[dict]:
+    """What he did with the pads the app chose, song by song (for habits.look)."""
+    h, out = workflow.open_history(workflow.OUT), []
+    was, was_sure = dict(presets.HABITS), presets.SURE_ONLY
+    presets.HABITS.clear()
+    presets.SURE_ONLY = False
+    try:
+        for p, rb in rb_tracks.items():
+            mine = ((h.settings.get(p) or {}).get("cues") or {})
+            wrote = {(n, nm): t for n, t, nm in rb.ledger if n >= 0}
+            hand = {}
+            for m in rb.user_marks:
+                k = (int(m.get("Num", "-1")), m.get("Name", ""))
+                if k in wrote and abs(float(m.get("Start", 0)) - wrote[k]) > rekordbox.LEDGER_MS:
+                    hand[k[0]] = float(m["Start"])
+            if not mine.get("place") and not hand:
+                continue
+            js = workflow._load(os.path.join(workflow.OUT, h.page(p) + ".json"), None) or {}
+            if norm_path(js.get("path") or "/") != p or not js.get("grid", {}).get("bpm"):
+                continue
+            view = dataclasses.replace(rb, marks=[m for m in rb.marks if int(m.get("Num", "-1")) not in hand])
+            auto = live_pads(js, view, None)
+            if auto is None:
+                continue
+            a = {c["pad"]: (c["t"], c["label"]) for c in auto}
+            his = {k: (t, a[k][1]) for k, t in hand.items() if k in a}
+            his.update({int(k): (v["t"], v["label"]) for k, v in presets.clean_place(mine.get("place")).items() if v})
+            out.append({"song": p, "bar": 240 / js["grid"]["bpm"], "auto": a, "his": his})
+    finally:
+        presets.HABITS.update(was)
+        presets.SURE_ONLY = was_sure
+    return out
+
+
+def habits_json() -> dict:
+    """What he keeps doing, minus what is done already or what he said no to."""
+    xml = _xml()
+    if not xml:
+        return {"habits": []}
+    config.load(None)
+    no = workflow._load(workflow.PREFS, {}).get("habits_no", [])
+    L = habits.look(his_changes(xml, _rb_tracks_cached(xml)), presets.PADS)
+    return {"habits": [x for x in L if x["id"] not in no and not (x["kind"] == "shift" and presets.HABITS.get(x["role"]) == x["bars"])],
+            "on": dict(presets.HABITS)}
+
+
+def answer_habit(d: dict) -> dict:
+    hid, yes = str(d.get("id", "")), bool(d.get("yes"))
+    if d.get("forget") in presets.ROLES:
+        cfg = config.read(None)
+        cfg.get("habits", {}).pop(d["forget"], None)
+        if not cfg.get("habits"):
+            cfg.pop("habits", None)
+        _write(cfg)
+        return habits_json()
+    x = next((x for x in habits_json()["habits"] if x["id"] == hid), None)
+    if x and yes:
+        cfg = config.read(None)
+        if x["kind"] == "shift":
+            cfg.setdefault("habits", {})[x["role"]] = x["bars"]
+        else:
+            pads = list(presets.PADS)
+            pads[x["pad"]] = x["role"]
+            cfg["layout"] = {"pads": pads}
+        _write(cfg)
+    elif x:
+        prefs = workflow._load(workflow.PREFS, {})
+        prefs["habits_no"] = [*prefs.get("habits_no", []), hid][-200:]
+        workflow._dump(prefs, workflow.PREFS)
+    return habits_json()
+
+
+GEAR, LEVEL = ("pads8", "cdj8", "cdj3"), ("new", "mixing", "gigs")
+
+
+def save_you(d: dict) -> dict:
+    """What he answered: his gear, where he is, how careful to be, and his layout."""
+    cfg = config.read(None)
+    you = dict(cfg.get("you", {}))
+    for k, ok in (("gear", GEAR), ("level", LEVEL)):
+        if d.get(k) in ok:
+            you[k] = d[k]
+    if d.get("done"):
+        you["done"] = True
+    if you:
+        cfg["you"] = you
+    if "sure_only" in d:
+        if d["sure_only"]:
+            cfg["careful"] = {"sure_only": True}
+        else:
+            cfg.pop("careful", None)
+    _write(cfg)
+    if d.get("pads"):
+        save_layout(d["pads"])
+    return settings_json()
+
+
+def learn_json() -> dict:
+    """What there is to practise with: his own songs that were listened to. Plus how far he got."""
+    out, xml = [], _xml()
+    if xml:
+        cfg = config.load(None)
+        h = workflow.open_history(workflow.OUT)
+        roots = [norm_path(r) for r in config.library_folders(cfg)]
+        for p, rb in _rb_tracks_cached(xml).items():
+            if not workflow.within(p, roots) or not os.path.exists(p):
+                continue
+            js = workflow._load(os.path.join(workflow.OUT, h.page(p) + ".json"), None)
+            if not js or js.get("refused") or norm_path(js.get("path") or "/") != p or not js.get("sections"):
+                continue
+            S, g = js["sections"], js["grid"]
+            out.append({"id": p, "title": rb.name or os.path.basename(p), "artist": rb.attrs.get("Artist", ""), "bpm": g["bpm"], "key": sets.setlist.camelot(rb.tonality),
+                        "first": S[0]["start"], "duration": js.get("duration") or S[-1]["end"], "audio": "/pcm/" + _token(p),
+                        "sections": [{"label": s["label"], "start": s["start"], "end": s["end"], "bars": s["end_bar"] - s["start_bar"]} for s in S],
+                        "sure": not js.get("flags")})
+    out.sort(key=lambda s: (not s["sure"], s["title"].lower()))
+    return {"songs": out, "done": workflow._load(LEARNT(), {}), "teachers": _teachers()}
+
+
+LEARNT = lambda: os.path.join(workflow.OUT, "learnt.json")
+
+
+def _teachers() -> dict:
+    """{lesson: [{"name", "title", "url"}]}: videos by DJs who said yes to being linked."""
+    try:
+        with open(os.path.join(HERE, "teachers.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def learnt(d: dict) -> dict:
+    """Keeps the best result of a lesson."""
+    k, v = str(d.get("lesson", ""))[:24], max(0, min(100, int(d.get("score", 0))))
+    done = workflow._load(LEARNT(), {})
+    if k and v >= (done.get(k) or {}).get("best", -1):
+        done[k] = {"best": v, "at": round(time.time())}
+    if k:
+        workflow._dump(done, LEARNT())
+    return {"done": done}
+
+
 def track_rows(cfg, xml, rb_tracks):
     roots = [norm_path(r) for r in config.library_folders(cfg)]
     files = sorted({norm_path(p) for p in _collect(roots) if p.lower().endswith(AUDIO)})
@@ -211,10 +376,10 @@ def track_rows(cfg, xml, rb_tracks):
         else:
             status, why = "done", "" if cs in ("imported", "redo") else "written, not imported yet"
         secs = [{"l": s["label"], "b": s["end_bar"] - s["start_bar"]} for s in (js or {}).get("sections", [])]
-        pads = [{"p": "ABCDEFGH"[c["hot"]], "n": c["name"], "l": c["label"]}
+        pads = [{"p": "ABCDEFGH"[c["hot"]], "n": c["name"], "l": c["label"], **({"w": w} if (w := doubt(c, js)) else {})}
                 for c in (js or {}).get("cues", []) if c.get("hot") is not None]
         if status == "changed" and js and (now := live_pads(js, rb, mine.get("cues"))) is not None:
-            pads = [{"p": "ABCDEFGH"[c["pad"]], "n": c["name"], "l": c["label"]} for c in now]
+            pads = [{"p": "ABCDEFGH"[c["pad"]], "n": c["name"], "l": c["label"], **({"w": w} if (w := doubt(c, js)) else {})} for c in now]
         tag = (rb.attrs.get("Genre", "") if rb else "").strip()
         k = hist.ids.get(p, {}).get("id")
         g = G.judge(known[k]) if k in known else None
@@ -257,7 +422,7 @@ def track_detail(path: str) -> dict:
     st = h.state.get(p) if isinstance(h.state.get(p), dict) else {}
     used = {int(m["Num"]) for m in (rb.user_marks if rb else []) if 0 <= int(m.get("Num", "-1")) < 8}
     hand = bool(rb is not None and workflow.cue_status(rb, st) == "hand")
-    return {"path": p, "candidates": candidates_of(js), "setting": (h.settings.get(p) or {}).get("cues"),
+    return {"path": p, "why": {c["pad"]: w for c in live_pads(js, rb, None) or [] if (w := doubt(c, js))}, "candidates": candidates_of(js), "setting": (h.settings.get(p) or {}).get("cues"),
             "user_pads": sorted(used), "hand": hand, "analysed": bool(js), "vocal_style":
             presets.vocal_style([analysis.Section(**x) for x in js.get("sections", [])], js.get("vocals", [])) if js else "",
             "keep_free": analysis.PADS_FREE, "hot_max": analysis.HOT_MAX,
@@ -269,7 +434,7 @@ def live_pads(js: dict, rb, mine) -> list | None:
     if not js.get("sections") or not js.get("memory_all") or js.get("refused") or rb is None:
         return None
     a = again(workflow._from_json(json.loads(json.dumps(js))), rb, presets.resolve(None, mine))
-    return [{"pad": c.hot, "t": c.time, "name": c.name, "label": c.label} for c in a.cues if c.hot is not None]
+    return [{"pad": c.hot, "t": c.time, "name": c.name, "label": c.label, "conf": c.conf} for c in a.cues if c.hot is not None]
 
 
 def pads_now(js: dict, rb, mine) -> dict:
@@ -395,7 +560,7 @@ def state_json():
             playlists = _RB_CACHE["playlists"]
             t = os.path.getmtime(xml)
             xml_info = {"path": xml, "date": time.strftime("%a %d %b %Y, %H:%M", time.localtime(t)),
-                        "t": t, "age_h": round((time.time() - t) / 3600, 1)}
+                        "t": t, "age_h": round((time.time() - t) / 3600, 1), "live": workflow.is_live(xml)}
         except Exception as e:
             warnings.append(f"could not read the XML: {e}")
     rows = track_rows(cfg, xml, rb_tracks)
@@ -428,6 +593,7 @@ def settings_json():
             "all_labels": LABELS, "priority": dict(analysis._PRIORITY),
             "colors": {k: "#%02x%02x%02x" % v for k, v in rekordbox.COLORS.items()},
             "folders": _raw_folders(),
+            "you": cfg.get("you", {}), "sure_only": presets.SURE_ONLY, "habits": dict(presets.HABITS),
             "custom": os.path.exists(config.DEFAULT)}
 
 
@@ -474,7 +640,7 @@ def player(path: str) -> dict:
     d["audio"], d["user"] = "/audio/" + _token(p), viewer.user_cues(rb)
     js = workflow._load(os.path.join(workflow.OUT, h.page(p) + ".json"), None) or {}
     if norm_path(js.get("path") or "/") == p and (now := live_pads(js, rb, (h.settings.get(p) or {}).get("cues"))) is not None:
-        d["cues"] = now                 # what the editor shows, not what an older run wrote down
+        d["cues"] = [{**c, "why": doubt(c, js)} for c in now]                 # what the editor shows, not what an older run wrote down
     return d
 
 
@@ -518,8 +684,10 @@ def choose_folder():
 
 
 def connect(xml: str, folders: list[str] | None = None) -> dict:
-    """Use this export, and these music folders (None: keep the ones there are)."""
-    p = norm_path(xml)
+    """Use this export (or "live": rekordbox's own library), and these music folders (None: keep the ones there are)."""
+    p = norm_path(workflow.LIVE if xml == "live" else xml)
+    if workflow.is_live(p):
+        rbdb.refresh(p)
     if not finder.look_at(p):
         raise ValueError("that file is not a rekordbox export")
     if folders is not None:
@@ -540,7 +708,20 @@ def find() -> dict:
     out = []
     for x in finder.exports([os.path.dirname(now)] if now else []):
         out.append(dict(x, when=finder.when(x["mtime"]), now=norm_path(x["path"]) == now))
-    return {"exports": out, "app": bool(finder.rekordbox_app())}
+    return {"exports": out, "app": bool(finder.rekordbox_app()), "library": bool(rbdb.library())}
+
+
+def read_library() -> dict:
+    """Read rekordbox's own library, and say what is in it. Nothing is changed there."""
+    try:
+        rbdb.refresh(workflow.LIVE, force=True)
+    except rbdb.Unreadable as e:
+        return {"ok": False, "why": str(e)}
+    except Exception:                       # whatever a version we never saw does: the export always works
+        log().exception("reading the rekordbox library")
+        return {"ok": False, "why": "this library looks different from the ones Arsis knows"}
+    _READ["at"] = time.time()
+    return {"ok": True, **rbdb.said(), "folders": finder.music_folders(workflow.LIVE)}
 
 
 def save_layout(pads: list) -> dict:
@@ -663,8 +844,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"folders": finder.music_folders(p) if finder.look_at(p) else []})
             if u.path == "/api/player":
                 return self._send(200, player(q.get("path", [""])[0]))
-            if u.path in ("/font.woff2", "/vinyl.js"):
-                name, kind = ("mona.woff2", "font/woff2") if u.path == "/font.woff2" else ("vinyl.js", "text/javascript; charset=utf-8")
+            if u.path == "/api/library":
+                return self._send(200, read_library())
+            if u.path == "/api/habits":
+                return self._send(200, habits_json())
+            if u.path == "/api/learn":
+                return self._send(200, learn_json())
+            if u.path in ("/font.woff2", "/vinyl.js", "/learn.js", "/gear.js", "/three.js"):
+                name, kind = ("mona.woff2", "font/woff2") if u.path == "/font.woff2" else (u.path[1:], "text/javascript; charset=utf-8")
                 with open(os.path.join(HERE, name), "rb") as f:
                     return self._send(200, f.read(), kind)
             if u.path == "/api/lists":
@@ -808,6 +995,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, save_track(d.get("path", ""), d.get("setting"), d.get("genre")))
             if u.path == "/api/choose-xml":
                 return self._send(200, {"path": choose_xml()})
+            if u.path == "/api/you":
+                return self._send(200, save_you(d))
+            if u.path == "/api/habits":
+                return self._send(200, answer_habit(d))
+            if u.path == "/api/learnt":
+                return self._send(200, learnt(d))
             if u.path == "/api/connect":
                 return self._send(200, connect(d.get("xml", ""), d.get("folders")))
             if u.path == "/api/layout":

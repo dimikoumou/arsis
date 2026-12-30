@@ -10,6 +10,16 @@
     [memory_cues]
     max = 10                                       # rekordbox's limit, your own memory cues included
 
+    [habits]
+    "Drop 1" = -1                                  # bars: he always moves this pad, so the app does it (habits.py)
+
+    [careful]
+    sure_only = false                              # true: a pad stays empty when the app isn't sure
+
+    [you]                                          # what he answered at the start
+    gear = "pads8"                                 # pads8, cdj8 or cdj3 (older players: only pads 1 to 3)
+    level = "mixing"                               # new, mixing or gigs
+
     [comments]
     write = false                                  # true: a structure line and "Check cues" in Comments
 
@@ -77,13 +87,15 @@ def reset() -> None:
     rekordbox.MARKER = mk
     rekordbox.WRITE_COMMENTS, gridfix.FIX = False, True
     presets.PADS[:] = presets.DEFAULT_PADS
+    presets.HABITS.clear()
+    presets.SURE_ONLY = False
 
 
 def resolve(path: str | None = None) -> str | None:
     return path or (DEFAULT if os.path.exists(DEFAULT) else None)
 
 
-NOT_RULES = ("presets", "sort", "library", "comments")      # changing these never redoes a finished track
+NOT_RULES = ("presets", "sort", "library", "comments", "you")      # changing these never redoes a finished track
 
 
 def read(path: str | None = None) -> dict:
@@ -174,6 +186,8 @@ def load(path: str | None = None) -> dict:
     analysis._PRIORITY.update({k: int(v) for k, v in cfg.get("priority", {}).items()})
     rekordbox.COLORS.update({k: tuple(int(c) for c in v) for k, v in cfg.get("colors", {}).items()})
     presets.PADS[:] = presets.clean_pads(cfg.get("layout", {}).get("pads")) or presets.DEFAULT_PADS
+    presets.HABITS.update({k: float(v) for k, v in cfg.get("habits", {}).items() if k in presets.ROLES and v})
+    presets.SURE_ONLY = bool(cfg.get("careful", {}).get("sure_only", False))
     gridfix.FIX = bool(cfg.get("grid", {}).get("fix", True))
     rekordbox.WRITE_COMMENTS = bool(cfg.get("comments", {}).get("write", False))
     hc = cfg.get("hot_cues", {})

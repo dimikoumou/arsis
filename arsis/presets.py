@@ -24,6 +24,7 @@ TYPES = ["Intro", "Mix in", "Groove", "Verse", "Build", "Drop", "Break", "Outro"
 LOOPS = ("Intro loop", "Outro loop")
 VOCAL = ("Vocal in", "Vocal out", "Vocal section", "Acapella", "Instrumental")
 JOIN = VOCAL + ("Mix in", "Mix out")      # these join the name of a pad at the same point
+FAR_END = 8                   # bars a habit may go past the last known point
 SAME = 0.05                   # s: two cues closer than this are the same point
 
 FULL = "Full"
@@ -36,6 +37,9 @@ ROLES = ["Intro", "Drop 1", "Drop 2", "Drop 3", "Build 1", "Build 2", "Break 1",
          "Outro", "Best", "Free"]
 DEFAULT_PADS = ["Intro", "Best", "Best", "Drop 1", "Outro", "Free", "Free", "Drop 2"]
 PADS = list(DEFAULT_PADS)     # the user's layout; config.load sets it
+HABITS: dict[str, float] = {}  # {"Drop 1": -1.0}: he always wants this pad a bar earlier (habits.py); config.load sets it
+SURE_ONLY = False             # leave a pad empty when the app isn't sure about it
+WEAK = 0.35                   # a boundary weaker than this is one to check
 LABELS = ("Intro", "Groove", "Break", "Build", "Drop", "Verse", "Vocal", "Outro")        # colours a cue can have
 FAV = ("Build", "Break", "Vocal in", "Vocal section")     # what may go on pads 2 / 3, best first
 BUILTIN = {
@@ -233,10 +237,16 @@ def slot_pick(cands: list[Candidate], spec: dict, free, taken, bar: float) -> li
     out: list[tuple[int, Candidate]] = []
 
     def put(pad, c):                       # the slot of a point the user already marked stays empty
+        if SURE_ONLY and c is not None and c.conf is not None and c.conf < WEAK and c.label in ("Drop", "Build", "Break"):
+            return
         if c is not None and pad in free and not mine(c):
             out.append((pad, c))
+    end = max((c.time for c in real), default=0.0)
     for pad, role in enumerate(slots):
-        put(pad, point.get(role))
+        c = point.get(role)
+        if c is not None and HABITS.get(role) and bar and 0 <= c.time + HABITS[role] * bar <= end + FAR_END * bar:
+            c = dataclasses.replace(c, time=c.time + HABITS[role] * bar, first=False)
+        put(pad, c)
     fixed = [c for pad, c in out]
 
     # "Best" pads: Builds (the one right before Drop 1, then before Drop 2), Breaks, vocal entries
