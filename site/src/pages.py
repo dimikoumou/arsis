@@ -29,7 +29,7 @@ HOME = """
 
 <section class="b" id="sets"><div class="in"><h2>Say what you’re playing. Get the set.</h2>
 <p>Choose from your own genres, artists and playlists, or just type it. {name} builds the set from songs you own and you change whatever you like, down to drawing the energy of the night yourself.</p>
-<p>Your genres, playlists and sets live together in the app, and one import brings them all into rekordbox.</p>
+<p>Your genres, playlists and sets live together in the app.</p>
 <img class="shot" src="set.webp" width="1120" height="712" loading="lazy" alt="A set in {name}: the energy of the night as a curve, and the songs in order">
 </div></section>
 
