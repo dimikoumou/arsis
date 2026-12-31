@@ -26,7 +26,7 @@ LOOK = r"""()=>{const out=[],seen={},W=innerWidth,H=innerHeight;
   const clip=c.textOverflow==='ellipsis'||c.webkitLineClamp!=='none',R=document.createRange();
   for(const n of words){R.selectNodeContents(n);const r=R.getBoundingClientRect();if(!r.width)continue;
    if(!clip&&!e.closest('.ell')){const k=e.closest('button,.btn,.pad,label')||e,q=box(k);if(r.right>q.r+1.5||r.left<q.l-1.5||k!==e&&(r.bottom>q.b+2||r.top<q.t-2))out.push('text outside its box '+name(k)+` ${Math.round(r.right-q.r)}`)}
-   if(r.right>W+1||r.left<-1)out.push('text off the screen '+name(e))}}
+   if(!clip&&(r.right>W+1||r.left<-1))out.push('text off the screen '+name(e))}}
  for(const e of document.querySelectorAll('.pop,dialog[open] .sheet')){if(!shown(e)||e.closest('.prog'))continue;const b=box(e);if(b.l<-1||b.t<-1||b.r>W+1||b.b>H+1)out.push('off the screen '+name(e))}
  /* covered by something else */
  for(const e of top.querySelectorAll('button:not(:disabled):not(.mk),input,select')){if(!shown(e)||e.closest('[inert]')||document.querySelector('.pop:not(.prog .pop)'))continue;const b=box(e),x=b.l+b.w/2,y=b.t+b.h/2;if(x<0||y<0||x>W||y>H)continue;

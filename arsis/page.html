@@ -35,7 +35,7 @@ body.new #go,body.new #lists,body.new #make,body.new #export,body.new .libbar>*{
 .padbox{padding:16px 16px 12px;border-radius:16px;transition:box-shadow .15s}.padbox.drop{box-shadow:0 0 0 3px var(--ink),0 0 64px rgba(255,255,255,.2)}
 .pads{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.padcap{margin-top:8px;text-align:center;color:var(--ink2)}
 .pad{--c:255,255,255;position:relative;height:clamp(72px,10vh,96px);min-width:0;border-radius:8px;border:0;background:rgb(var(--c));color:var(--t,#fff);text-align:left;padding:8px 12px;display:flex;flex-direction:column;transition:background .25s,border-color .25s,color .25s}
-.pad b{font-size:16px;line-height:20px;font-weight:600}.pad span{margin-top:auto;font-weight:550;line-height:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pad span,.now h1,.lh h1,.sheet h2{overflow-wrap:anywhere}.pad b{font-size:16px;line-height:20px;font-weight:600}.pad span{margin-top:auto;font-weight:550;line-height:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pad small{font-size:12px;line-height:16px;white-space:nowrap;color:inherit;opacity:.85}
 .pad:not(.off):hover{filter:brightness(1.12)}.pad:not(.off):active,.pad.hit{filter:brightness(1.5);transition:none}
 .pad.now{box-shadow:0 0 0 2px #0b0b0b,0 0 0 4px #fff}.pad.off{background:none;border:1px solid rgba(255,255,255,.07);color:var(--dim)}.pad.off small{color:var(--dim)}.pad.off:hover{background:rgba(255,255,255,.1);color:var(--ink)}.pad.over{outline:2px solid var(--ink);outline-offset:2px}
