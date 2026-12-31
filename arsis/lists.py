@@ -7,6 +7,7 @@ import json
 import os
 import re
 import time
+import unicodedata
 import uuid
 
 from . import byear, setlist, workflow
@@ -82,13 +83,20 @@ def filed(tag: dict, settings: dict, out=None) -> dict:
     return {p: g if p in mine else first(g) for p, g in genre_of(tag, settings, out).items()}
 
 
+def alike(a, b) -> bool:
+    """Mostly the same songs."""
+    a, b = set(a), set(b)
+    return bool(a) and len(a & b) >= .6 * max(1, min(len(a), len(b)))
+
+
 def echoes(playlists: dict, have: list[dict]) -> set:
     """Playlists in rekordbox that are ours come back: same name, mostly the same songs. (Those still in our folder are never
     read.) They would show twice, and act as a genre he has since changed. His own "Friday" with other songs is not one."""
     ours: dict[str, list] = {}
     for x in have:
-        ours.setdefault(setlist.tagid(x["name"]), []).append(set(x["paths"]))
-    return {n for n, P in playlists.items() if n == "Arsis" or any(len(set(P) & S) >= .6 * max(1, min(len(set(P)), len(S))) and P for S in ours.get(setlist.tagid(n), []))}
+        ours.setdefault(setlist.tagid(x["name"]), []).append(x["paths"])
+    names = lambda n: {setlist.tagid(n), setlist.tagid(re.sub(r" \d+$", "", n))}          # "House 2": the file of a second "House"
+    return {n for n, P in playlists.items() if n == "Arsis" or any(alike(P, S) for k in names(n) for S in ours.get(k, []))}
 
 
 def every(genre: dict, bpm: dict, out=None) -> list[dict]:
@@ -117,32 +125,68 @@ def tree(L: list[dict], fine) -> dict | None:
     return {"name": FOLDER, "tracks": [], "folders": {k: {"name": k, "tracks": [], "folders": v} for k, v in top.items()}} if top else None
 
 
-def files(t: dict | None, folder: str) -> list[dict]:
+def fold(name: str) -> str:
+    """A name as rekordbox and the disk compare them: "É" written in one sign or in two is the same."""
+    return unicodedata.normalize("NFC", name).strip().lower()
+
+
+def files(t: dict | None, folder: str, songs: dict | None = None) -> list[dict]:
     """Each playlist as a file of its own (m3u8), which rekordbox takes in with File, Import, Import Playlist: nothing to set
-    up first. Only files we wrote ourselves are ever replaced or taken away."""
+    up first. songs: {path: (seconds, "Artist - Title", the path as rekordbox spells it)}. Only files we wrote ourselves are
+    ever replaced or taken away, and one that is right already is left alone: he may be picking it at this moment."""
     os.makedirs(folder, exist_ok=True)
     book = os.path.join(folder, ".arsis.json")
-    old = [f for f in workflow._load(book, []) if isinstance(f, str) and os.path.basename(f) == f]
-    out, used = [], {f.lower() for f in os.listdir(folder)} - {f.lower() for f in old}
+    was = workflow._load(book, [])
+    old = {fold(f): f for f in (was if isinstance(was, list) else []) if isinstance(f, str) and os.path.basename(f) == f}
+    out, used = [], {fold(f) for f in os.listdir(folder)} - set(old)
     for part, d in ((t or {}).get("folders") or {}).items():
         for name, x in d["folders"].items():
-            safe, n = re.sub(r'[/:\\\0-\x1f]+', " ", name).strip(" .")[:80] or "Playlist", 2
+            safe, n = re.sub(r'[/:\\\0-\x1f ]+', " ", name).strip(" .").encode()[:200].decode(errors="ignore").strip() or "Playlist", 2      # 255 bytes is the most a name can have
             f = safe
-            while (f + ".m3u8").lower() in used:
+            while fold(f + ".m3u8") in used:
                 f, n = f"{safe} {n}", n + 1
-            used.add((f + ".m3u8").lower())
-            p = os.path.join(folder, f + ".m3u8")
-            with open(p + ".tmp", "w", encoding="utf-8", newline="\n") as h:
-                h.write("#EXTM3U\n" + "".join(q + "\n" for q in x["tracks"]))
-            os.replace(p + ".tmp", p)
+            used.add(fold(f + ".m3u8"))
+            p, rows = os.path.join(folder, f + ".m3u8"), ["#EXTM3U"]
+            for q in x["tracks"]:
+                sec, say, spelt = (songs or {}).get(q) or (-1, os.path.splitext(os.path.basename(q))[0], q)
+                rows += [f"#EXTINF:{int(sec)},{' '.join(say.split())}", spelt]
+            text = "\n".join(rows) + "\n"
+            if fold(f + ".m3u8") not in old or _text(p) != text:
+                with open(p + ".tmp", "w", encoding="utf-8", newline="\n") as h:
+                    h.write(text)
+                os.replace(p + ".tmp", p)
             out.append({"name": name, "part": part, "file": p, "paths": x["tracks"]})
-    for f in set(old) - {os.path.basename(x["file"]) for x in out}:
+    now = {fold(os.path.basename(x["file"])): os.path.basename(x["file"]) for x in out}
+    for k in set(old) - set(now):
         try:
-            os.remove(os.path.join(folder, f))
+            os.remove(os.path.join(folder, old[k]))
         except OSError:
             pass
-    workflow._dump([os.path.basename(x["file"]) for x in out], book)
+    if sorted(old.values()) != sorted(now.values()):
+        workflow._dump(sorted(now.values()), book)
     return out
+
+
+def _text(p: str) -> str | None:
+    try:
+        with open(p, encoding="utf-8", newline="") as h:
+            return h.read()
+    except (OSError, ValueError):
+        return None
+
+
+def arrived(L: list[dict], there: list[tuple[str, list[str]]]) -> None:
+    """Says for each of files() whether rekordbox has it: "in", "old" (an earlier version of it) or "no". rekordbox names a
+    playlist after the file. A playlist of his own that only has the same name is not ours."""
+    has: dict[str, list] = {}
+    for n, P in there:
+        has.setdefault(fold(n), []).append(P)
+    files_ = {fold(os.path.splitext(os.path.basename(x["file"]))[0]) for x in L}
+    for x in L:
+        f, P = fold(os.path.splitext(os.path.basename(x["file"]))[0]), x["paths"]
+        mine = has.get(f, []) + (has.get(fold(x["name"]), []) if fold(x["name"]) not in files_ else [])
+        genre = x["part"] == PARTS["genre"]                          # its order is only by tempo
+        x["state"] = "in" if any(m == P or genre and set(m) == set(P) for m in mine) else "old" if any(alike(m, P) for m in mine) else "no"
 
 
 def sign(t: dict | None) -> str:

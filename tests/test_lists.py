@@ -143,3 +143,105 @@ def test_our_own_folder_is_not_read_back(tmp_path):
                  '<NODE Type="0" Name="Arsis playlists"><NODE Type="0" Name="Genres"><NODE Type="1" Name="House" KeyType="0"><TRACK Key="1"/></NODE></NODE></NODE>'
                  '<NODE Type="0" Name="Mine"><NODE Type="1" Name="Friday" KeyType="0"><TRACK Key="1"/></NODE></NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>')
     assert list(rekordbox.all_playlists(str(x))) == ["Friday"]
+
+
+# ---------------------------------------------------------------------------- as files, for rekordbox's own Import Playlist
+
+def tree():
+    return lists.tree(now(), lambda p: p != "/m/gone.mp3")
+
+
+def rows(f):
+    b = open(f, "rb").read()
+    assert not b.startswith(b"\xef\xbb\xbf") and b.endswith(b"\n") and b"\r" not in b
+    L = b.decode("utf-8").splitlines()
+    assert L[0] == "#EXTM3U" and all(x.startswith("#EXTINF:") for x in L[1::2]) and all(x.startswith("/") for x in L[2::2])
+    return L[2::2]
+
+
+def seen(L, there):
+    lists.arrived(L, there)
+    return {f"{x['part']}/{x['name']}": x["state"] for x in L}
+
+
+def test_a_file_for_every_playlist(tmp_path):
+    odd = {"AC/DC: live\\1": "AC DC live 1.m3u8", "..hidden": "hidden.m3u8", "Λαϊκά 🎉 <&>": "Λαϊκά 🎉 <&>.m3u8", "Fred again..": "Fred again.m3u8", "...": "Playlist.m3u8"}
+    for n in odd:
+        do(do="new", kind="mine", name=n, paths=[SONGS[3], SONGS[0]])
+    do(do="new", kind="mine", name="Empty")
+    d = str(tmp_path / "P")
+    L = lists.files(tree(), d)
+    assert {x["name"]: x["file"].split("/")[-1] for x in L} == odd and all(rows(x["file"]) == [SONGS[3], SONGS[0]] for x in L)
+    assert sorted(f.name for f in (tmp_path / "P").iterdir()) == sorted([*odd.values(), ".arsis.json"])
+
+
+def test_what_the_file_says_about_a_song(tmp_path):
+    import unicodedata
+    p = "/m/Beyoncé.mp3"
+    t = {"folders": {"Sets": {"folders": {"A": {"tracks": [p, "/m/x.mp3"]}}}}}
+    f = lists.files(t, str(tmp_path / "P"), {p: (201.6, "Beyoncé - Déjà\nVu", unicodedata.normalize("NFD", p))})[0]["file"]
+    assert open(f, encoding="utf-8").read() == f"#EXTM3U\n#EXTINF:201,Beyoncé - Déjà Vu\n{unicodedata.normalize('NFD', p)}\n#EXTINF:-1,x\n/m/x.mp3\n"
+
+
+def test_two_with_the_same_name(tmp_path):
+    do(do="new", kind="mine", name="House", paths=SONGS[:2])
+    do(do="add", kind="genre", id="", name="House", paths=SONGS[4:8])
+    L = lists.files(tree(), str(tmp_path / "P"))
+    assert [(x["part"], x["file"].split("/")[-1]) for x in L] == [("Genres", "House.m3u8"), ("My playlists", "House 2.m3u8")]
+    # one of them arrived: the other is not an older one of it
+    assert seen(L, [("House", SONGS[4:8])]) == {"Genres/House": "in", "My playlists/House": "no"}
+    assert seen(L, [("House", SONGS[4:8]), ("House 2", SONGS[:2])]) == {"Genres/House": "in", "My playlists/House": "in"}
+    assert lists.echoes({"House": SONGS[4:8], "House 2": SONGS[:2], "House 3": SONGS[9:]}, now()) == {"House", "House 2"}
+
+
+def test_a_long_name_still_makes_a_file(tmp_path):
+    a = do(do="new", kind="mine", name="🎉" * 80, paths=SONGS[:1])["id"]
+    f = lists.files(tree(), str(tmp_path / "P"))[0]["file"].split("/")[-1]
+    assert a and len(f.encode()) < 250 and set(f[:-5]) == {"🎉"}
+
+
+def test_whether_rekordbox_has_it(tmp_path):
+    do(do="add", kind="genre", id="", name="Déjà", paths=SONGS[:4])
+    do(do="new", kind="mine", name="Friday", paths=SONGS[:4])
+    L = lists.files(tree(), str(tmp_path / "P"))
+    nfd = __import__("unicodedata").normalize("NFD", "déjà")
+    assert seen(L, []) == {"Genres/Déjà": "no", "My playlists/Friday": "no"}
+    assert seen(L, [(nfd, SONGS[3::-1]), ("friday", SONGS[3::-1])]) == {"Genres/Déjà": "in", "My playlists/Friday": "old"}      # the order counts in his own
+    assert seen(L, [("Friday", SONGS[:3])])["My playlists/Friday"] == "old"                      # changed after it went in
+    assert seen(L, [("Friday", SONGS[:3]), ("Friday", SONGS[:4])])["My playlists/Friday"] == "in"
+    assert seen(L, [("Friday", SONGS[8:])])["My playlists/Friday"] == "no"                       # one of his own by that name
+
+
+def test_only_our_files_are_touched(tmp_path):
+    d = tmp_path / "P"
+    d.mkdir()
+    (d / "Friday.m3u8").write_text("his own")
+    a = do(do="new", kind="mine", name="Friday", paths=SONGS[:3])["id"]
+    f = lists.files(tree(), str(d))[0]["file"]
+    assert f.endswith("Friday 2.m3u8") and lists.files(tree(), str(d))[0]["file"] == f            # the same name every time
+    import os
+    os.utime(f, (1, 1))
+    lists.files(tree(), str(d))
+    assert os.path.getmtime(f) == 1                                                              # nothing new: not written again
+    do(do="add", kind="mine", id=a, paths=[SONGS[5]])
+    lists.files(tree(), str(d))
+    assert rows(f) == [*SONGS[:3], SONGS[5]]
+    do(do="rename", kind="mine", id=a, name="Saturday")
+    assert [x["file"].split("/")[-1] for x in lists.files(tree(), str(d))] == ["Saturday.m3u8"] and sorted(x.name for x in d.glob("*.m3u8")) == ["Friday.m3u8", "Saturday.m3u8"]
+    do(do="delete", kind="mine", id=a)
+    assert lists.files(tree(), str(d)) == [] and [x.name for x in d.glob("*.m3u8")] == ["Friday.m3u8"] and (d / "Friday.m3u8").read_text() == "his own"
+
+
+def test_songs_that_are_gone(tmp_path):
+    workflow._dump([{"id": "1", "name": "A", "paths": ["/m/gone.mp3", SONGS[1]]}, {"id": "2", "name": "B", "paths": ["/m/gone.mp3"]}], str(workflow.OUT) + "/playlists.json")
+    L = lists.files(tree(), str(tmp_path / "P"))
+    assert [x["name"] for x in L] == ["A"] and rows(L[0]["file"]) == [SONGS[1]]
+
+
+def test_a_damaged_list_of_our_files(tmp_path):
+    do(do="new", kind="mine", name="A", paths=SONGS[:1])
+    d = tmp_path / "P"
+    lists.files(tree(), str(d))
+    for bad in ("{", '{"a": 1}', '["../../x", 3]', "null"):
+        (d / ".arsis.json").write_text(bad)
+        assert rows(lists.files(tree(), str(d))[0]["file"]) == SONGS[:1]

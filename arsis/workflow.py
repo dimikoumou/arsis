@@ -443,10 +443,11 @@ def tag_line(f: dict) -> str:
 
 def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, config_path=None,
         opt: Options | None = None, progress=None, out_dir: str = OUT, preset: str | None = None,
-        only: list[str] | None = None, stop=lambda: False, write_only: bool = False) -> dict:
+        only: list[str] | None = None, stop=lambda: False, write_only: bool = False, among: list[str] | None = None) -> dict:
     """The whole workflow. progress(event: dict) is called per track (for the Studio app).
     preset: which points get pads on the tracks of this run (default: Same pads; a track's own setting wins).
-    only: "Redo this track": just these files, hand-finished or not. write_only: listen to nothing, just write the file again (a new set). Returns a summary dict."""
+    only: "Redo this track": just these files, hand-finished or not. among: of the songs that would be done, only
+    these: what the list on the screen shows. write_only: listen to nothing, just write the file again (a new set). Returns a summary dict."""
     say = progress or (lambda e: None)
     cfg = config.load(config_path)
     rules = config.rules_hash(config_path)
@@ -532,6 +533,9 @@ def run(folders=None, xml=None, all_tracks=False, dry_run=False, playlist=None, 
             if within(p, roots) and any(within(p, [norm_path(f)]) for f in folders) and not os.path.exists(p) \
                     and p not in moved_to.values():
                 summary["skipped"].append((p, "file not found (moved, renamed or deleted?)"))
+    if among is not None:
+        those = {norm_path(p) for p in among}
+        files = [f for f in files if f in those]
     summary["warnings"] += xml_freshness(xml, files, last_written(out_dir))
 
     more = rbdb.more_pads(xml) if is_live(xml) else {}
