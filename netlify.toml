@@ -1,0 +1,4 @@
+# The website is built with site/build.py and kept in site/public, so Netlify only has to serve it.
+[build]
+  publish = "site/public"
+  command = ""
