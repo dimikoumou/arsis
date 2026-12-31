@@ -7,7 +7,7 @@ const order=[...P].sort((a,b)=>a.k-b.k);order.forEach((p,i)=>p.rank=(i+.5)/N);
 for(const p of P){p.px=p.bx;p.pz=p.bz}
 let S={n:.6,up:.6,at:'bar',ask:0,lamp:.8,bpm:126,day:0,still:''},C={up:0,lamp:.3,ask:0,day:0},raf=0,then=0,dead=false,t=0;
 const spot=p=>{const d=S.front?p.z:p.rank;const on=S.front?p.z>1-S.n*.55:p.rank<S.n;if(on)return[p.x,p.z,1];if(S.at==='gone')return[p.bx*.2+1.6*Math.sign(p.sx),p.bz,0];if(S.at==='side')return[p.sx,p.sz,.12];if(S.at==='back')return[p.x*.8,.10+p.bz*1.6,.05];return[p.bx,p.bz,.08]};
-function draw(now){if(dead)return;raf=requestAnimationFrame(draw);if(!cv.isConnected)return api.end();const dt=Math.min(.05,(now-then)/1000||0);then=now;t+=dt;const r=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}g.setTransform(r,0,0,r,0,0);
+function draw(now){if(dead)return;raf=requestAnimationFrame(draw);if(!cv.isConnected)return api.end();/* thirty pictures a second are plenty for a crowd */if(now-then<30)return;const dt=Math.min(.07,(now-then)/1000||0);then=now;t+=dt;const r=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}g.setTransform(r,0,0,r,0,0);
  for(const k of['up','lamp','ask','day'])C[k]+=(S[k]-C[k])*Math.min(1,dt*2.2);
  const beat=calm?0:t*S.bpm/60,b=1-(beat%1),hy=h*.34,L=C.lamp,pulse=Math.pow(b,2)*C.up*(calm?0:1);
  g.globalCompositeOperation='source-over';g.fillStyle='#060607';g.fillRect(0,0,w,h);

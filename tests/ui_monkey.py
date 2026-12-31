@@ -18,8 +18,8 @@ LOOK = r"""()=>{const out=[],seen={},W=innerWidth,H=innerHeight;
  if(document.documentElement.scrollWidth>W)out.push('the page is wider than the window');
  const shown=e=>e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&e.getClientRects().length;
  const box=e=>{const r=e.getBoundingClientRect();return{l:r.left,r:r.right,t:r.top,b:r.bottom,w:r.width,h:r.height}};
- if(top.id==='learn')return out;
- for(const e of top.querySelectorAll('*')){if(e.closest('svg,canvas,select,.shot,[inert]')||!shown(e))continue;const c=getComputedStyle(e),b=box(e);
+ if(top.id==='learn')return[...new Set(out)];
+ for(const e of [...top.querySelectorAll('*'),...document.querySelectorAll('#top *')]){if(e.closest('svg,canvas,select,.shot,[inert]')||!shown(e))continue;const c=getComputedStyle(e),b=box(e);
   if(e.tagName==='BUTTON'&&!((e.innerText||'').trim()||e.getAttribute('aria-label')))out.push('nameless '+name(e));
   if(['auto','scroll'].includes(c.overflowX)&&e.scrollWidth>e.clientWidth+1&&e.clientWidth>8)out.push('scrolls sideways '+name(e));
   const words=[...e.childNodes].filter(n=>n.nodeType===3&&n.data.trim());if(!words.length||c.fontSize==='0px')continue;
@@ -27,14 +27,17 @@ LOOK = r"""()=>{const out=[],seen={},W=innerWidth,H=innerHeight;
   for(const n of words){R.selectNodeContents(n);const r=R.getBoundingClientRect();if(!r.width)continue;
    if(!clip&&!e.closest('.ell')){const k=e.closest('button,.btn,.pad,label')||e,q=box(k);if(r.right>q.r+1.5||r.left<q.l-1.5||k!==e&&(r.bottom>q.b+2||r.top<q.t-2))out.push('text outside its box '+name(k)+` ${Math.round(r.right-q.r)}`)}
    if(!clip&&(r.right>W+1||r.left<-1))out.push('text off the screen '+name(e))}}
- for(const e of document.querySelectorAll('.pop,dialog[open] .sheet')){if(!shown(e)||e.closest('.prog'))continue;const b=box(e);if(b.l<-1||b.t<-1||b.r>W+1||b.b>H+1)out.push('off the screen '+name(e))}
+ for(const e of document.querySelectorAll('.pop,dialog[open]:not(.page) .sheet')){if(!shown(e)||e.closest('.prog'))continue;const b=box(e);if(b.l<-1||b.t<-1||b.r>W+1||b.b>H+1)out.push('off the screen '+name(e))}
  /* covered by something else */
- for(const e of top.querySelectorAll('button:not(:disabled):not(.mk),input,select')){if(!shown(e)||e.closest('[inert]')||document.querySelector('.pop:not(.prog .pop)'))continue;const b=box(e),x=b.l+b.w/2,y=b.t+b.h/2;if(x<0||y<0||x>W||y>H)continue;
+ for(const e of [...top.querySelectorAll('*'),...document.querySelectorAll('#top *')].filter(e=>top.contains(e)||!document.querySelector('dialog[open]:not(.page)')).filter(e=>e.matches('button:not(:disabled):not(.mk),input,select'))){if(!shown(e)||e.closest('[inert]')||document.querySelector('.pop:not(.prog .pop),#menu1:not([hidden])'))continue;const b=box(e),x=b.l+b.w/2,y=b.t+b.h/2;if(x<0||y<0||x>W||y>H)continue;
   let s=e.parentElement,cut=false;while(s&&s!==document.body){const c=getComputedStyle(s);if(c.overflowY!=='visible'){const q=box(s);if(y<q.t||y>q.b||x<q.l||x>q.r)cut=true}s=s.parentElement}if(cut)continue;
   const o=document.elementFromPoint(x,y);if(o&&o!==e&&!e.contains(o)&&!o.contains(e)&&!o.closest('.toast,.foot,.lhd'))out.push('covered: '+name(e)+' by '+name(o))}
+ for(const e of[document.querySelector('.stage'),document.querySelector('.lib'),...document.querySelectorAll('#lside,#lmain,#sheet,#lshell,#top,dialog[open]')])if(e&&e.checkVisibility()&&+getComputedStyle(e).opacity<1)out.push('half transparent '+name(e));
  return[...new Set(out)]}"""
 
-PICK = """([top,want,x])=>{const L=[...[...document.querySelectorAll(top)].at(-1)?.querySelectorAll(want)||[]].filter(e=>e.checkVisibility({checkVisibilityCSS:true})&&!e.closest('[inert]'));return L[Math.floor(x*L.length)]||null}"""
+WHERE = """()=>{const d=document.querySelector('dialog[open]');if(d&&!d.classList.contains('page'))return'dialog[open]';return(d?'dialog[open]':!document.querySelector('#learn').hidden?'#learn':!document.querySelector('#lp').hidden?'#lp':'.app')+',#top'}"""
+
+PICK = """([top,want,x])=>{const L=[...document.querySelectorAll(top)].flatMap(t=>[...t.querySelectorAll(want)]).filter(e=>e.checkVisibility({checkVisibilityCSS:true})&&!e.closest('[inert]'));return L[Math.floor(x*L.length)]||null}"""
 
 WATCH = r"""()=>{window.__n=0;const skip='#lt0,#ltr,#stime,#zp0,#zpt,#toast,[data-prog]';
  new MutationObserver(L=>{for(const m of L){const e=m.target.nodeType===1?m.target:m.target.parentElement;if(e&&!e.closest(skip))window.__n++}}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});
@@ -77,14 +80,14 @@ def main(url, steps, seed):
                     last.append("key " + k)
                     g.keyboard.press(k)
                 else:
-                    top = "dialog[open]" if g.locator("dialog[open]").count() else "#learn:not([hidden])" if g.locator("#learn:not([hidden])").count() else "#lp:not([hidden])" if g.locator("#lp:not([hidden])").count() else ".app"
-                    pop = f"{top} .pop:not(.prog .pop)"
+                    top = g.evaluate(WHERE)
+                    pop = "dialog[open] .pop, #lp:not([hidden]) .pop"
                     if g.locator(pop).count():
                         top = pop
                     want = {"click": "button:not(:disabled),label,.row,.lr,.zr,canvas#wave,input[type=checkbox],input[type=radio]", "type": "input:not([type]),input[type=search]", "select": "select",
                             "drag": ".pad,.row,.lr,.zr,.mk,.dp button"}[kind]
                     if top.startswith("#learn"):
-                        want = "#xlback"                     # Learn has a test of its own; coming and going is what counts here
+                        top = "#top"                         # Learn has a test of its own; coming and going is what counts here
                     e, z = (g.evaluate_handle(PICK, [top, want, rnd.random()]).as_element() for _ in "ab")
                     if not e:
                         continue
