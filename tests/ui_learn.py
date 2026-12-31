@@ -69,10 +69,9 @@ def open_learn(g, wait):
     """Everything else first: Playlists, a set, sorting, a song's pads. Then Learn."""
     wait(1500)
     g.click('#lists'); wait(800)
-    g.click('#lback'); wait(200)
     g.click('#make'); wait(800)
     g.evaluate("sets('sort')"); wait(800)
-    g.evaluate("shut()"); wait(200)
+    g.click('#tsongs'); wait(400)
     g.evaluate("song(S.tracks[0].path)"); wait(1200)
     g.evaluate("shut()"); wait(200)
     g.click('#learnb'); wait(1500)
@@ -154,16 +153,19 @@ def fast(a):
                     g.click('#lnav2 .ln:not(.on)'); run(100)
                     if g.evaluate("Learn._.at") == l:
                         check(f'{l}{s}', ['couldn’t move to another lesson'])
-                else:
-                    g.click('#xlback'); run(100)
-                    if g.evaluate("Learn._.at"):
-                        check(f'{l}{s}', ['Back didn’t go to the path'])
+                else:  # another page in the middle of it: no sound, no crowd, and Learn opens again
+                    g.click(('#lists', '#make', '#tsongs')[done % 3]); run(700)
+                    left = g.evaluate("[!$('learn').hidden&&'Learn is still open',VT.sounding()&&'still sounding',Learn._.run&&'the exercise goes on',Learn._.floor&&'the crowd stays'].filter(Boolean)")
+                    check(f'{l}{s} other page', left)
+                    g.click('#learnb'); run(700)
+                    if g.evaluate("Learn._.at") or not g.locator('.nd').count():
+                        check(f'{l}{s}', ['the path didn’t come back'])
                 quiet(f'{l}{s} left')
                 check(f'{l}{s} left')
                 g.evaluate(f"HOW.mode='{a.how}'")
-        g.evaluate("Learn._.home()"); g.click('#xlback'); run(300)
+        g.click('#tsongs'); run(300)
         if not g.evaluate("$('learn').hidden"):
-            check('leaving', ['Back to my songs did nothing'])
+            check('leaving', ['Songs did nothing'])
         n = g.evaluate("new Promise(r=>r(VT.sounding()))")
         check('leaving', [f'{n} sounds after closing Learn'] if n else [])
         b.close()
