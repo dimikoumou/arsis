@@ -34,7 +34,7 @@ PLAYER = r"""window.HOW={err:0,mouse:false,mode:'good'};window.BAD=[];
 const seenOn=(b,what)=>{b.scrollIntoView({block:'nearest'});const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,e=document.elementFromPoint(x,y);if(!r.width||!(e===b||b.contains(e)))BAD.push(`${what} can’t be clicked: covered or off screen`)};
 window.K=k=>{if(HOW.mouse){const b=k===' '?$('lgoon')||$('lhit')||document.querySelector('#lctl [data-k=" "]'):document.querySelector(`#lctl [data-k="${k}"]`)||(/^\d$/.test(k)&&document.querySelectorAll('#lctl [data-a],#lctl [data-o]')[k-1]);if(b){seenOn(b,b.textContent);b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));if(b.isConnected)b.click();return}}
  (document.activeElement&&document.activeElement!==document.body?document.activeElement:document.body).dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}))};
-window.ROBOT=()=>{const L=Learn._,seen=new Set();let uid=0;const now=()=>{const o=L.ctx.getOutputTimestamp();return o.contextTime+(performance.now()-o.performanceTime)/1000};
+window.ROBOT=()=>{const L=Learn._,seen=new Set();let uid=0;const now=()=>L.heard(performance.now());
  const fire=(t,k)=>{const r=L.run,n=r.n,go=()=>{if(L.run!==r||r.n!==n||r.res.length>n)return;const d=(t+HOW.err/1000-now())*1000;if(d<3)return K(k);setTimeout(go,d>60?d/2:Math.max(1,d-2))};go()},slide=(id,v)=>{const e=$(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};
  setInterval(()=>{const r=L.run;if(!r||r.dead||HOW.mode==='off')return;if($('lgoon')){r.going??=0;if(++r.going>8){r.going=0;K(' ')}return}if(r.stop||!L.ctx||r.res.length>r.n)return;const run=r.l.run,q=r.q,id=(r.uid??=++uid)+':'+r.n+':',once=k=>!seen.has(id+k)&&seen.add(id+k),C=now(),at=(d,p)=>C+(p-d.pos(C))/d.rate,open=document.querySelector('[data-a]:not(:disabled)');
   if(HOW.mode==='mash'){if(Math.random()<.16)K(pick([' ','1','2','3','4','5','e','x','b','i','o','Enter','ArrowLeft']));if($('ok_')&&Math.random()<.01)$('ok_').click();return}
@@ -92,6 +92,8 @@ def fast(a):
         open_learn(g, run)
         g.evaluate(PLAYER)
         g.evaluate(f"HOW.mode='{a.how}';ROBOT()")
+        # nobody is looking: the crowd still thinks and walks, but isn't painted
+        g.evaluate("for(const k of['fill','stroke','fillRect'])CanvasRenderingContext2D.prototype[k]=()=>{}")
 
         def check(where, extra=()):
             nonlocal bad
