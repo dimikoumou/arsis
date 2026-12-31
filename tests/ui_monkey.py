@@ -124,7 +124,7 @@ def main(url, steps, seed):
                 if "closed" in str(x):
                     raise
                 try:
-                    there = kind == "click" and "Timeout" in str(x) and e.evaluate("e=>e.isConnected&&!e.disabled&&!e.closest('[inert]')&&e.checkVisibility()")
+                    there = kind == "click" and "Timeout" in str(x) and e.evaluate("e=>e.isConnected&&(!document.querySelector('dialog[open]')||e.closest('dialog'))&&!e.disabled&&!e.closest('[inert]')&&e.checkVisibility()")
                 except Error:
                     there = False
                 if there:                                         # and not only redrawn just then
