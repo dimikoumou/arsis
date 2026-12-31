@@ -9,7 +9,7 @@ const P=at.map(([x,z])=>({x,z,k:rnd(),bz:.02+rnd()*.10,bx:-.98+rnd()*.62,side:rn
 [...P].sort((a,b)=>(a.k*.5+(1-a.z)*.5)-(b.k*.5+(1-b.z)*.5)).forEach((p,i)=>p.rank=(i+.5)/N);
 const DOOR=[.97,-.02];let S={n:.6,up:.6,at:'bar',ask:0,lamp:.8,bpm:126,day:0},C={up:0,lamp:.3,ask:0,day:0,hands:0,tight:1},ask=null,raf=0,then=0,dead=false,t=0;
 /* where somebody wants to be: [across, depth, dancing, gone once there] */
-const spot=p=>{if(S.front?p.z>1-S.n*.55:p.rank<S.n)return[p.x,p.z,1];if(S.at==='out')return p.rank>.96?[p.bx,p.bz,0]:p.z<.62||p.x>.2?[DOOR[0],DOOR[1],0,1]:[-1.4,Math.max(.04,p.z-.25),0,1];if(S.at==='gone')return[1.4*p.side,Math.max(.04,p.z-.2),0,1];if(S.at==='side')return[p.sx*p.side,p.sz,.12];if(S.at==='back')return[p.x*.8,.10+p.bz*1.6,.05];return[p.bx,p.bz,.08]};
+const spot=p=>{if(S.front?p.z>1-S.n*.55:p.rank<S.n)return[p.x,p.z,1];if(S.at==='out')return p.rank>.96?[p.bx,p.bz,0]:p.z<.62||p.x>.2?[DOOR[0],DOOR[1],0,1]:[-1.4,Math.max(.04,p.z-.25),0,1];if(S.at==='gone')return[1.4*p.side,Math.max(.04,p.z-.2),0,1];/* only so many fit at the bar and along the wall. The rest aren't here */if(p.rank<(S.at==='side'?.68:.88))return[1.4*p.side,Math.max(.04,p.z-.2),0,1];if(S.at==='side')return[p.sx*p.side,p.sz,.12];if(S.at==='back')return[p.x*.8,.10+p.bz*1.6,.05];return[p.bx,p.bz,.08]};
 function move(p,dt){const[gx,gz,dance,exit]=spot(p),on=dance===1;if(p.on===null){p.px=gx;p.pz=gz;p.a=exit?0:1}else if(p.on!==on)p.wait=calm?0:p.k*(ask?.7:2);p.on=on;p.dance=dance;
  if(calm){const here=Math.hypot(gx-p.px,gz-p.pz)<.01;p.a=to(p.a,here&&!exit?1:0,dt*3);if(!here&&p.a<.05){p.px=gx;p.pz=gz}return}
  if((p.wait-=dt)>0){p.walk=to(p.walk,0,dt*5);return}
@@ -18,7 +18,7 @@ function move(p,dt){const[gx,gz,dance,exit]=spot(p),on=dance===1;if(p.on===null)
  const dx=(gx-p.px)*(.62+.4*p.pz),dz=(gz-p.pz)*1.25,d=Math.hypot(dx,dz);if(d>.012){const v=p.v*Math.min(1,.25+d*5)*(.35+.65*p.walk),q=Math.min(1,v*dt/d);p.px+=(gx-p.px)*q;p.pz+=(gz-p.pz)*q;p.step+=v*dt*15;p.walk=to(p.walk,1,dt*5);p.face=to(p.face,Math.max(-1,Math.min(1,dx/d*1.4)),dt*6);p.a=to(p.a,exit&&d<.10?0:1,dt*(exit?7:5))}else{p.walk=to(p.walk,0,dt*6);p.face=to(p.face,0,dt*4);p.a=to(p.a,exit?0:1,dt*5)}}
 function draw(now){if(dead)return;raf=requestAnimationFrame(draw);if(!cv.isConnected)return api.end();/* a room nobody plays for is fine with thirty pictures a second */if(!ask&&now-then<30)return;const dt=Math.min(.07,(now-then)/1000||0);then=now;t+=dt;const r=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}g.setTransform(r,0,0,r,0,0);
  if(ask)S={...S,...ask()};const music=!ask||S.beat!=null;
- for(const[k,v]of[['up',music?S.up:0],['lamp',S.lamp],['ask',S.ask],['day',S.day]])C[k]=to(C[k],v,dt*(ask?4:2.2));C.tight=to(C.tight,ask?S.tight:1,dt*4);C.hands=to(C.hands,ask?S.hands:C.up>.72?(C.up-.72)*2.6:0,dt*3);
+ for(const[k,v]of[['up',music?S.up:0],['lamp',S.lamp],['ask',S.ask],['day',S.day]])C[k]=to(C[k],v,dt*(ask?4:2.2));C.tight=to(C.tight,ask?S.tight:1,dt*4);C.hands=to(C.hands,ask?S.hands:C.up>.72?(C.up-.72)*1.7:0,dt*3);
  const beat=calm||!music?0:ask?S.beat:t*S.bpm/60,b=1-(((beat%1)+1)%1),hy=h*.34,L=C.lamp,/* live, the left belongs to the words: the whole room stands further right */[mid,wide]=S.at==='out'?[.68,.66]:[.5,1],U=u=>w*(mid+(u-.5)*wide),X=(x,z)=>w*mid+x*w*wide*(.40+.26*z),pulse=calm||!music?0:b*b*C.up;
  g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#060607';g.fillRect(0,0,w,h);
  /* back wall and floor */
@@ -35,7 +35,7 @@ function draw(now){if(dead)return;raf=requestAnimationFrame(draw);if(!cv.isConne
  for(const p of[...P].sort((a,b)=>a.pz-b.pz)){if(p.a<.02)continue;const z=Math.max(0,p.pz),s=h*(.030+.125*z*z+.02*z)*p.w,x0=X(p.px,p.pz),y0=hy+h*(.02+.60*z*z+.06*z);if(x0<-s*3||x0>w+s*3)continue;
   /* down on the kick, up between two. A mix that slides apart pulls them out of step */
   const still=1-p.walk,ph=beat+p.ph*(.10+(1-C.tight)*.8),hop=calm?0:Math.abs(Math.sin(Math.PI*ph))*s*(.12+.5*C.up)*C.up*p.dance*still,bob=Math.abs(Math.sin(p.step))*s*.14*p.walk,sway=(calm?0:Math.sin(t*1.4+p.t)*s*.07*(1+C.up*p.dance))*still,x=x0+sway,y=y0-hop-bob,rim=((.16+.34*L+pulse*.35)*(1-z*.45)+C.day*.2),fog=Math.max(0,.5-z*.55),base=14+fog*56*(.4+L*.6)+C.day*26,body=`rgb(${Math.round(base*(1+.55*L*(1-C.day)))},${Math.round(base*.92)},${Math.round(base*.9)})`,edge=`rgba(${p.hu<.5?'255,92,70':'255,206,180'},${rim})`,lw=Math.max(.6,s*.055),f=p.face,nar=1-Math.abs(f)*.30;g.globalAlpha=Math.min(1,p.a);
-  const want=p.dance===1&&p.walk<.3&&(p.k*7%1)<C.hands?1:0;p.arms=calm?want:to(p.arms,want,dt*(want?5:3));const up=p.arms;
+  const want=p.dance===1&&p.walk<.3&&(p.k*97%1)<C.hands?1:0;p.arms=calm?want:to(p.arms,want,dt*(want?5:3));const up=p.arms;
   /* legs, unless the picture ends above them */
   if(y+s*3.4<h){const st=Math.sin(p.step)*.62*p.walk;g.strokeStyle=body;g.lineWidth=s*.42;g.beginPath();for(const k of[-1,1]){const hx=x+k*s*.27*nar,kx=hx+s*(k*st*.55+.12*p.walk*f),fx=x0+k*s*(.32*nar)+k*st*s*(f||.3)*1.1;g.moveTo(hx,y+s*3.35);g.lineTo(kx,y+s*4.7);g.lineTo(fx,y0+s*6.1-Math.max(0,k*Math.cos(p.step))*s*.34*p.walk)}g.stroke()}
   /* arms: hanging, swinging while walking, or in the air with an open hand. Some raise both, some only one */
