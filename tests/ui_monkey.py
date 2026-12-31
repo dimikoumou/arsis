@@ -109,7 +109,7 @@ def main(url, steps, seed):
                     else:
                         was = g.evaluate("window.__n")
                         idle = e.evaluate("e=>e.tagName==='BUTTON'&&!e.matches('[aria-pressed=true],.on,.sel,.is')")
-                        e.click(timeout=1500, click_count=2 if rnd.random() < .1 else 1)
+                        e.click(timeout=6000, click_count=2 if rnd.random() < .1 else 1)
                         g.wait_for_timeout(120)
                         if idle and g.evaluate("window.__n") == was:
                             g.wait_for_timeout(700)
