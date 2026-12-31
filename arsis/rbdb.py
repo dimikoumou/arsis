@@ -476,6 +476,12 @@ def refresh(out: str, force: bool = False) -> bool:
         raise
 
 
+def forget() -> None:
+    """The next refresh reads the library again, whether it looks changed or not."""
+    for k in [k for k in _SEEN if k not in ("said", "trouble")]:
+        del _SEEN[k]
+
+
 def trouble() -> str:
     """Why the last look at the library failed; "" = it went well."""
     return _SEEN.get("trouble", "")

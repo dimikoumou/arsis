@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 import dataclasses
+import hashlib
 import json
 import logging
 import mimetypes
@@ -45,8 +46,8 @@ class Runner:
         self.events, self.running, self.summary, self.error, self.kind = [], False, None, None, None
         self.stopping = False
 
-    def start(self, dry_run, playlist, all_tracks, preset=None, only=None, write_only=False):
-        return self.job("run", self._run, dry_run, playlist, all_tracks, preset, only, write_only)
+    def start(self, dry_run, playlist, all_tracks, preset=None, only=None, write_only=False, among=None):
+        return self.job("run", self._run, dry_run, playlist, all_tracks, preset, only, write_only, among)
 
     def job(self, kind, fn, *args):
         with self.lock:
@@ -66,14 +67,14 @@ class Runner:
         threading.Thread(target=go, daemon=True).start()
         return True
 
-    def _run(self, dry_run, playlist, all_tracks, preset, only, write_only=False):
+    def _run(self, dry_run, playlist, all_tracks, preset, only, write_only=False, among=None):
         if preset and not dry_run:
             prefs = workflow._load(workflow.PREFS, {})
             prefs["run_preset"] = preset
             workflow._dump(prefs, workflow.PREFS)
         s = workflow.run(xml=None, all_tracks=all_tracks, dry_run=dry_run, playlist=playlist or None,
                          opt=Options(), progress=self._event, preset=preset or None, only=only,
-                         stop=lambda: self.stopping, write_only=write_only)
+                         stop=lambda: self.stopping, write_only=write_only, among=among)
         s["finished"] = time.strftime("%Y-%m-%d %H:%M")
         s["playlist"] = playlist or ""
         s["preset"] = preset or presets.DEFAULT
@@ -115,6 +116,31 @@ def _xml():
             log().warning("Serato library: %s", e)
         _READ["at"] = time.time()
     return p if p and os.path.exists(p) else None
+
+
+def pulse(again: bool = False) -> dict:
+    """Changes when there are other songs in his folders or in his library: asked every few seconds, so new songs show up by
+    themselves. again: also read the library when it looks the same (a beat grid is a file of its own, next to it)."""
+    if again:
+        rbdb.forget()
+    xml = _xml()
+    roots = [norm_path(r) for r in config.library_folders(config.load(None))]
+    return {"now": _songs_now(roots, _rb_tracks_cached(xml) if xml else {})}
+
+
+def _songs_now(roots, rb) -> str:
+    """Every song in his folders, and whether the library has it and its beat, in one word."""
+    L = sorted((p, p in rb, p in rb and rb[p].grid is not None) for f in _collect(roots) if f.lower().endswith(AUDIO) for p in [norm_path(f)])
+    return hashlib.sha1(json.dumps(L).encode()).hexdigest()[:12]
+
+
+def show_songs(paths: list) -> dict:
+    """These songs in Finder, all selected, ready to be dragged. Only songs in his own music folders."""
+    roots = [norm_path(r) for r in config.library_folders(config.load(None))]
+    P = [p for p in dict.fromkeys(norm_path(str(p)) for p in paths) if workflow.within(p, roots) and p.lower().endswith(AUDIO) and os.path.isfile(p)][:500]
+    if P:
+        subprocess.run(["open", "-R", *P])
+    return {"shown": len(P)}
 
 
 def _history(files, rb_tracks):
@@ -438,6 +464,9 @@ def track_rows(cfg, xml, rb_tracks):
             status, why = "failed", failed[p]
         elif cs == "hand":
             status, why = "hand", "Hand-finished (skipped): you changed Arsis's cues. Redo to cue it again."
+        elif rb.grid is None and not rb.tempos and not js:      # in the library, but nobody has looked for its beat yet
+            status, why = ("refused", "Arsis can’t do WAV files with Serato yet") if workflow.is_serato(xml) and p.lower().endswith(".wav") else \
+                ("raw", "not analysed yet, so it has no beat grid")
         elif st is None:
             status, why = "new", "not processed yet"
         elif js and js.get("refused"):
@@ -460,7 +489,7 @@ def track_rows(cfg, xml, rb_tracks):
         sections = [analysis.Section(**x) for x in (js or {}).get("sections", [])]
         rows.append(dict(path=p, file=os.path.basename(p), title=(rb.name if rb else "") or os.path.splitext(os.path.basename(p))[0],
                          artist=(rb.attrs.get("Artist", "") if rb else ""),
-                         folder=os.path.relpath(os.path.dirname(p), roots[0]) if p.startswith(roots[0] + "/") else "",
+                         folder=("" if (f := os.path.relpath(os.path.dirname(p), roots[0])) == "." else f) if p.startswith(roots[0] + "/") else "",
                          genre=tag, genre_guess=(None if tag else
                                                  {"genre": mine.get("genre") or (g or {}).get("genre", ""),
                                                   "sure": bool(mine.get("genre") or (g or {}).get("confident")),
@@ -651,13 +680,14 @@ def state_json():
                         "t": t, "age_h": round((time.time() - t) / 3600, 1), "live": workflow.is_live(xml) or workflow.is_serato(xml), "app": "serato" if workflow.is_serato(xml) else "rekordbox"}
         except Exception as e:
             warnings.append(f"could not read the XML: {e}")
+    now = _songs_now([norm_path(r) for r in config.library_folders(cfg)], rb_tracks)
     rows = track_rows(cfg, xml, rb_tracks)
     if xml:
         warnings += workflow.xml_freshness(xml, [r["path"] for r in rows], workflow.last_written(workflow.OUT))
     roots = config.library_folders(cfg)
     in_pl = _RB_CACHE.get("in_pl", {}) if xml_info else {}
     return {"version": __version__, "shop": licence.status(), "xml": xml_info, "direct": not (xml_info and xml_info["live"]) and bool(rbdb.library()), "warnings": warnings, "playlists": playlists,
-            "playlist_tracks": in_pl, "roots": roots, "tracks": rows, "running": RUN.running,
+            "playlist_tracks": in_pl, "roots": roots, "tracks": rows, "pulse": now, "running": RUN.running,
             "last": workflow._load(LAST(), None),
             "out": next((f for f in (os.path.join(SHARED, "Arsis.xml"),) if os.path.exists(f)), os.path.join(workflow.OUT, "Arsis.xml")),
             "colors": {k: "rgb(%d,%d,%d)" % v for k, v in rekordbox.COLORS.items()},
@@ -1010,6 +1040,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, f.read(), "text/html; charset=utf-8")
             if u.path == "/api/state":
                 return self._send(200, state_json())
+            if u.path == "/api/pulse":
+                return self._send(200, pulse("again" in q))
             if u.path == "/api/progress":
                 since = int(q.get("since", ["0"])[0])
                 return self._send(200, {"events": RUN.events[since:], "n": len(RUN.events), "running": RUN.running,
@@ -1112,7 +1144,7 @@ class Handler(BaseHTTPRequestHandler):
                 only = d.get("only") or None
                 only = [only] if isinstance(only, str) else only
                 ok = RUN.start(bool(d.get("dry_run")), d.get("playlist") or None, bool(d.get("all")),
-                               d.get("preset") or None, only)
+                               d.get("preset") or None, only, False, d.get("among") if isinstance(d.get("among"), list) else None)
                 return self._send(200 if ok else 409, {"started": ok})
             if u.path in ("/api/set/build", "/api/set/check", "/api/set/others"):
                 try:
@@ -1202,6 +1234,8 @@ class Handler(BaseHTTPRequestHandler):
                 if f.endswith(".m3u8") and os.path.isfile(f):
                     subprocess.run(["open", "-R", f])
                 return self._send(200, {"ok": os.path.isfile(f)})
+            if u.path == "/api/show-songs":
+                return self._send(200, show_songs(d.get("paths") if isinstance(d.get("paths"), list) else []))
             if u.path == "/api/show":                     # a file of his library, in Finder
                 p = _rb_track(d.get("path", "")) and norm_path(d["path"])
                 if p:
